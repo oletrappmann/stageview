@@ -1917,6 +1917,50 @@ def b_marker(a):
         print(inhalt)
 
 
+def drive_ordner_liste(s):
+    """Die Drive Ordner eines Links für „Im Drive öffnen“ (Ole, 01.12.2026: „ein In Drive öffnen Button bei einem Projekt oder Video,
+    nur als Admin“). Gewählte Ordner (quellen) zuerst, dazu jeder Ordner, aus dem Videos kommen. Ein Unterordner einer Quelle (Kategorien)
+    zählt zu ihr. Pro Ordner Name, Name des Ordners darüber (bei gleichen Namen wie EXPORT) und Zahl der Videos auf der Seite."""
+    p = lesen_json(projekt_datei(s), {})
+    quellen = [q["ordner"] for q in p.get("quellen") or [] if q.get("ordner")]
+    zahl = {}
+    for v in p.get("videos") or []:
+        if v.get("ordner"):
+            zahl[v["ordner"]] = zahl.get(v["ordner"], 0) + 1
+    infos = {}
+    def info(oid):
+        if oid not in infos:
+            try:
+                infos[oid] = drive().files().get(fileId=oid, fields="id,name,parents", **ALLE).execute()
+            except Exception:  # kein Zugriff oder gelöscht: Ordner trotzdem zeigen, Drive sagt beim Öffnen selbst Bescheid
+                infos[oid] = {"id": oid, "name": "", "parents": []}
+        return infos[oid]
+    raus = {}
+    def eintrag(oid):
+        i = info(oid)
+        oben = (i.get("parents") or [None])[0]
+        return {"id": oid, "name": i.get("name") or "Ordner im Drive", "oben": info(oben).get("name") if oben else "",
+                "url": f"https://drive.google.com/drive/folders/{oid}", "videos": 0}
+    for oid in quellen:
+        raus.setdefault(oid, eintrag(oid))
+    for oid, n in zahl.items():
+        ziel = oid if oid in raus else next((q for q in quellen if q in (info(oid).get("parents") or [])), None)
+        if ziel is None:
+            raus[oid] = eintrag(oid)
+            ziel = oid
+        raus[ziel]["videos"] += n
+    return list(raus.values())
+
+
+def b_link_drive_ordner(a):
+    liste = drive_ordner_liste(schluessel_fuer(a.projekt))
+    if a.json:
+        print(json.dumps({"ordner": liste}, ensure_ascii=False))
+        return
+    for o in liste:
+        print(f"{o['name']}{' (in ' + o['oben'] + ')' if o['oben'] else ''} · {o['videos']} Video{'' if o['videos'] == 1 else 's'} · {o['url']}")
+
+
 def b_drive_abgleich(a):
     if a.alle:
         liste = [s for s in alle_projekte() if code_fuer(s, False)]
@@ -2519,6 +2563,8 @@ def main():
     p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("--format", choices=("edl", "json"), default="edl")
     p.add_argument("--start", default="01:00:00:00", help="Start Timecode der Timeline (Resolve Standard 01:00:00:00)")
     p.add_argument("--datei", help="in eine Datei statt auf den Bildschirm"); p.set_defaults(f=b_marker)
+    p = sub.add_parser("drive-ordner", help="Die Drive Ordner eines Links (für „Im Drive öffnen“ im Dashboard und auf der Seite)")
+    p.add_argument("projekt", help="Code, Link oder Schlüssel"); p.add_argument("--json", action="store_true"); p.set_defaults(f=b_link_drive_ordner)
     p = sub.add_parser("drive-abgleich", help="Link mit dem Drive abgleichen: nicht mehr da = ausblenden, wieder da = zurück, --neue holt neue Videos")
     p.add_argument("projekt", nargs="?"); p.add_argument("--alle", action="store_true", help="alle Links (Cron, nur ausblenden und zurückholen)")
     p.add_argument("--neue", action="store_true", help="auch neue Videos aus dem Ordner dazu (wie der Knopf Drive abgleichen)")

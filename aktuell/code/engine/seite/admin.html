@@ -90,6 +90,18 @@
   .kunde-aktionen { display: flex; gap: 8px; }
   .kunde-aktionen:empty { display: none; }
   .klein-dialog { width: min(460px, calc(100vw - 32px)); }
+  /* Im Drive öffnen (Ole, 01.12.2026): Knopf neben dem Link, bei mehreren Ordnern dieses Fenster, Zeilen wie die offenen Kommentare */
+  .d-ordner-liste { display: grid; gap: 8px; }
+  .d-ordner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--panel-2); text-decoration: none;
+    transition: background .15s; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .d-ordner:hover { background: var(--panel-3); }
+  .d-ordner .d-txt { flex: 1; min-width: 0; }
+  .d-ordner .d-ic, .d-ordner .d-pfeil { flex: none; display: flex; }
+  .d-ordner b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d-ordner small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d-ordner .d-ic svg { width: 24px; height: 24px; }
+  .d-ordner .d-pfeil svg { width: 22px; height: 22px; color: var(--muted); }
+  #drive-dialog .hilfe { margin: 12px 0 0; }
   .kunde-ava { width: 24px; height: 24px; border-radius: 50%; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
     flex: none; background: var(--c); color: var(--t, #fff); }
   .sl-konto { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: var(--panel); }
@@ -577,6 +589,11 @@
   </div>
 </dialog>
 
+<dialog class="klein-dialog" id="drive-dialog" aria-labelledby="dr-titel" tabindex="-1">
+  <div class="d-kopf"><h3 id="dr-titel">Im Drive öffnen</h3><button class="rund" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+  <div class="d-inhalt" id="dr-inhalt"></div>
+</dialog>
+
 <dialog class="frage-dialog" id="frage-dialog" aria-labelledby="f-titel" tabindex="-1">
   <div class="d-kopf"><h3 id="f-titel"></h3></div>
   <div class="d-inhalt"><p id="f-text"></p><div class="knoepfe"><button type="button" data-antwort="nein">Abbrechen</button><button type="button" class="gefahr" data-antwort="ja" id="f-ja"></button></div></div>
@@ -970,8 +987,31 @@
 
   // ---------- Projekt bearbeiten
   const projekt = s => D && D.projekte.find(p => p.schluessel === s);
+  // Drive Ordner pro Link (Ole, 01.12.2026: „In Drive öffnen“), beim Öffnen des Fensters vorab geholt, damit ein Ordner direkt aufgeht
+  const DRIVE = {};
+  function driveLaden(code) {
+    if (!DRIVE[code]) DRIVE[code] = { laedt: api('projekt/' + code + '/drive-ordner').then(d => (DRIVE[code].liste = d.ordner || [])).catch(err => { delete DRIVE[code]; throw err; }) };
+    return DRIVE[code].laedt;
+  }
+  function driveZeichnen(p, liste) {
+    $('dr-inhalt').innerHTML = liste ? (liste.length ? `<div class="d-ordner-liste">${liste.map(o => `<a class="d-ordner" href="${esc(o.url)}" target="_blank" rel="noopener"><span class="d-ic" data-i="folder"></span><span class="d-txt"><b>${esc(o.name)}</b><small>${[o.oben ? 'in ' + esc(o.oben) : '', o.videos ? (o.videos === 1 ? '1 Video' : o.videos + ' Videos') + ' auf der Seite' : 'noch keine Videos auf der Seite'].filter(Boolean).join(' · ')}</small></span><span class="d-pfeil" data-i="oeffnen"></span></a>`).join('')}</div>
+      <p class="hilfe">${esc(p.titel)} · ${liste.length} Ordner. Jeder öffnet sich in einem neuen Tab.</p>` : '<div class="leer">Zu diesem Link ist kein Drive Ordner bekannt.</div>')
+      : '<div class="auftrag" style="background:var(--panel-2)"><span class="kreis"></span><div class="text"><b>Ordner werden geladen</b><small>Einen Moment …</small></div></div>';
+    symbole($('dr-inhalt'));
+  }
+  $('p-inhalt').addEventListener('click', async e => {
+    if (!e.target.closest('[data-drive-ordner]')) return;
+    const p = projekt(OFFEN); if (!p || !p.code) return;
+    const fertig = DRIVE[p.code] && DRIVE[p.code].liste;
+    if (fertig && fertig.length === 1) return window.open(fertig[0].url, '_blank', 'noopener');
+    driveZeichnen(p, fertig); fensterAuf($('drive-dialog'));
+    if (fertig) return;
+    try { const l = await driveLaden(p.code); if (l.length === 1) { $('drive-dialog').close(); window.open(l[0].url, '_blank', 'noopener'); } else driveZeichnen(p, l); }
+    catch (err) { $('drive-dialog').close(); toast(err.message); }
+  });
   function projektAuf(s, ziel) {
     OFFEN = s; projektZeichnen(); fensterAuf($('projekt-dialog'));
+    { const p = projekt(s); if (p && p.code) driveLaden(p.code).catch(() => {}); }
     const inhalt = $('p-inhalt');
     if (ziel === 'kommentare') requestAnimationFrame(() => { const h = $('p-kommentare'); if (h) inhalt.scrollTop = h.offsetTop - 12; });
     else inhalt.scrollTop = 0;
@@ -1001,7 +1041,8 @@
         <div class="form-fuss"><span class="leise">Der Link bleibt immer gleich, auch wenn sich der Titel ändert.</span><button class="primaer" type="submit" disabled>Speichern</button></div>
       </form>
       ${p.link ? `<h4>Link</h4><div class="d-link"><div class="k-link"><span>${esc(kurz(p.link))}</span><button type="button" data-kopieren="${esc(p.link)}" data-i="kopieren">Kopieren</button></div>
-        <a class="rund" href="${esc(p.link)}" target="_blank" rel="noopener" data-i="oeffnen" title="Öffnen" aria-label="Öffnen"></a></div>` : ''}
+        <a class="rund" href="${esc(p.link)}" target="_blank" rel="noopener" data-i="oeffnen" title="Öffnen" aria-label="Öffnen"></a>
+        <button type="button" class="rund" data-drive-ordner data-i="folder" title="Im Drive öffnen" aria-label="Im Drive öffnen"></button></div>` : ''}
       <h4>Videos <span class="n">${p.videos.length}</span>${p.code && p.videos.length > 1 ? (() => { const an = p.videos.every(v => v.status === 'freigegeben');
         return `<label class="schalter${an ? ' an' : ''}">Alle freigegeben<input type="checkbox" role="switch" data-alle-schalter${an ? ' checked' : ''}></label>`; })() : ''}</h4>
       ${p.videos.length ? `<ul class="v-liste">${p.videos.map(v => `
@@ -1013,6 +1054,7 @@
           </div>
           <div class="v-knoepfe">
             ${v.kommentare ? `<a class="rund klein" href="/api/admin/projekt/${esc(p.code)}/video/${v.nr}/marker?format=edl" download data-i="flagge" title="Kommentare als Marker für DaVinci (.edl): Timeline > Import > Timeline Markers from EDL" aria-label="Marker für DaVinci herunterladen"></a>` : ''}
+            ${/^https:\/\/drive\.google\.com\//.test(v.drive || '') ? `<a class="rund klein" href="${esc(v.drive)}" target="_blank" rel="noopener" data-i="folder" title="Im Drive öffnen" aria-label="Video ${v.nr} im Drive öffnen"></a>` : ''}
             <button type="button" class="rund klein" data-kopieren="${esc(linkVideo(v))}" data-i="kopieren" title="Link zum Video kopieren" aria-label="Link zum Video kopieren"></button>
             <a class="rund klein nur-gross" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" data-i="oeffnen" title="Video öffnen" aria-label="Video öffnen"></a>
             <button type="button" class="rund klein" data-entfernen="${v.nr}" data-i="muell" title="Von der Seite nehmen" aria-label="Von der Seite nehmen"></button>

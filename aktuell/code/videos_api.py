@@ -41,6 +41,7 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
   POST   /api/admin/abmelden                  meldet das Gerät bei der Brücke ab, löscht das Cookie
   GET    /api/admin/ich                       wer im Admin Dashboard angemeldet ist ({ich: {zugang, name}} oder ich null bei nur Team
                                               Schlüssel), für „Verwalten“ auf den Kundenseiten (seit 26.11.2026)
+  GET    /api/admin/projekt/<code>/drive-ordner  {ordner: [{id, name, oben, url, videos}]} für „Im Drive öffnen“ (seit 01.12.2026, 10 Min gemerkt)
   GET    /api/admin/uebersicht                alle Projekte mit Videos, Freigabe, offenen Kommentaren, Kunden, Aufträgen
   POST   /api/admin/projekt/<code>            {titel, kunde, firma, hinweis, darstellung}
   POST   /api/admin/projekt/<code>/video/<nr> {titel}
@@ -474,7 +475,7 @@ def uebersicht():
         d, code = lies_json(datei, {}), codes.get(datei.stem)
         definitionen.append(d)
         pj = lies_json(WEB / code / "projekt.json", None) if code and CODE_RE.match(code) else None
-        videos = [{"nr": v["nr"], "id": v["id"], "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
+        videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
                    "status": status.get((code, v["id"]), "zur-freigabe"), "offen": offen.get((code, v["id"]), 0),
                    "kommentare": gesamt.get((code, v["id"]), 0)} for v in (pj or {}).get("videos", [])]
@@ -562,6 +563,19 @@ def marker_edl(d):
         zeilen.append(f" |C:ResolveColor{m['farbe']} |M:{name} |D:1")
         zeilen.append("")
     return "\n".join(zeilen) + "\n"
+
+
+_drive_ordner = {}  # code → (Zeit, Antwort), 10 Minuten, damit Menü und Fenster nicht jedes Mal das Drive fragen
+
+
+def drive_ordner(code):
+    """„Im Drive öffnen“ (Ole, 01.12.2026): die Drive Ordner des Links mit Namen, nur fürs Team. Fragt stageview (Drive Zugang liegt dort)."""
+    alt = _drive_ordner.get(code)
+    if alt and time.time() - alt[0] < 600:
+        return alt[1]
+    d = json.loads(stageview("drive-ordner", code, "--json", zeit=60) or "{}")
+    _drive_ordner[code] = (time.time(), d)
+    return d
 
 
 def stageview(*args, zeit=90):
@@ -736,6 +750,14 @@ def push_nachricht(projekt, info, ks, nach=False):
             "link": link}
 
 
+def eigener_name(name, person):
+    """Gehört der Name am Kommentar zum Konto? Vorname reicht, Groß und Klein egal, Team oder Kunde egal (Ole, 01.12.2026:
+    „wenn der Name, mit dem man Kommentare schreibt, einem Account zugeordnet ist … soll der Account keine Benachrichtigung
+    bekommen“). Vorher zählte nur der genaue Name als Team, „Jonas Lentz“ oder „ole“ als Kunde lösten eine Mitteilung aus."""
+    teile = (name or "").strip().lower().split()
+    return bool(person and teile) and (" ".join(teile) == person or teile[0] == person.split()[0])
+
+
 def push_runde(jetzt_s):
     """Pro Gerät und Link: der erste fremde Kommentar einer Sitzung sofort, die weiteren gesammelt nach PUSH_RUHE Stille."""
     if not (APNS_SCHLUESSEL.exists() and APNS_INFO.exists()):
@@ -757,7 +779,7 @@ def push_runde(jetzt_s):
             if k["id"] > max(g["ab"], stand.get((k["projekt"], g["token"]), (0, None))[0]):
                 nach_projekt.setdefault(k["projekt"], []).append(k)
         for projekt, ks in nach_projekt.items():
-            fremde = [k for k in ks if not (k["rolle"] == "team" and k["name"].strip().lower() == person)]
+            fremde = [k for k in ks if not eigener_name(k["name"], person)]
             bis = ks[-1]["id"]
             letzte = stand.get((projekt, g["token"]), (0, None))[1]
             if not fremde:  # nur eigene: nichts melden, aber abhaken
@@ -1008,6 +1030,8 @@ class Api(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if methode == "GET" and len(rest) == 3 and rest[0] == "projekt" and CODE_RE.match(rest[1]) and rest[2] == "drive-ordner":
+            return self.antwort(200, drive_ordner(rest[1]))
         if methode == "GET" and rest == ["uebersicht"]:
             ich = self.admin_sitzung()
             return self.antwort(200, {**uebersicht(), "ich": ich or {"zugang": "team", "name": "Team"}})

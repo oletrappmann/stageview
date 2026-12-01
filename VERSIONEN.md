@@ -39,3 +39,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-11-27_1113 | Code, App (Beim Pausieren kein großer Play Knopf mehr, nur bis zum ersten Abspielen) |
 | 2026-11-28_0340 | Code |
 | 2026-12-01_0340 | Daten, Code |
+| 2026-12-01_1303 | Code |

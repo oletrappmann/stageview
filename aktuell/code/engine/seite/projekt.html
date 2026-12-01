@@ -785,6 +785,16 @@
   .verwalten-dialog .kopieren:disabled { opacity: .4; cursor: default; transform: none; }
   .verwalten-dialog .knoepfe { display: flex; gap: 8px; }
   .verwalten-dialog .knoepfe .gefahr-knopf { background: #C4855A; color: #fff; }
+  /* Im Drive öffnen (Ole, 01.12.2026): mehrere Ordner im eigenen Fenster, jede Zeile öffnet ihren Ordner im neuen Tab */
+  .d-ordner-liste { display: grid; gap: 8px; margin-bottom: 12px; }
+  .d-ordner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); color: var(--text);
+    text-decoration: none; transition: background .15s; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .d-ordner:hover { background: var(--panel-3); }
+  .d-ordner > span { flex: 1; min-width: 0; }
+  .d-ordner b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d-ordner small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d-ordner svg { flex: none; --s: 22px; }
+  .d-ordner svg:last-child { --s: 18px; color: var(--muted); }
   .v-lauf { display: flex; align-items: center; gap: 14px; margin-top: 6px; padding: 14px 16px; border-radius: 14px; background: var(--panel-2); }
   .v-lauf .kreis { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--spur); border-top-color: var(--akzent); animation: v-dreh .8s linear infinite; flex: none; }
   .v-lauf.fertig .kreis { animation: none; border-color: var(--akzent); background: var(--akzent); }
@@ -2294,7 +2304,7 @@
   // Alles über dieselben Wege wie das Dashboard (/api/admin/projekt/<code>/…), danach lädt die Seite neu (nie mitten im Video)
   const CODE = ORDNER.split('-').pop();
   const STANDARD_HINWEIS = 'Tippe auf ein Video, um es anzusehen. Was geändert werden soll, schreibst du direkt an die Stelle im Video.';
-  let ICH = null, VJOB = null;
+  let ICH = null, VJOB = null, DRIVE = null, DRIVE_LAEDT = null;
   const vDialog = $('verwalten-dialog');
   async function adminApi(pfad, opt = {}) {
     const r = await fetch('/api/admin/' + pfad, { method: opt.method || 'GET', headers: opt.body ? { 'Content-Type': 'application/json' } : {},
@@ -2308,7 +2318,18 @@
     if (ICH !== null || !istTeam()) return;
     ICH = false;
     try { ICH = (await adminApi('ich')).ich || false; } catch { ICH = false; }
-    if (ICH) document.querySelectorAll('[data-verwalten]').forEach(w => (w.hidden = false));
+    if (ICH) { document.querySelectorAll('[data-verwalten]').forEach(w => (w.hidden = false)); driveLaden().catch(() => {}); }
+  }
+  // Drive Ordner des Links (nur Team), gleich nach der Anmeldung geholt: ein Ordner öffnet dann direkt im neuen Tab
+  function driveLaden() {
+    if (!DRIVE_LAEDT) DRIVE_LAEDT = adminApi('projekt/' + CODE + '/drive-ordner').then(d => (DRIVE = d.ordner || [])).catch(err => { DRIVE_LAEDT = null; throw err; });
+    return DRIVE_LAEDT;
+  }
+  async function driveFenster() {
+    const kopf = n => `<h3>Im Drive öffnen</h3><p class="wer">${esc(P.titel)}${n ? ' · ' + n + ' Ordner' : ''}</p>`;
+    if (DRIVE) return vFenster(kopf(DRIVE.length) + `<div class="d-ordner-liste">${DRIVE.map(o => `<a class="d-ordner" href="${esc(o.url)}" target="_blank" rel="noopener">${icon('folder')}<span><b>${esc(o.name)}</b><small>${[o.oben ? 'in ' + esc(o.oben) : '', o.videos ? (o.videos === 1 ? '1 Video' : o.videos + ' Videos') + ' auf der Seite' : 'noch keine Videos auf der Seite'].filter(Boolean).join(' · ')}</small></span>${icon('external')}</a>`).join('')}</div><p class="klein">Jeder Ordner öffnet sich in einem neuen Tab.</p>`);
+    vFenster(kopf(0) + '<div class="v-lauf"><span class="kreis"></span><div><b>Ordner werden geladen</b><small>Einen Moment …</small></div></div>');
+    try { await driveLaden(); if (vDialog.open) driveFenster(); } catch (err) { vDialog.close(); toast(err.message); }
   }
   function seiteNeu() {
     if (mv && !mv.paused && !$('videoseite').hidden) { mv.addEventListener('pause', seiteNeu, { once: true }); return; }
@@ -2331,6 +2352,7 @@
     if (aufVideo) {
       const n = K.kommentare.filter(k => k.video === AKT.id).length;
       html += '<div class="abschnitt">Dieses Video</div>' + zeile('umbenennen', 'rename', 'Umbenennen', esc(AKT.titel))
+        + (/^https:\/\/drive\.google\.com\//.test(AKT.drive || '') ? `<a role="menuitem" href="${esc(AKT.drive)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>Die Datei dieses Videos</small></span></a>` : '')
         + (n ? `<a role="menuitem" href="/api/admin/projekt/${CODE}/video/${AKT.nr}/marker?format=edl" download>${icon('flag')}<span><b>Marker für DaVinci</b><small>${n === 1 ? '1 Kommentar' : n + ' Kommentare'} als .edl</small></span></a>`
           : zeile('marker', 'flag', 'Marker für DaVinci', 'Noch keine Kommentare', ' disabled'))
         + zeile('entfernen', 'remove', 'Von der Seite nehmen', '', ' class="gefahr"') + '<hr><div class="abschnitt">Ganzer Link</div>';
@@ -2338,6 +2360,9 @@
     html += zeile('bearbeiten', 'pencil', 'Bearbeiten', 'Titel, Kunde und Hinweis')
       + zeile('dazu', 'plus', 'Videos hinzufügen', laeuft && VJOB.art === 'dazu' ? 'Läuft gerade …' : 'Ordner oder Video aus dem Drive', laeuft ? ' disabled' : '')
       + zeile('drive', 'repeat', 'Drive abgleichen', laeuft && VJOB.art === 'drive' ? 'Läuft gerade …' : 'Neue Videos und Fassungen holen', laeuft ? ' disabled' : '')
+      + (DRIVE && DRIVE.length === 1 ? `<a role="menuitem" href="${esc(DRIVE[0].url)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>${esc(DRIVE[0].name)}</small></span></a>`
+        : DRIVE && !DRIVE.length ? zeile('drive-ordner', 'folder', 'Im Drive öffnen', 'Kein Ordner bekannt', ' disabled')
+        : zeile('drive-ordner', 'folder', 'Im Drive öffnen', DRIVE ? DRIVE.length + ' Ordner' : 'Ordner aus dem Drive'))
       + `<hr><a role="menuitem" href="/admin#link=${CODE}" target="_blank" rel="noopener">${icon('external')}<span><b>Im Dashboard öffnen</b><small>Alle Einstellungen dieses Links</small></span></a>`
       + `<div class="von">Nur für das Team sichtbar · angemeldet als ${esc((ICH && ICH.name) || 'Team')}</div>`;
     w.querySelector('.verwalten-menue').innerHTML = html;
@@ -2368,6 +2393,7 @@
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) vDialog.close();  // Klick daneben schließt
   });
   async function verwaltenAktion(aktion) {
+    if (aktion === 'drive-ordner') return driveFenster();
     if (aktion === 'bearbeiten') {
       let D; try { D = await adminApi('uebersicht'); } catch (err) { return toast(err.message); }
       const p = D.projekte.find(x => x.code === CODE); if (!p) return toast('Diesen Link gibt es im Dashboard nicht');
