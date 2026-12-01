@@ -1053,7 +1053,6 @@
             <div class="v-meta">${p.code ? `<select class="v-status" data-status-video="${esc(v.id)}" style="--c:${STATUS[v.status].c}" aria-label="Freigabe von Video ${v.nr}">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}"${k === v.status ? ' selected' : ''}>${k === 'aenderung' ? 'Änderung' : s.t}</option>`).join('')}</select>` : `<span class="punkt" style="--c:${STATUS[v.status].c}"></span>${STATUS[v.status].t}`} · ${zeit(v.dauer)}${v.offen ? ` · <span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''}</div>
           </div>
           <div class="v-knoepfe">
-            ${v.kommentare ? `<a class="rund klein" href="/api/admin/projekt/${esc(p.code)}/video/${v.nr}/marker?format=edl" download data-i="flagge" title="Kommentare als Marker für DaVinci (.edl): Timeline > Import > Timeline Markers from EDL" aria-label="Marker für DaVinci herunterladen"></a>` : ''}
             ${/^https:\/\/drive\.google\.com\//.test(v.drive || '') ? `<a class="rund klein" href="${esc(v.drive)}" target="_blank" rel="noopener" data-i="folder" title="Im Drive öffnen" aria-label="Video ${v.nr} im Drive öffnen"></a>` : ''}
             <button type="button" class="rund klein" data-kopieren="${esc(linkVideo(v))}" data-i="kopieren" title="Link zum Video kopieren" aria-label="Link zum Video kopieren"></button>
             <a class="rund klein nur-gross" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" data-i="oeffnen" title="Video öffnen" aria-label="Video öffnen"></a>

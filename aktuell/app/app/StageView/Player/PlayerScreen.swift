@@ -589,12 +589,16 @@ struct PlayerScreen: View {
                         .frame(width: 42, height: 44)
                 }
                 .accessibilityLabel(pool.muted ? "Ton an" : "Ton aus")
-                Text(timecode && video.fps != nil ? Timecode.text(pool.time, fps: video.fps) : "\(Clock.text(pool.time)) / \(Clock.text(duration))")
+                // Timecode für alle (01.12.2026), Tippen kopiert die Stelle für DaVinci
+                Text(video.fps != nil ? Timecode.text(pool.time, fps: video.fps) : "\(Clock.text(pool.time)) / \(Clock.text(duration))")
                     .font(.system(size: 14, weight: .medium).monospacedDigit())
                     .foregroundStyle(Color.white.opacity(0.85))
                     .padding(.leading, 4)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .contentShape(Rectangle())
+                    .onTapGesture { Timecode.copy(pool.time, fps: video.fps) }
+                    .accessibilityIdentifier("player-timecode")
                 Spacer(minLength: 4)
                 settingsMenu(video)
                 Button {
@@ -761,25 +765,42 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.2), value: editing)
     }
 
+    /// Zeit am Kommentar (seit 01.12.2026 wie im Web, Ole: „mit/ohne Zeit, dass man raufdrückt, irgendwie anders“): Tippen auf die Zeit
+    /// kopiert den Timecode für DaVinci, das kleine Kreuz schickt ohne Zeit, „Ohne Zeit“ antippen hängt sie wieder an
     private var timeChip: some View {
-        Button {
-            Haptics.select()
-            attachTime.toggle()
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "timer").font(.system(size: 12, weight: .semibold))
-                // Folgt immer der Abspielposition, auch beim Spulen mit offenem Feld (Ole, 23.11.2026)
-                Text(Timecode.display(pool.time, fps: current?.fps, on: timecode))
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+        HStack(spacing: 6) {
+            Button {
+                if attachTime, current?.fps != nil { Timecode.copy(pool.time, fps: current?.fps) } else { Haptics.select(); attachTime = true }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "timer").font(.system(size: 12, weight: .semibold))
+                    // Folgt immer der Abspielposition, auch beim Spulen mit offenem Feld (Ole, 23.11.2026)
+                    Text(attachTime ? Timecode.display(pool.time, fps: current?.fps) : "Ohne Zeit")
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                }
             }
-            .foregroundStyle(attachTime ? Palette.stage : Color.white.opacity(0.6))
-            .padding(.horizontal, 11)
-            .frame(height: 32)
-            .background(attachTime ? Palette.pending : Color.white.opacity(0.1), in: Capsule())
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(attachTime ? "Timecode kopieren" : "Zeit anhängen")
+            .accessibilityIdentifier("zeit-chip")
+            if attachTime {
+                Button {
+                    Haptics.select()
+                    attachTime = false
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                        .frame(width: 18, height: 18)
+                        .background(Palette.stage.opacity(0.14), in: Circle())
+                        .contentShape(Circle().inset(by: -8))
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Ohne Zeit schicken")
+                .accessibilityIdentifier("zeit-weg")
+            }
         }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(attachTime ? "Zeit wird angehängt" : "Ohne Zeit")
-        .accessibilityIdentifier("zeit-chip")
+        .foregroundStyle(attachTime ? Palette.stage : Color.white.opacity(0.6))
+        .padding(.leading, 11).padding(.trailing, attachTime ? 7 : 11)
+        .frame(height: 32)
+        .background(attachTime ? Palette.pending : Color.white.opacity(0.1), in: Capsule())
     }
 
     private var sendButton: some View {

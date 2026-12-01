@@ -41,3 +41,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-01_0340 | Daten, Code |
 | 2026-12-01_1303 | Code |
 | 2026-12-01_1314 | App (Im Drive öffnen: Knopf auf der Verwalten Seite, im Menü des Links, Fenster bei) |
+| 2026-12-01_1324 | Code, App (Timecode für alle, Tippen kopiert die Stelle für DaVinci (01 Stunde), Kreuz f�) |

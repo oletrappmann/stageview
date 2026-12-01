@@ -564,13 +564,26 @@ enum Timecode {
     /// Das Bild, das zu dieser Zeit zu sehen ist (ein Bild läuft von seinem Anfang bis kurz vor dem nächsten)
     static func frames(_ seconds: Double, fps: Double) -> Int { Int((max(0, seconds) * fps + 0.001).rounded(.down)) }
 
-    static func text(_ seconds: Double, fps: Double?) -> String {
+    /// hours: Stunden davor. DaVinci beginnt eine Timeline bei 01:00:00:00, darum kopiert `copy` mit 1 (in Bildern, auch bei 29,97 genau)
+    static func text(_ seconds: Double, fps: Double?, hours: Int = 0) -> String {
         guard let fps, fps >= 1 else { return Clock.text(seconds) }
-        let n = max(1, Int(fps.rounded())), f = frames(seconds, fps: fps)
+        let n = max(1, Int(fps.rounded())), f = frames(seconds, fps: fps) + hours * 3600 * n
         return String(format: "%02d:%02d:%02d:%02d", f / (3600 * n), f / (60 * n) % 60, f / n % 60, f % n)
     }
 
-    static func display(_ seconds: Double, fps: Double?, on: Bool) -> String { on ? text(seconds, fps: fps) : Clock.text(seconds) }
+    /// Seit 01.12.2026 überall Timecode, auch für Kunden (Ole: „Timecode aktivieren, dass dieses Format eigentlich überall ist, auch bei
+    /// Kunden“). Ohne Bildrate bleibt 0:42. Die Wahl im Zahnrad ist weg, `on` bleibt nur für alte Aufrufe
+    static func display(_ seconds: Double, fps: Double?, on: Bool = true) -> String { text(seconds, fps: fps) }
+
+    /// Timecode kopieren (Ole, 01.12.2026: „auf den Timecode drücken, dann wird die Stelle kopiert und man kann sie in DaVinci einfügen“):
+    /// mit 01 Stunde wie die Timeline in DaVinci, dort in die Zeitanzeige des Viewers tippen und einfügen
+    @MainActor static func copy(_ seconds: Double, fps: Double?) {
+        guard let fps, fps >= 1 else { return }
+        let tc = text(seconds, fps: fps, hours: 1)
+        UIPasteboard.general.string = tc
+        Haptics.select()
+        Store.shared.show("\(tc) kopiert, in DaVinci einfügen", symbol: "doc.on.doc")
+    }
 
     /// Auf das sichtbare Bild gelegt (so wird gespeichert und angehalten): die Mitte des Bildes, damit auch gerundet und nach
     /// späterem Springen sicher dasselbe Bild kommt. Ohne Bildrate auf Tausendstel

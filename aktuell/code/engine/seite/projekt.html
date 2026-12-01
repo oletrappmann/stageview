@@ -369,6 +369,13 @@
   @media (hover: hover) { .reihe > :is(media-play-button, media-mute-button, .zahnrad, .vollbild-knopf):hover { background: var(--panel-2); } }
   .reihe media-play-button { --s: 32px; margin-left: -6px; }
   .reihe media-time-display { font-size: 16px; font-variant-numeric: tabular-nums; --media-control-padding: 0 6px; }
+  /* Timecode in der Leiste (seit 01.12.2026, für alle): ersetzt 0:02 / 1:30, sobald die Bildrate bekannt ist. Drücken kopiert für DaVinci */
+  .reihe.mit-tc media-time-display { display: none; }
+  .tc-uhr { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text); padding: 6px 8px; border-radius: 10px; white-space: nowrap;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .tc-uhr .tc-dauer { color: var(--muted); }
+  @media (hover: hover) { .tc-uhr:hover { background: var(--panel-2); } }
+  @container app (max-width: 560px) { .tc-uhr .tc-dauer { display: none; } }
   .reihe media-volume-range { width: 84px; display: none; --media-control-padding: 0 6px; --media-range-track-height: 4px; --media-range-bar-color: var(--text);
     --media-range-track-background: var(--spur); --media-range-thumb-width: 12px; --media-range-thumb-height: 12px; --media-range-thumb-background: var(--text); }
   /* Zahnrad dreht sich bei jedem Drücken ein Stück weiter, mit leichtem Nachfedern (Ole, 13.11.). 120 Grad, das Rad hat sechs Zähne */
@@ -427,6 +434,10 @@
   .zeit-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px 6px 8px; border-radius: 999px; background: var(--panel-3);
     font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500; color: var(--muted); --s: 16px; flex: none; }
   .zeit-chip.an { background: var(--knopf); color: #fff; }
+  .zeit-chip .zeit-weg { display: none; width: 18px; height: 18px; margin: -2px -4px -2px 1px; border-radius: 50%; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.18); --s: 12px; }
+  .zeit-chip.an .zeit-weg { display: inline-flex; }
+  @media (hover: hover) { .zeit-chip .zeit-weg:hover { background: rgba(255,255,255,.32); } }
   .feld textarea { order: -1; flex: 1 1 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px;
     line-height: 1.38; padding: 6px 8px 2px; min-height: 30px; resize: none; overflow-y: hidden; display: block; }
   .feld textarea::placeholder { color: var(--leise); }
@@ -893,6 +904,7 @@
             <media-mute-button mediacontroller="mc" notooltip><span slot="high" data-i="ton-an"></span><span slot="medium" data-i="ton-an"></span><span slot="low" data-i="ton-leise"></span><span slot="off" data-i="ton-aus"></span></media-mute-button>
             <media-volume-range mediacontroller="mc"></media-volume-range>
             <media-time-display mediacontroller="mc" showduration></media-time-display>
+            <button type="button" class="tc-uhr" id="tc-uhr" title="Timecode kopieren" hidden><span id="tc-jetzt">00:00:00:00</span><span class="tc-dauer"> / <span id="tc-ende"></span></span></button>
             <span class="platz"></span>
             <button type="button" class="zahnrad" id="zahnrad" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="menu" aria-expanded="false" data-i="settings"></button>
             <button class="vollbild-knopf" id="vollbild-knopf" title="Vollbild" aria-label="Vollbild" data-i="fullscreen"></button>
@@ -916,7 +928,7 @@
         <div class="blatt-scroll" id="blatt-scroll">
         <form class="eingabe" id="eingabe">
           <div class="feld" id="feld">
-            <button type="button" class="zeit-chip an" id="zeit-chip" title="Zeit anhängen oder weglassen"><span data-i="timer"></span><span id="zeit-chip-text">0:00</span></button>
+            <button type="button" class="zeit-chip an" id="zeit-chip" title="Timecode kopieren"><span data-i="timer"></span><span id="zeit-chip-text">0:00</span><span class="zeit-weg" data-zeit-weg title="Ohne Zeit schicken" aria-label="Ohne Zeit schicken" data-i="x-mark"></span></button>
             <textarea id="eingabe-text" rows="1" placeholder="Kommentar schreiben …" autocomplete="off" maxlength="2000" enterkeyhint="send"></textarea>
             <button type="submit" class="senden" id="senden" title="Senden" aria-label="Senden" data-i="send"></button>
           </div>
@@ -1004,13 +1016,26 @@
   // Das sichtbare Bild (ein Bild läuft von seinem Anfang bis kurz vor dem nächsten), gespeichert wird seine Mitte
   const bildNr = (t, f) => Math.max(0, Math.floor((t || 0) * f + 0.001));
   const zeitRund = t => { const f = bildrate(); return f ? Math.round((bildNr(t, f) + 0.5) / f * 10000) / 10000 : Math.round(t * 1000) / 1000; };
-  const tcText = (s, f) => { const n = Math.max(1, Math.round(f)), b = bildNr(s, f), z = x => String(x).padStart(2, '0');
+  // h: Stunden davor. DaVinci beginnt eine Timeline bei 01:00:00:00, darum kopiert tcKopieren mit h = 1 (in Bildern, auch bei 29,97 genau)
+  const tcText = (s, f, h = 0) => { const n = Math.max(1, Math.round(f)), b = bildNr(s, f) + h * 3600 * n, z = x => String(x).padStart(2, '0');
     return `${z(Math.floor(b / (3600 * n)))}:${z(Math.floor(b / (60 * n)) % 60)}:${z(Math.floor(b / n) % 60)}:${z(b % n)}`; };
-  const tcAn = () => istTeam() && lies('sc-zeit-tc') === '1' && bildrate() > 0;
+  // Seit 01.12.2026 für alle, auch Kunden (Ole: „Timecode aktivieren, dass dieses Timecode Format eigentlich überall ist, auch bei Kunden“).
+  // Ohne bekannte Bildrate bleibt 0:42. Die Wahl Normal/Timecode im Zahnrad ist weg
+  const tcAn = () => bildrate() > 0;
   const schleifeAn = () => lies('sc-schleife') === '1';
   const zeitK = s => tcAn() ? tcText(s, bildrate()) : zeit(s);
   const lies = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const merke = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+  // Timecode kopieren (Ole, 01.12.2026: „auf den Timecode drücken, dann wird diese Stelle kopiert und man kann sie in DaVinci einfügen“):
+  // mit 01 Stunde wie die Timeline in DaVinci, dort in die Zeitanzeige des Viewers klicken und einfügen
+  async function tcKopieren(s) {
+    const f = bildrate(); if (!f) return false;
+    const tc = tcText(s, f, 1); let ok = false;
+    try { await navigator.clipboard.writeText(tc); ok = true; } catch {}
+    if (!ok) { const x = document.createElement('textarea'); x.value = tc; x.readOnly = true; x.style.cssText = 'position:fixed;opacity:0;font-size:16px';
+      (document.querySelector('dialog[open]') || document.body).appendChild(x); x.select(); try { ok = document.execCommand('copy'); } catch {} x.remove(); }
+    toast(ok ? `${tc} kopiert, in DaVinci einfügen` : 'Kopieren ging nicht'); return ok;
+  }
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('zeigen'); clearTimeout(toast.u); toast.u = setTimeout(() => el.classList.remove('zeigen'), 2400); }
   const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   function tag(iso) { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return `${TAGE[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; }
@@ -1288,13 +1313,14 @@
     // Anhalten genau auf einem ganzen Bild (Ole, 23.11.2026: „genauer, wenn man Pause drückt“), die Zeitmarke ist dann dieses Bild
     mv.addEventListener('pause', () => { if (!bildrate() || mv.ended || mv.seeking) return; const s = zeitRund(mv.currentTime); if (Math.abs(s - mv.currentTime) > 0.0005) mv.currentTime = s; });
     // Zeitmarke im Kommentarfeld folgt auch beim Spulen sofort (Ole, 23.11.2026: „geht auf jeden Fall der Timestamp mit und aktualisiert sich dauerhaft“)
-    ['seeking', 'seeked'].forEach(ev => mv.addEventListener(ev, () => { if ($('zeit-chip').classList.contains('an')) $('zeit-chip-text').textContent = zeitK(mv.currentTime); }));
+    ['seeking', 'seeked'].forEach(ev => mv.addEventListener(ev, () => { tcUhr(); if ($('zeit-chip').classList.contains('an')) $('zeit-chip-text').textContent = zeitK(mv.currentTime); }));
+    ['loadedmetadata', 'durationchange'].forEach(ev => mv.addEventListener(ev, tcUhr));
     if (LAYOUT === 'licht') { mv.addEventListener('seeked', () => lichtMalen(mv.currentTime, true)); lichtLaden(v); }
     vorschauLaden(v);
     const t = opt.t ?? +new URLSearchParams(location.search).get('t');
     if (t > 0) { mv.addEventListener('loadedmetadata', () => { mv.currentTime = t; }, { once: true }); if (location.search) history.replaceState(history.state, '', location.pathname); }
     viewer.classList.add('pausiert'); viewer.classList.remove('still-gesprungen'); viewer.classList.toggle('schon-gelaufen', gelaufen === v.nr); $('weiter').hidden = true;
-    $('zeit-chip').classList.add('an'); $('zeit-chip-text').textContent = zeit(t || 0);
+    $('zeit-chip').classList.add('an'); $('zeit-chip-text').textContent = zeitK(t || 0); tcUhr();
   }
   function videoKopf(v) {
     $('v-titel').textContent = v.titel; $('v-titel').title = v.titel;
@@ -1473,7 +1499,7 @@
     const antw = antworten.map(a => `<div class="antwort" data-id="${a.id}">${kopfzeile(a, false)}${textBlock(a)}
       ${(a.darf_bearbeiten || a.darf_loeschen) && bearbeitet !== a.id ? `<div class="km-fuss">${a.darf_bearbeiten ? `<button data-bearbeiten="${a.id}">Bearbeiten</button>` : ''}${a.darf_loeschen ? `<button class="weg" data-weg="${a.id}">Löschen</button>` : ''}</div>` : ''}</div>`).join('');
     return `<article class="km${k.zeit != null ? ' springbar' : ''}${k.erledigt ? ' erledigt' : ''}${k.id === neuId ? ' neu' : ''}" data-id="${k.id}">${kopfzeile(k, true)}
-      ${textBlock(k, k.zeit != null ? `<button class="zeit-knopf" data-t="${k.zeit}">${icon('play')}${zeitK(k.zeit)}</button>` : '')}
+      ${textBlock(k, k.zeit != null ? `<button class="zeit-knopf" data-t="${k.zeit}" title="${tcAn() ? 'Timecode kopieren und hinspringen' : 'Hinspringen'}">${icon('play')}${zeitK(k.zeit)}</button>` : '')}
       <div class="km-fuss"><button data-antworten>Antworten</button>${k.darf_bearbeiten && bearbeitet !== k.id ? `<button data-bearbeiten="${k.id}">Bearbeiten</button>` : ''}${k.darf_loeschen ? `<button class="weg" data-weg="${k.id}">Löschen</button>` : ''}
         ${k.erledigt && k.erledigt_von ? `<span class="erl">Erledigt von ${esc(k.erledigt_von.split(' ')[0])}</span>` : ''}</div>
       ${antw}${antwortAuf === k.id ? `<form class="antwort-form" data-antwort-form><input placeholder="Antworten …" maxlength="2000" enterkeyhint="send"><button class="senden" aria-label="Antwort senden">${icon('send')}</button></form>` : ''}</article>`;
@@ -1531,7 +1557,15 @@
     const bs = $('blatt-scroll'), r = el.getBoundingClientRect(), rs = bs.getBoundingClientRect();
     if (r.top < rs.top + 8 || r.bottom > rs.bottom - 8) bs.scrollBy({ top: r.top - rs.top - 12, behavior: 'smooth' });
   }
+  function tcUhr() {
+    const f = bildrate(), r = document.querySelector('.reihe'); if (!r) return;
+    r.classList.toggle('mit-tc', !!f); $('tc-uhr').hidden = !f; if (!f || !mv) return;
+    $('tc-jetzt').textContent = tcText(mv.currentTime, f);
+    $('tc-ende').textContent = isFinite(mv.duration) && mv.duration > 0 ? tcText(Math.max(0, mv.duration - 0.5 / f), f) : '';
+  }
+  $('tc-uhr').addEventListener('click', () => { if (mv) tcKopieren(mv.currentTime); });
   function zeitLaeuft() {
+    tcUhr();
     if (LAYOUT === 'licht') lichtMalen(mv.currentTime);
     if ($('zeit-chip').classList.contains('an')) $('zeit-chip-text').textContent = zeitK(mv.currentTime);
     const t = mv.currentTime, imFenster = k => k.video === AKT.id && !k.antwort_auf && k.zeit != null && t >= k.zeit - 0.05 && t < k.zeit + 3;
@@ -1571,7 +1605,7 @@
   setInterval(neueFassung, 60000);
 
   $('liste').addEventListener('click', async e => {
-    const tk = e.target.closest('[data-t]'); if (tk) return springen(+tk.dataset.t, +tk.closest('.km').dataset.id);
+    const tk = e.target.closest('[data-t]'); if (tk) { tcKopieren(+tk.dataset.t); return springen(+tk.dataset.t, +tk.closest('.km').dataset.id); }
     if (e.target.closest('a')) return;  // Link im Kommentar öffnet nur den Link
     if (e.target.closest('[data-bearbeiten-ab]')) { bearbeitet = null; zeichnen(); return; }
     const bt = e.target.closest('[data-bearbeiten]');
@@ -1662,7 +1696,11 @@
   $('eingabe').addEventListener('focusin', feldKlein);
   $('eingabe').addEventListener('focusout', () => setTimeout(feldKlein, 120));
   $('feld').addEventListener('mousedown', e => { if (e.target.closest('button') && document.activeElement === eingabe) e.preventDefault(); });
-  $('zeit-chip').addEventListener('click', () => { const c = $('zeit-chip'); c.classList.toggle('an');
+  // Seit 01.12.2026 (Ole: „mit/ohne Zeit, dass man raufdrückt, irgendwie anders“): Drücken auf die Zeit kopiert den Timecode für
+  // DaVinci, das kleine Kreuz schickt den Kommentar ohne Zeit, „Ohne Zeit“ antippen hängt sie wieder an
+  $('zeit-chip').addEventListener('click', e => { const c = $('zeit-chip');
+    if (c.classList.contains('an') && !e.target.closest('[data-zeit-weg]') && bildrate()) return void tcKopieren(mv ? mv.currentTime : 0);
+    c.classList.toggle('an'); c.title = c.classList.contains('an') ? 'Timecode kopieren' : 'Zeit anhängen';
     $('zeit-chip-text').textContent = c.classList.contains('an') ? zeitK(mv ? mv.currentTime : 0) : 'Ohne Zeit'; });
   $('eingabe').addEventListener('submit', async e => {
     e.preventDefault(); const text = eingabe.value.trim(); if (!text) return;
@@ -1966,7 +2004,7 @@
   }
   function vorschauZeigen(t, x) {
     const w = zeitleiste.clientWidth;
-    svZeit.textContent = zeit(t);
+    svZeit.textContent = zeitK(t);
     const c = VORSCHAU.cues; let k = null;
     if (c.length) { k = c.find(q => t >= q.a && t < q.b) || c[c.length - 1]; }
     svBild.hidden = !k;
@@ -2084,15 +2122,12 @@
         <div class="e-strich" aria-hidden="true"></div>
         <div class="e-gruppe" role="group" aria-label="Qualität"><div class="e-titel">${HD(16)}Qualität</div>${liste(w.quali)}</div>
         <div class="e-strich" style="grid-column:1/-1;height:1px;margin:4px 0" aria-hidden="true"></div>
-        <div class="e-gruppe" style="grid-column:1/-1">${schleife(false)}</div>
-        ${istTeam() ? `<div class="e-strich" style="grid-column:1/-1;height:1px;margin:4px 0" aria-hidden="true"></div>
-        <div class="e-gruppe" style="grid-column:1/-1" role="group" aria-label="Zeit"><div class="e-titel">${icon('timer', 15)}Zeit (nur für Stagecraft)</div>${zeitWahl.map(wahl).join('')}</div>` : ''}`;
+        <div class="e-gruppe" style="grid-column:1/-1">${schleife(false)}</div>`;
     } else if (EINST_SEITE === 'haupt') {
       einstellMenue.innerHTML = `<div class="${richtung}">
         <button type="button" class="e-zeile" role="menuitem" data-seite="tempo">${icon('timer', 22)}<span>Tempo</span><span class="wert">${w.tempoWert}</span><span class="pfeil">${icon('chevron-right')}</span></button>
         <button type="button" class="e-zeile" role="menuitem" data-seite="quali">${HD(22)}<span>Qualität</span><span class="wert">${w.qualiWert}</span><span class="pfeil">${icon('chevron-right')}</span></button>
-        ${schleife(true)}
-        ${istTeam() ? `<button type="button" class="e-zeile" role="menuitem" data-seite="zeit">${icon('timer', 22)}<span>Zeit</span><span class="wert">${tcAn() ? 'Timecode' : 'Normal'}</span><span class="pfeil">${icon('chevron-right')}</span></button>` : ''}</div>`;
+        ${schleife(true)}</div>`;
     } else {
       einstellMenue.innerHTML = `<div class="${richtung}"><button type="button" class="e-zurueck" data-seite="haupt">${icon('chevron-left')}<span>${SEITEN[EINST_SEITE] || 'Tempo'}</span></button>
         <div class="e-trenn" aria-hidden="true"></div>${EINST_SEITE === 'zeit' ? zeitWahl.map(wahl).join('') : liste(EINST_SEITE === 'tempo' ? w.tempo : w.quali)}</div>`;
@@ -2350,11 +2385,8 @@
     const laeuft = !!VJOB;
     let html = '';
     if (aufVideo) {
-      const n = K.kommentare.filter(k => k.video === AKT.id).length;
       html += '<div class="abschnitt">Dieses Video</div>' + zeile('umbenennen', 'rename', 'Umbenennen', esc(AKT.titel))
         + (/^https:\/\/drive\.google\.com\//.test(AKT.drive || '') ? `<a role="menuitem" href="${esc(AKT.drive)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>Die Datei dieses Videos</small></span></a>` : '')
-        + (n ? `<a role="menuitem" href="/api/admin/projekt/${CODE}/video/${AKT.nr}/marker?format=edl" download>${icon('flag')}<span><b>Marker für DaVinci</b><small>${n === 1 ? '1 Kommentar' : n + ' Kommentare'} als .edl</small></span></a>`
-          : zeile('marker', 'flag', 'Marker für DaVinci', 'Noch keine Kommentare', ' disabled'))
         + zeile('entfernen', 'remove', 'Von der Seite nehmen', '', ' class="gefahr"') + '<hr><div class="abschnitt">Ganzer Link</div>';
     }
     html += zeile('bearbeiten', 'pencil', 'Bearbeiten', 'Titel, Kunde und Hinweis')
