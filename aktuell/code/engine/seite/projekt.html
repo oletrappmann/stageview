@@ -801,6 +801,7 @@
   @media (prefers-reduced-motion: reduce) { .reihe media-play-button svg { animation: none; } .mitte, .blitz, .marker, .toast, .kachel .bild img, .video-box, .reihe .zahnrad svg { transition: none; } .km.neu { animation: none; }
     .app.blatt-modus .seite { transition-duration: .15s; } }
 </style>
+<style id="recht-links-stil">:has(> .recht-links){flex-direction:column;align-items:center}.recht-links{display:flex;justify-content:center;align-items:center;gap:8px;margin:7px 0 0;padding:0;font:500 11px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:.2px;color:#fff;opacity:0.5;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.recht-links a{color:inherit;text-decoration:none}.recht-links a:hover{text-decoration:underline;text-underline-offset:2px}</style>
 </head>
 <body>
 <!--LOGO-->
@@ -828,7 +829,7 @@
       <div class="status-wahl sortier-wahl"><button class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
     </div>
     <section class="raster" id="raster"></section>
-    <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg></footer>
+    <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
   </div>
 
   <!-- ================= Videoseite -->
