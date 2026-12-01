@@ -320,7 +320,7 @@ struct PlayerScreen: View {
                     }
                 }
                 Section {
-                    if let drive = video.driveURL { Link(destination: drive) { Label("Original im Drive", systemImage: "arrow.down.circle") } }
+                    if let drive = video.driveURL { Link(destination: drive) { Label("Im Drive öffnen", systemImage: "folder") } }
                     Button {
                         renameText = video.title
                         renaming = video

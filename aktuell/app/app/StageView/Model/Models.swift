@@ -139,6 +139,36 @@ struct Lenient<T: Decodable>: Decodable {
     init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
 
+/// Ein Drive Ordner eines Links für „Im Drive öffnen“ (Ole, 01.12.2026), vom Server `GET admin/projekt/<code>/drive-ordner`
+struct DriveFolder: Decodable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var parent: String
+    var url: URL?
+    var videos: Int
+    enum CodingKeys: String, CodingKey { case id, name, oben, url, videos }
+    init(id: String, name: String, parent: String, url: URL?, videos: Int) {
+        self.id = id; self.name = name; self.parent = parent; self.url = url; self.videos = videos
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Ordner im Drive"
+        parent = (try? c.decode(String.self, forKey: .oben)) ?? ""
+        url = (try? c.decode(String.self, forKey: .url)).flatMap(URL.init(string:))
+        videos = (try? c.decode(Int.self, forKey: .videos)) ?? 0
+    }
+}
+
+struct DriveFolderList: Decodable { var ordner: [DriveFolder] }
+
+/// Offenes Fenster mit mehreren Drive Ordnern eines Links
+struct DriveFoldersRequest: Identifiable {
+    let id = UUID()
+    let title: String
+    let folders: [DriveFolder]
+}
+
 struct Video: Decodable, Identifiable, Hashable {
     var nr: Int
     var id: String

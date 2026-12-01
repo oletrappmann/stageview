@@ -641,6 +641,16 @@ final class BilderTests: XCTestCase {
         a.terminate()
     }
 
+    /// Im Drive öffnen (01.12.2026): Zeile auf der Verwalten Seite, mehrere Ordner im Fenster (Vorführung: zwei Ordner)
+    func testDriveOeffnen() {
+        let a = app("projekt:zskz92")
+        Thread.sleep(forTimeInterval: 3)
+        bild("do1-oben", warten: 0.5)
+        a.buttons["projekt-drive"].firstMatch.tap()
+        bild("do2-fenster", warten: 1.2)
+        a.terminate()
+    }
+
     /// Link aus einer Mitteilung (22.11.2026): ?k= öffnet den Player mit dem Kommentar hervorgehoben
     func testMitteilungsLink() {
         let a = app("liste")
