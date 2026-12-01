@@ -47,3 +47,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-01_1752 | App (Einstellungen direkt als Felder; Kategorien Fenster: Knopf mittig, keine halbe L) |
 | 2026-12-01_1833 | Daten, Code, App (Kategorien nur per Ziehen: abgehakte Videos wandern zusammen mit, Verschieben na) |
 | 2026-12-01_1845 | App (Kategorien: große Ablagefläche in leeren und neuen Kategorien) |
+| 2026-12-01_1857 | App (Kategorien: Ablagefläche verblasst weich, kein grauer Fuß; Player: abgebrochen) |
