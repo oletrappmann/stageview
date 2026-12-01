@@ -40,11 +40,55 @@ struct LinkMenuItems: View {
                     Label("Drive abgleichen", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .disabled(store.isSyncingDrive(project))
+                // Im Drive öffnen (Ole, 01.12.2026): ein Ordner direkt, mehrere im Fenster
+                Button { Task { await store.openDrive(project) } } label: { Label("Im Drive öffnen", systemImage: "folder") }
             }
             Section {
                 Button(role: .destructive, action: delete) { Label("Link löschen", systemImage: "trash") }
             }
         }
+    }
+}
+
+/// Fenster „Im Drive öffnen“ für Links mit mehreren Ordnern (wie im Web): pro Ordner Name, Ordner darüber und Zahl der Videos
+struct DriveFoldersSheet: View {
+    let request: DriveFoldersRequest
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SheetFrame(title: "Im Drive öffnen") {
+            Text("\(request.title) · \(request.folders.count) Ordner").font(.system(size: 14)).foregroundStyle(Palette.muted)
+            VStack(spacing: 8) {
+                ForEach(request.folders) { folder in
+                    Button {
+                        Haptics.select()
+                        if let url = folder.url { UIApplication.shared.open(url) }
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "folder").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.text).frame(width: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(folder.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                                Text(detail(folder)).font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
+                            }
+                            Spacer(minLength: 6)
+                            Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.muted)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityIdentifier("drive-ordner-\(folder.id)")
+                }
+            }
+        }
+    }
+
+    private func detail(_ f: DriveFolder) -> String {
+        let videos = f.videos == 0 ? "noch keine Videos auf der Seite" : (f.videos == 1 ? "1 Video" : "\(f.videos) Videos") + " auf der Seite"
+        return f.parent.isEmpty ? videos : "in \(f.parent) · \(videos)"
     }
 }
 

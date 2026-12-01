@@ -40,6 +40,14 @@ struct ProjectPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let project {
+                if project.code != nil {
+                    // Im Drive öffnen (Ole, 01.12.2026: „sehe den Button nicht in der App“), oben neben Bearbeiten
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { Task { await store.openDrive(project) } } label: { Image(systemName: "folder") }
+                            .accessibilityLabel("Im Drive öffnen")
+                            .accessibilityIdentifier("projekt-drive")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         Haptics.select()
@@ -206,6 +214,7 @@ struct ProjectPage: View {
 
                 if project.code != nil {
                     driveRow(project).padding(.top, 30)
+                    driveOpenRow(project)
                     Button {
                         Haptics.select()
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { addOpen.toggle() }
@@ -472,6 +481,29 @@ struct ProjectPage: View {
         .accessibilityIdentifier("drive-abgleichen")
     }
 
+    /// Im Drive öffnen (Ole, 01.12.2026: „sehe den Button nicht in der App“): gleiche Zeile wie Drive abgleichen
+    private func driveOpenRow(_ project: Project) -> some View {
+        Button {
+            Task { await store.openDrive(project) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "folder").font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .frame(width: 34, height: 34)
+                    .background(Palette.surface, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Im Drive öffnen").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
+                    Text("Ordner dieses Links in Google Drive").font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("drive-oeffnen")
+    }
+
     // MARK: Marker für DaVinci
 
     private func exportMarkers(_ project: Project, _ video: Video) async {
@@ -620,7 +652,7 @@ struct ProjectPage: View {
                 ShareLink(item: link) { Label("Teilen", systemImage: "square.and.arrow.up") }
                 Link(destination: link) { Label("In Safari öffnen", systemImage: "safari") }
             }
-            if let drive = video.driveURL { Link(destination: drive) { Label("Original im Drive", systemImage: "arrow.down.circle") } }
+            if let drive = video.driveURL { Link(destination: drive) { Label("Im Drive öffnen", systemImage: "folder") } }
             // Kommentare als Marker für DaVinci (Ole, 23.11.2026, wie Frame.io): EDL Datei, per AirDrop an den Mac, in Resolve über
             // Timeline > Import > Timeline Markers from EDL. Offen rot, erledigt grün, bildgenau mit der Bildrate des Videos
             if video.comments > 0 || video.open > 0 {

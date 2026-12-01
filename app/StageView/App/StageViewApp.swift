@@ -108,6 +108,7 @@ struct MainView: View {
             path = route
             store.jump = nil
         }
+        .sheet(item: $store.driveFolders) { request in DriveFoldersSheet(request: request).presentationDetents([.height(CGFloat(128 + 78 * request.folders.count)), .large]) }
         .fullScreenCover(item: $store.playing) { request in
             PlayerScreen(request: request)
                 .zoomTransition(request.sourceID, zoom)

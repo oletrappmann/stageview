@@ -66,6 +66,9 @@ final class Store {
     var playing: PlayerRequest?
     /// Wohin die Navigation springen soll (Link von außen), MainView übernimmt es
     var jump: [Route]?
+    /// Fenster „Im Drive öffnen“, wenn ein Link mehrere Ordner hat
+    var driveFolders: DriveFoldersRequest?
+    private var driveFolderCache: [String: [DriveFolder]] = [:]
     /// Link von außen, der wartet, bis die Übersicht geladen ist (oder bis zur Anmeldung)
     private var pendingLink: URL?
 
@@ -437,6 +440,29 @@ final class Store {
         if Demo.isOn, ok { show("Keine neuen Videos im Ordner, alles aktuell", symbol: "arrow.triangle.2.circlepath") }
         #endif
         return ok
+    }
+
+    /// Im Drive öffnen (Ole, 01.12.2026, wie im Web): ein Ordner geht direkt auf (Drive App, sonst Safari), mehrere zeigen ein Fenster
+    func openDrive(_ project: Project) async {
+        guard let code = project.code else { return }
+        Haptics.select()
+        var folders = driveFolderCache[code]
+        if folders == nil {
+            #if DEBUG
+            if Demo.isOn {
+                folders = [DriveFolder(id: "a", name: "Reels", parent: "EXPORT", url: URL(string: "https://drive.google.com/drive/folders/a"), videos: 4),
+                           DriveFolder(id: "b", name: "YouTube", parent: "EXPORT", url: URL(string: "https://drive.google.com/drive/folders/b"), videos: 1)]
+            }
+            #endif
+            if folders == nil {
+                do { folders = (try await API.get("admin/projekt/\(code)/drive-ordner", as: DriveFolderList.self)).ordner }
+                catch { show(error.localizedDescription, symbol: "exclamationmark.triangle.fill", error: true); return }
+            }
+            driveFolderCache[code] = folders
+        }
+        guard let folders, !folders.isEmpty else { return show("Zu diesem Link ist kein Drive Ordner bekannt", symbol: "folder") }
+        if folders.count == 1, let url = folders[0].url { await UIApplication.shared.open(url); return }
+        driveFolders = DriveFoldersRequest(title: project.title, folders: folders)
     }
 
     func isSyncingDrive(_ project: Project) -> Bool {
