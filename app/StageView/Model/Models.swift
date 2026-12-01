@@ -183,9 +183,11 @@ struct Video: Decodable, Identifiable, Hashable {
     var comments: Int
     /// Bildrate von Mux (seit 23.11.2026, bildgenaue Kommentare und Timecode). nil = unbekannt, dann gilt die normale Zeit
     var fps: Double?
+    /// Kategorie auf der Seite (seit 01.12.2026 in der Übersicht), nil = ohne Kategorie
+    var group: String?
 
     enum CodingKeys: String, CodingKey {
-        case nr, id, titel, playback_id, dauer, seitenverhaeltnis, posting, format, status, offen, kommentare, fps
+        case nr, id, titel, playback_id, dauer, seitenverhaeltnis, posting, format, status, offen, kommentare, fps, gruppe
     }
 
     init(nr: Int, id: String, title: String, playbackID: String?, duration: Double, aspect: Double, posting: String? = nil,
@@ -209,6 +211,7 @@ struct Video: Decodable, Identifiable, Hashable {
         open = Int(c.number(.offen) ?? 0)
         comments = Int(c.number(.kommentare) ?? 0)
         fps = c.number(.fps).flatMap { (1...240).contains($0) ? $0 : nil }
+        group = (c.lenient(.gruppe) as String?).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     var portrait: Bool { aspect < 1 }
@@ -256,7 +259,9 @@ struct Project: Decodable, Identifiable, Hashable {
     var customerFolder: String
     var company: String
     var note: String
-    var layout: String
+    /// Kategorien in ihrer Reihenfolge (seit 01.12.2026 in der Übersicht). Die Darstellung YouTube + Shorts ergibt sich seitdem
+    /// automatisch aus den Formaten, das Feld darstellung liest die App nicht mehr
+    var groups: [String] = []
     var shootDate: String?
     var created: String?
     var updated: String?
@@ -272,7 +277,7 @@ struct Project: Decodable, Identifiable, Hashable {
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
-        case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, darstellung, dreh, angelegt, stand, letzte, videos, wartend, kommentare
+        case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, gruppen, dreh, angelegt, stand, letzte, videos, wartend, kommentare
         case drive_weg, drive_hinweis
     }
 
@@ -282,7 +287,7 @@ struct Project: Decodable, Identifiable, Hashable {
          lastActivity: String? = nil, created: String? = nil, waiting: Int = 0) {
         self.key = key; self.code = code; self.link = code.flatMap { URL(string: "https://videos.stagecraft.media/\($0)") }
         self.title = title; self.customer = customer; self.customerFolder = ""; self.company = company; self.note = ""
-        self.layout = "abschnitte"; self.shootDate = nil; self.created = created; self.updated = nil; self.lastActivity = lastActivity
+        self.shootDate = nil; self.created = created; self.updated = nil; self.lastActivity = lastActivity
         self.videos = videos; self.waiting = waiting; self.openComments = openComments
     }
 
@@ -296,7 +301,7 @@ struct Project: Decodable, Identifiable, Hashable {
         customerFolder = c.lenient(.kunde_ordner, "")
         company = c.lenient(.firma, "")
         note = c.lenient(.hinweis, "")
-        layout = c.lenient(.darstellung, "abschnitte")
+        groups = c.lenient(.gruppen, [String]())
         shootDate = c.lenient(.dreh)
         created = c.lenient(.angelegt)
         updated = c.lenient(.stand)
@@ -314,6 +319,10 @@ struct Project: Decodable, Identifiable, Hashable {
     var openCount: Int { videos.reduce(0) { $0 + $1.open } }
     var allApproved: Bool { !videos.isEmpty && approved == videos.count }
     var allLandscape: Bool { !videos.isEmpty && videos.allSatisfy { !$0.portrait } }
+    /// Querformat und Hochformat gemischt: dann YouTube Video groß, Shorts daneben (automatisch seit 01.12.2026)
+    var mixedFormats: Bool { videos.contains { $0.portrait } && videos.contains { !$0.portrait } }
+    /// Kategorien, die gerade Videos haben, in ihrer Reihenfolge
+    var usedGroups: [String] { groups.filter { g in videos.contains { $0.group == g } } }
     func videoLink(_ video: Video) -> URL? { link.map { $0.appendingPathComponent("\(video.nr)") } }
     var shortLink: String { code.map { "videos.stagecraft.media/\($0)" } ?? "Noch kein Link" }
 

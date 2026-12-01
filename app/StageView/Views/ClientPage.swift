@@ -25,7 +25,7 @@ enum ClientSort: String, CaseIterable {
 /// Videos in der App in der Client View öffnen, nicht nur in der Admin View, auch wenn man den Link aus dem Web öffnet“).
 /// Aufbau wie die Übersicht im Web (projekt.html, uebersichtZeichnen, references/seite.md): grüner Verlauf, Kunde · Firma, Titel
 /// groß, Freigabe als Striche, Hinweis, Sortierung, Kacheln 3:4 (nur Querformat: 16:9, eine pro Reihe), Kategorien als Abschnitte
-/// zum Einklappen, Darstellung „YouTube“ mit Langvideo groß und Shorts zum Wischen. Tipp auf eine Kachel öffnet den Player.
+/// zum Einklappen, YouTube Video groß und Shorts zum Wischen, sobald ein Abschnitt beide Formate hat (automatisch seit 01.12.2026). Tipp auf eine Kachel öffnet den Player.
 /// Oben rechts Teilen und Verwalten (die Seite des Links für das Team).
 struct ClientPage: View {
     let key: String
@@ -33,6 +33,7 @@ struct ClientPage: View {
     @State private var store = Store.shared
     @State private var layouts = ClientLayouts.shared
     @State private var closed: Set<String> = []
+    @State private var ordering = false
     @AppStorage("sv.kunde.sortierung") private var sortRaw = ClientSort.posting.rawValue
     @Environment(\.zoomSpace) private var zoom
 
@@ -70,6 +71,7 @@ struct ClientPage: View {
                 }
             }
         }
+        .sheet(isPresented: $ordering) { if let project { CategorySheet(project: project) } }
         .task(id: project?.code) { if let code = project?.code { await layouts.load(code) } }
         .onAppear { review?.watch() }
         .onDisappear { review?.unwatch() }
@@ -97,7 +99,7 @@ struct ClientPage: View {
         ScrollView {
             VStack(spacing: 0) {
                 hero(project)
-                sortBar
+                sortBar(project)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 10)
                 grid(project)
@@ -160,8 +162,24 @@ struct ClientPage: View {
         .background(alignment: .top) { HeroGlow().frame(height: 440).offset(y: -150) }
     }
 
-    private var sortBar: some View {
+    /// Links „Kategorien“ zum Ordnen (im Web Verwalten, Kategorien ordnen; die App nutzt nur das Team), rechts die Sortierung
+    private func sortBar(_ project: Project) -> some View {
         HStack {
+            if project.code != nil && project.videos.count > 1 {
+                Button {
+                    Haptics.select()
+                    ordering = true
+                } label: {
+                    Label("Kategorien", systemImage: "folder")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.text)
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("kunde-kategorien")
+            }
             Spacer()
             Menu {
                 ForEach(ClientSort.allCases, id: \.self) { option in
@@ -219,7 +237,9 @@ struct ClientPage: View {
     private func grid(_ project: Project) -> some View {
         let videos = sorted(project.videos)
         let groups = layout.groups.filter { g in videos.contains { layout.groupOf[$0.id] == g } }
-        if groups.isEmpty && !layout.youtube {
+        // YouTube Video groß und Shorts daneben passiert seit 01.12.2026 von selbst (Ole: „keine extra Einstellung, die ein extra Step
+        // ist“): ein Link ohne Kategorien mit beiden Formaten wird ein Abschnitt ohne Überschrift
+        if groups.isEmpty && !project.mixedFormats {
             tiles(videos, project: project, wide: project.allLandscape)
         } else {
             let loose = videos.filter { !groups.contains(layout.groupOf[$0.id] ?? "") }
@@ -242,7 +262,7 @@ struct ClientPage: View {
     /// Abschnitt einer Kategorie: Überschrift zum Einklappen, „x von y freigegeben“, darunter das Raster bzw. YouTube Video und Shorts
     private func section(_ name: String?, _ videos: [Video], project: Project) -> some View {
         let isClosed = name.map(closed.contains) ?? false
-        let long = layout.youtube ? videos.filter { !$0.portrait } : []
+        let long = videos.filter { !$0.portrait }
         let shorts = long.isEmpty ? videos : videos.filter(\.portrait)
         let youtube = !long.isEmpty && !shorts.isEmpty
         let approved = videos.filter { status($0) == .approved }.count

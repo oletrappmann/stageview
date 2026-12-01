@@ -1,0 +1,360 @@
+import SwiftUI
+
+/// Kategorien ordnen (im Web seit 01.12.2026, Ole: „Kategorien bzw. Unterordner über die UI anlegen und die Videos reinziehen“,
+/// in der App am 01.12.2026 abends, Ole: „für einen Touchscreen auf dem iPhone optimiert“).
+/// Für den Finger statt mit der Maus: Apples Liste im Bearbeiten Modus. Rechts an jedem Video der Griff (ganze Zeilenhöhe) zum
+/// Ziehen in eine andere Kategorie, Antippen wählt Videos aus, unten „Verschieben nach“ für viele auf einmal (kein langes Ziehen
+/// über den ganzen Bildschirm). Namen direkt im Kopf ändern, ⋯ am Kopf für Nach oben, Nach unten, Auflösen. Erst „Fertig“ speichert,
+/// sichtbar sofort, gespeichert im Hintergrund (Store.setCategories)
+struct CategorySheet: View {
+    let project: Project
+    @State private var store = Store.shared
+    @State private var rows: [Row]
+    @State private var names: [UUID: String]
+    @State private var selection: Set<String> = []
+    @State private var editMode: EditMode = .active
+    @FocusState private var focused: UUID?
+    /// Neue Kategorie ins Bild holen, bevor ihr Name den Fokus bekommt (außerhalb des Bildes gibt es das Feld noch nicht)
+    @State private var scrollTarget: UUID?
+    @Environment(\.dismiss) private var dismiss
+
+    struct Row: Identifiable, Hashable {
+        enum Kind: Hashable { case loose, head(UUID), video(Int) }
+        let kind: Kind
+        var id: String {
+            switch kind {
+            case .loose: "ohne"
+            case .head(let id): "k-\(id.uuidString)"
+            case .video(let nr): "v-\(nr)"
+            }
+        }
+        var isVideo: Bool { if case .video = kind { true } else { false } }
+    }
+
+    init(project: Project) {
+        self.project = project
+        var rows = [Row(kind: .loose)]
+        var names: [UUID: String] = [:]
+        let used = project.usedGroups
+        rows += project.videos.filter { !used.contains($0.group ?? "") }.map { Row(kind: .video($0.nr)) }
+        for name in used {
+            let id = UUID()
+            names[id] = name
+            rows.append(Row(kind: .head(id)))
+            rows += project.videos.filter { $0.group == name }.map { Row(kind: .video($0.nr)) }
+        }
+        // Noch keine Kategorie: gleich eine leere zum Hineinlegen, wie im Web
+        if used.isEmpty {
+            let id = UUID()
+            names[id] = "Neue Kategorie"
+            rows.append(Row(kind: .head(id)))
+        }
+        _rows = State(initialValue: rows)
+        _names = State(initialValue: names)
+    }
+
+    private var heads: [UUID] { rows.compactMap { if case .head(let id) = $0.kind { id } else { nil } } }
+    private var selectedVideos: [Int] {
+        rows.compactMap { row in if case .video(let nr) = row.kind, selection.contains(row.id) { nr } else { nil } }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+            List(selection: $selection) {
+                Section {
+                    ForEach(rows) { row in
+                        switch row.kind {
+                        case .loose:
+                            headRow(nil)
+                        case .head(let id):
+                            headRow(id).id(row.id)
+                        case .video(let nr):
+                            if let video = project.videos.first(where: { $0.nr == nr }) { videoRow(video).tag(row.id) }
+                        }
+                    }
+                    .onMove(perform: move)
+                } footer: {
+                    Button {
+                        Haptics.select()
+                        addGroup(focus: true)
+                    } label: {
+                        Label("Neue Kategorie", systemImage: "plus")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.accent)
+                            .padding(.horizontal, 18)
+                            .frame(height: 46)
+                            .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(PressStyle())
+                    .padding(.top, 18)
+                    .accessibilityIdentifier("kategorie-neu")
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas.ignoresSafeArea())
+            .environment(\.editMode, $editMode)
+            .scrollDismissesKeyboard(.interactively)
+            // Beim Tippen eines Namens nur die Tastatur, ohne Leiste darüber
+            .safeAreaInset(edge: .bottom) { if focused == nil || !selection.isEmpty { bottomBar.transition(.opacity) } }
+            .onChange(of: scrollTarget) { _, id in
+                guard let id else { return }
+                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("k-\(id.uuidString)", anchor: .center) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focused = id; scrollTarget = nil }
+            }
+            }
+            .navigationTitle("Kategorien")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) {
+                        Haptics.select()
+                        dismiss()
+                    } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Abbrechen")
+                        .accessibilityIdentifier("kategorien-abbrechen")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig", action: save)
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("kategorien-fertig")
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationBackground(Palette.canvas)
+    }
+
+    // MARK: Zeilen
+
+    /// Kopf einer Kategorie (nil = Ohne Kategorie): Name direkt änderbar, Zahl, ⋯ mit Nach oben, Nach unten, Auflösen
+    private func headRow(_ id: UUID?) -> some View {
+        let count = count(after: id)
+        return HStack(spacing: 10) {
+            if let id {
+                TextField("Name", text: Binding(get: { names[id] ?? "" }, set: { names[id] = String($0.prefix(60)) }))
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .focused($focused, equals: id)
+                    .submitLabel(.done)
+                    .textInputAutocapitalization(.sentences)
+                    .accessibilityLabel("Name der Kategorie")
+                    .accessibilityIdentifier("kategorie-name")
+            } else {
+                Text("Ohne Kategorie")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 6)
+            Text(count == 0 ? (id == nil ? "" : "leer") : "\(count)")
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Palette.faint)
+            if let id {
+                let i = heads.firstIndex(of: id) ?? 0
+                Menu {
+                    Button { shift(id, by: -1) } label: { Label("Nach oben", systemImage: "arrow.up") }.disabled(i == 0)
+                    Button { shift(id, by: 1) } label: { Label("Nach unten", systemImage: "arrow.down") }.disabled(i == heads.count - 1)
+                    Divider()
+                    Button(role: .destructive) { dissolve(id) } label: { Label("Auflösen", systemImage: "minus.circle") }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 40, height: 40)
+                        .background(Palette.surface, in: Circle())
+                        .contentShape(Circle())
+                }
+                .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+                .accessibilityLabel("Mehr zur Kategorie")
+                .accessibilityIdentifier("kategorie-mehr")
+            }
+        }
+        .padding(.top, id == nil ? 6 : 22)
+        .padding(.bottom, 6)
+        .listRowBackground(Palette.canvas)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 14))
+        .moveDisabled(true)
+        .selectionDisabled(true)
+        .deleteDisabled(true)
+    }
+
+    private func videoRow(_ video: Video) -> some View {
+        HStack(spacing: 12) {
+            RemoteImage(url: video.thumbnail(width: 240))
+                .frame(width: video.portrait ? 34 : 54, height: video.portrait ? 60 : 30)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(width: 54)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(video.title)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(2)
+                Text(video.portrait ? "Hochformat · \(Clock.text(video.duration))" : "Querformat · \(Clock.text(video.duration))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .listRowBackground(Palette.field)
+        .listRowSeparatorTint(Palette.line)
+        .deleteDisabled(true)
+        .accessibilityIdentifier("kategorie-video-\(video.nr)")
+    }
+
+    /// Unten: ohne Auswahl ein Satz zur Bedienung, mit Auswahl „Verschieben nach“ als großer Knopf für den Daumen
+    private var bottomBar: some View {
+        let n = selectedVideos.count
+        return HStack(spacing: 10) {
+            if n == 0 {
+                Text("Videos antippen und verschieben oder rechts am Griff ziehen")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 6)
+            } else {
+                Text(n == 1 ? "1 Video" : "\(n) Videos")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .padding(.leading, 6)
+                Spacer(minLength: 4)
+                Menu {
+                    Button { moveSelected(to: nil) } label: { Label("Ohne Kategorie", systemImage: "tray") }
+                    ForEach(heads, id: \.self) { id in
+                        Button { moveSelected(to: id) } label: { Label(displayName(id), systemImage: "folder") }
+                    }
+                    Divider()
+                    Button { moveSelected(to: addGroup(focus: true)) } label: { Label("Neue Kategorie", systemImage: "folder.badge.plus") }
+                } label: {
+                    Text("Verschieben nach")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color(UIColor(hex: 0x1C1C1E)))
+                        .padding(.horizontal, 20)
+                        .frame(height: 48)
+                        .background(Palette.text, in: Capsule())
+                }
+                .menuOrder(.fixed)
+                .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+                .accessibilityIdentifier("kategorie-verschieben")
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 64)
+        .glassEffect(.regular, in: Capsule())
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: n)
+    }
+
+    // MARK: Ändern
+
+    private func displayName(_ id: UUID) -> String {
+        let name = (names[id] ?? "").trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "Ohne Namen" : name
+    }
+
+    private func headIndex(_ id: UUID?) -> Int? {
+        let kind: Row.Kind = id.map { .head($0) } ?? .loose
+        return rows.firstIndex { row in row.kind == kind }
+    }
+
+    /// Videos unter einem Kopf (nil = Ohne Kategorie)
+    private func count(after id: UUID?) -> Int {
+        guard let start = headIndex(id) else { return 0 }
+        return rows[(start + 1)...].prefix { $0.isVideo }.count
+    }
+
+    /// Ende des Blocks eines Kopfs (Stelle hinter seinem letzten Video)
+    private func blockEnd(_ id: UUID?) -> Int {
+        guard let start = headIndex(id) else { return rows.count }
+        return start + 1 + count(after: id)
+    }
+
+    private func move(_ from: IndexSet, _ to: Int) {
+        Haptics.select()
+        rows.move(fromOffsets: from, toOffset: to)
+        // „Ohne Kategorie“ bleibt immer oben, was darüber landet, gehört dazu
+        if let i = rows.firstIndex(where: { $0.kind == .loose }), i != 0 {
+            let loose = rows.remove(at: i)
+            rows.insert(loose, at: 0)
+        }
+    }
+
+    @discardableResult
+    private func addGroup(focus: Bool = false) -> UUID {
+        let id = UUID()
+        var name = "Neue Kategorie", n = 2
+        while names.values.contains(where: { $0.lowercased() == name.lowercased() }) { name = "Neue Kategorie \(n)"; n += 1 }
+        names[id] = name
+        withAnimation { rows.append(Row(kind: .head(id))) }
+        if focus { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { scrollTarget = id } }
+        return id
+    }
+
+    private func moveSelected(to target: UUID?) {
+        let moving = selectedVideos
+        guard !moving.isEmpty else { return }
+        Haptics.done()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.88)) {
+            rows.removeAll { if case .video(let nr) = $0.kind { moving.contains(nr) } else { false } }
+            rows.insert(contentsOf: moving.map { Row(kind: .video($0)) }, at: blockEnd(target))
+            selection = []
+        }
+    }
+
+    /// Kategorie samt ihren Videos eine Stelle nach oben oder unten
+    private func shift(_ id: UUID, by step: Int) {
+        let order = heads
+        guard let i = order.firstIndex(of: id), order.indices.contains(i + step) else { return }
+        Haptics.select()
+        let other = order[i + step]
+        let (first, second) = step < 0 ? (other, id) : (id, other)
+        guard let a = rows.firstIndex(where: { $0.kind == .head(first) }) else { return }
+        let firstBlock = Array(rows[a..<blockEnd(first)])
+        guard let b = rows.firstIndex(where: { $0.kind == .head(second) }) else { return }
+        let secondBlock = Array(rows[b..<blockEnd(second)])
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.88)) {
+            rows.replaceSubrange(a..<(a + firstBlock.count + secondBlock.count), with: secondBlock + firstBlock)
+        }
+    }
+
+    /// Auflösen: die Videos kommen nach Ohne Kategorie, der Kopf ist weg
+    private func dissolve(_ id: UUID) {
+        guard let start = rows.firstIndex(where: { $0.kind == .head(id) }) else { return }
+        Haptics.select()
+        let videos = Array(rows[(start + 1)..<blockEnd(id)])
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.88)) {
+            rows.removeSubrange(start..<blockEnd(id))
+            rows.insert(contentsOf: videos, at: blockEnd(nil))
+            names[id] = nil
+        }
+    }
+
+    private func save() {
+        focused = nil
+        var groups: [CategoryPlan.Group] = []
+        for row in rows {
+            switch row.kind {
+            case .loose: continue
+            case .head(let id):
+                let name = (names[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                groups.append(CategoryPlan.Group(name: name, videos: []))
+            case .video(let nr):
+                if !groups.isEmpty { groups[groups.count - 1].videos.append(nr) }
+            }
+        }
+        let plan = CategoryPlan(groups: groups)
+        if let problem = plan.problem {
+            Haptics.error()
+            store.show(problem, error: true)
+            return
+        }
+        Haptics.done()
+        if plan != CategoryPlan(project) { store.setCategories(project, plan, done: "Gespeichert") }
+        dismiss()
+    }
+}

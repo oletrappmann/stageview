@@ -150,7 +150,11 @@ final class Store {
         #endif
         guard signedIn else { return }
         do {
-            let fresh: Overview = try await API.get("admin/uebersicht")
+            var fresh: Overview = try await API.get("admin/uebersicht")
+            // Kategorien, die gerade gespeichert werden, nicht mit dem alten Stand vom Server überschreiben
+            for (key, local) in categoryHold {
+                if let i = fresh.projects.firstIndex(where: { $0.key == key }) { fresh.projects[i].apply(local) }
+            }
             withAnimation(.easeOut(duration: 0.25)) { overview = fresh }
             if let who = fresh.me, who != me { remember(who) }
             loadError = nil
@@ -357,6 +361,64 @@ final class Store {
     }
 
     func isBusy(_ key: String) -> Bool { busyKeys.contains(key) }
+
+    // MARK: Kategorien (Web seit 01.12.2026, App seit 01.12.2026 abends)
+
+    /// Lokaler Stand der Kategorien pro Link, solange das Speichern läuft
+    private var categoryHold: [String: CategoryPlan] = [:]
+    private var categorySaving: [String: Int] = [:]
+
+    /// Kategorien eines Links setzen: sofort sichtbar (Verwalten Seite und Kundenansicht), gespeichert im Hintergrund nacheinander,
+    /// der letzte Stand gewinnt (Ole: „die Reaktion ist gefühlt 2 Sekunden, bitte deutlich schneller“). Bei einem Fehler Hinweis und
+    /// der Stand vom Server
+    func setCategories(_ project: Project, _ plan: CategoryPlan, done: String? = nil) {
+        guard let code = project.code else { return }
+        if var o = overview, let i = o.projects.firstIndex(where: { $0.key == project.key }) {
+            o.projects[i].apply(plan)
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+        }
+        let ids = Dictionary(project.videos.map { ($0.nr, $0.id) }, uniquingKeysWith: { a, _ in a })
+        var groupOf: [String: String] = [:]
+        for g in plan.groups { for nr in g.videos { if let id = ids[nr] { groupOf[id] = g.name } } }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+            ClientLayouts.shared.apply(code, groups: plan.groups.map(\.name), groupOf: groupOf)
+        }
+        if let done { show(done, symbol: "folder") }
+        categoryHold[project.key] = plan
+        categorySaving[project.key, default: 0] += 1
+        ClientLayouts.shared.holding.insert(code)
+        let previous = categoryChain
+        categoryChain = Task {
+            await previous?.value
+            var failed: String?
+            #if DEBUG
+            if Demo.isOn { try? await Task.sleep(for: .milliseconds(300)) } else { failed = await self.sendCategories(code, plan) }
+            #else
+            failed = await self.sendCategories(code, plan)
+            #endif
+            self.categorySaving[project.key, default: 1] -= 1
+            guard self.categorySaving[project.key] == 0 else { return }
+            self.categoryHold[project.key] = nil
+            ClientLayouts.shared.holding.remove(code)
+            if let failed { self.show("Kategorien nicht gespeichert: " + failed, error: true) }
+            #if DEBUG
+            if Demo.isOn { return }
+            #endif
+            await self.refresh()
+            await ClientLayouts.shared.load(code)
+        }
+    }
+
+    private var categoryChain: Task<Void, Never>?
+
+    private func sendCategories(_ code: String, _ plan: CategoryPlan) async -> String? {
+        do {
+            try await API.post("admin/projekt/\(code)/kategorien", ["gruppen": plan.groups.map { ["name": $0.name, "videos": $0.videos] }])
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
 
     func saveProject(_ project: Project, fields: [String: Any]) async -> Bool {
         guard let code = project.code, !fields.isEmpty else { return true }

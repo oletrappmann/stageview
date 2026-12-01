@@ -651,6 +651,50 @@ final class BilderTests: XCTestCase {
         a.terminate()
     }
 
+    /// Kategorien in der App (01.12.2026 abends, Ole: „alle Änderungen vom Web in die App, für den Touchscreen optimiert“):
+    /// Verwalten Seite nach Kategorien, Fenster Kategorien (Auswählen, Verschieben nach, Name ändern, Fertig), Kundenansicht
+    /// mit YouTube und Shorts automatisch, auch ohne Kategorien
+    func testKategorien() {
+        let a = app("projekt:bh7abm")
+        Thread.sleep(forTimeInterval: 3)
+        a.swipeUp(); bild("ka1-verwalten-gruppen", warten: 0.8)
+        let zeile = a.buttons["kategorien"].firstMatch
+        if !zeile.isHittable { a.swipeUp() }
+        bild("ka2-zeile", warten: 0.5)
+        zeile.tap()
+        bild("ka3-fenster", warten: 1.2)
+        a.cells.containing(.any, identifier: "kategorie-video-1").firstMatch.tap()
+        a.cells.containing(.any, identifier: "kategorie-video-2").firstMatch.tap()
+        bild("ka4-ausgewaehlt", warten: 0.6)
+        a.buttons["kategorie-verschieben"].firstMatch.tap()
+        bild("ka5-verschieben-menue", warten: 0.8)
+        a.buttons["Neue Kategorie"].firstMatch.tap()
+        bild("ka6-neue-kategorie", warten: 1.2)
+        XCTAssertTrue(a.keyboards.firstMatch.waitForExistence(timeout: 3), "Name der neuen Kategorie hat keinen Fokus")
+        a.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14) + "Test")
+        bild("ka7-name", warten: 0.4)
+        a.buttons["kategorien-fertig"].firstMatch.tap()
+        bild("ka8-gespeichert", warten: 1.2)
+        // Einzelnes Video über sein Menü
+        a.swipeDown(); a.swipeDown()
+        a.descendants(matching: .any)["video-3"].firstMatch.press(forDuration: 1.0)
+        bild("ka9-video-menue", warten: 0.8)
+        a.buttons["Kategorie"].firstMatch.tap()
+        bild("ka10-kategorie-menue", warten: 0.8)
+        a.terminate()
+        let k = app("kundenansicht:uuwvte")
+        Thread.sleep(forTimeInterval: 3)
+        bild("ka11-kunde-ohne-kategorien", warten: 0.5)
+        k.swipeUp(); bild("ka12-kunde-ohne-kategorien-unten", warten: 0.8)
+        k.terminate()
+        let y = app("kundenansicht:bh7abm")
+        Thread.sleep(forTimeInterval: 3)
+        y.swipeUp(); bild("ka13-kunde-kategorien", warten: 0.8)
+        y.buttons["kunde-kategorien"].firstMatch.tap()
+        bild("ka14-kunde-fenster", warten: 1.2)
+        y.terminate()
+    }
+
     /// Link aus einer Mitteilung (22.11.2026): ?k= öffnet den Player mit dem Kommentar hervorgehoben
     func testMitteilungsLink() {
         let a = app("liste")
