@@ -22,6 +22,9 @@ struct ProjectPage: View {
     @State private var addOpen = false
     /// Kategorien (Web seit 01.12.2026, App am 01.12.2026 abends): Fenster zum Ordnen und Name für eine neue Kategorie aus dem Menü eines Videos
     @State private var ordering = false
+    /// Reiter wie im Fenster des Dashboards (Ole, 01.12.2026: „auf dem Handy auch mit diesen drei Menüpunkten arbeiten … oder die drei
+    /// Buttons ganz oben“, Wahl bei Claude): Videos (oben Videos dazu, Drive abgleichen, Im Drive), Kommentare, Einstellungen
+    @State private var tab: PageTab = .videos
     @State private var newCategoryFor: Video?
     @State private var newCategoryName = ""
     @Environment(\.zoomSpace) private var zoom
@@ -44,22 +47,6 @@ struct ProjectPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let project {
-                if project.code != nil {
-                    // Im Drive öffnen (Ole, 01.12.2026: „sehe den Button nicht in der App“), oben neben Bearbeiten
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { Task { await store.openDrive(project) } } label: { Image(systemName: "folder") }
-                            .accessibilityLabel("Im Drive öffnen")
-                            .accessibilityIdentifier("projekt-drive")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Haptics.select()
-                        editing = true
-                    } label: { Image(systemName: "pencil") }
-                        .accessibilityLabel("Bearbeiten")
-                        .accessibilityIdentifier("projekt-bearbeiten")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         LinkMenuItems(project: project, client: { path.switchTo(.client(key)) }, delete: { confirmDelete = true })
@@ -125,154 +112,276 @@ struct ProjectPage: View {
 
     private func content(_ project: Project) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header(project)
-                // Ein einzelnes Video (Ole, 22.11.2026): gleich oben groß, darunter Link öffnen, Safari usw.
-                linkBox(project, hero: project.videos.count == 1 ? project.videos.first : nil).padding(.top, 18)
-                if !project.videos.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        // Feedback statt Freigabe (Ole, 22.11.2026), gleich wie im Admin Dashboard
-                        let total = project.feedbackTotal, open = project.openCount, done = project.feedbackDone
-                        if total > 0 {
-                            GeometryReader { g in
-                                HStack(spacing: 2) {
-                                    if done > 0 { Capsule().fill(Palette.approved).frame(width: max(4, (g.size.width - (open > 0 ? 2 : 0)) * CGFloat(done) / CGFloat(total))) }
-                                    if open > 0 { Capsule().fill(Palette.pending) }
-                                }
-                            }
-                            .frame(height: 8)
-                        }
-                        Text(total == 0 ? "Noch kein Feedback" : open == 0 ? "Feedback erledigt · \(Plural.count(total, "Kommentar", "Kommentare"))"
-                             : "\(done) von \(total) Kommentaren erledigt · \(open) offen")
-                            .font(.system(size: 15)).foregroundStyle(Palette.muted)
-                    }
-                    .padding(.top, 20)
-                    .padding(.horizontal, 4)
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                VStack(alignment: .leading, spacing: 0) {
+                    header(project)
+                    // Ein einzelnes Video (Ole, 22.11.2026): gleich oben groß, darunter Link öffnen, Safari usw.
+                    linkBox(project, hero: project.videos.count == 1 ? project.videos.first : nil).padding(.top, 18)
                 }
-                ForEach(store.runningJobs(for: project.code)) { job in
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(job.kindTitle).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text)
-                            Text(job.readable).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .padding(.horizontal, 16)
+                Section {
+                    Group {
+                        switch tab {
+                        case .videos: videosTab(project)
+                        case .kommentare: commentsTab(project)
+                        case .einstellungen: settingsTab(project)
                         }
                     }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .padding(.top, 14)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                    MadeByStagecraft().padding(.top, 34)
+                } header: {
+                    tabBar(project)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
                 }
-
-
-                if project.videos.count != 1 {
-                    videosTitle(project).padding(.top, 30).padding(.horizontal, 4)
-                    videos(project).padding(.top, 10)
-                    if project.code != nil && project.videos.count > 1 { categoryRow(project).padding(.top, 14) }
-                }
-                if let note = project.driveNote {
-                    Label(note.hasSuffix(".") ? note : note + ".", systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Palette.changesInk)
-                        .padding(.top, 10)
-                        .padding(.horizontal, 4)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !project.driveGone.isEmpty {
-                    Text("Nicht mehr im Drive, deshalb ausgeblendet: \(project.driveGone.map { "„\($0)“" }.joined(separator: ", ")). Liegt ein Video wieder im Ordner, ist es von selbst zurück.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Palette.muted)
-                        .padding(.top, 10)
-                        .padding(.horizontal, 4)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("drive-weg")
-                }
-                if project.waiting > 0 {
-                    Text("\(Plural.count(project.waiting, "Video ist", "Videos sind")) noch bei Mux und \(project.waiting == 1 ? "erscheint" : "erscheinen") gleich von selbst.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Palette.muted)
-                        .padding(.top, 8)
-                        .padding(.horizontal, 4)
-                }
-
-                // Offene Kommentare unter den Videos (Ole, 23.11.2026)
-                if !project.openComments.isEmpty {
-                    // Alle auf einmal abhaken (Ole, 23.11.2026: „ein Button, der alle Kommentare auf abgehakt setzt, und wenn neue kommen,
-                    // sind die wieder offen“), bewusst kein Schalter
-                    HStack(alignment: .center, spacing: 8) {
-                        // Titel und Zahl in einer Zeile, der Knopf rechts daneben (sonst brach „Offene Kommentare“ um)
-                        HStack(alignment: .firstTextBaseline, spacing: 7) {
-                            Text("Offene Kommentare")
-                                .font(.system(size: 22, weight: .bold))
-                                .tracking(-0.4)
-                                .foregroundStyle(Palette.text)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Text("\(project.openCount)").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.muted)
-                        }
-                        .accessibilityElement(children: .combine)
-                        Spacer(minLength: 4)
-                        Button {
-                            Haptics.select()
-                            confirmAllDone = true
-                        } label: {
-                            Label("Alle erledigt", systemImage: "checkmark.circle")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Palette.text)
-                                .padding(.horizontal, 12)
-                                .frame(height: 32)
-                                .background(Palette.surface, in: Capsule())
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityIdentifier("alle-erledigt")
-                    }
-                    .padding(.top, 30).padding(.horizontal, 4)
-                    comments(project).padding(.top, 10)
-                }
-
-                if project.code != nil {
-                    driveRow(project).padding(.top, 30)
-                    driveOpenRow(project)
-                    Button {
-                        Haptics.select()
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { addOpen.toggle() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(Palette.text)
-                                .frame(width: 34, height: 34)
-                                .background(Palette.surface, in: Circle())
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Videos dazu").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
-                                Text("Neue Schnittfassung? Die alte bleibt mit ihren Kommentaren stehen, solange sie im Drive liegt.")
-                                    .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(2).multilineTextAlignment(.leading)
-                            }
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.faint)
-                                .rotationEffect(.degrees(addOpen ? 0 : -90))
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 22)
-                    .padding(.horizontal, 4)
-                    .accessibilityIdentifier("videos-dazu")
-                    if addOpen {
-                        addBox(project).padding(.top, 10).transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                }
-
-                if project.code != nil {
-                    deleteBox(project).padding(.top, 34)
-                }
-                MadeByStagecraft().padding(.top, 30)
             }
-            .padding(.horizontal, 16)
             .padding(.bottom, 40)
         }
         .scrollEdgeEffectStyle(.soft, for: .all)
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await store.refresh(quiet: false) }
+    }
+
+    // MARK: Reiter
+
+    enum PageTab: String, CaseIterable { case videos, kommentare, einstellungen }
+
+    /// Drei Reiter als Glas Kapsel, bleibt beim Scrollen oben stehen (wie Kopf und Reiter im Dashboard)
+    private func tabBar(_ project: Project) -> some View {
+        HStack(spacing: 2) {
+            tabButton(.videos, "Videos", count: project.videos.count, highlight: false)
+            tabButton(.kommentare, "Kommentare", count: project.openCount, highlight: project.openCount > 0)
+            tabButton(.einstellungen, "Einstellungen", count: nil, highlight: false)
+        }
+        .padding(4)
+        .glassEffect(.regular, in: Capsule())
+    }
+
+    @Namespace private var tabSpace
+
+    private func tabButton(_ value: PageTab, _ title: String, count: Int?, highlight: Bool) -> some View {
+        let on = tab == value
+        return Button {
+            guard !on else { return }
+            Haptics.select()
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { tab = value }
+        } label: {
+            HStack(spacing: 5) {
+                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+                if let count, count > 0 {
+                    Text("\(count)")
+                        .foregroundStyle(highlight ? Palette.changesInk : Palette.muted)
+                        .monospacedDigit()
+                }
+            }
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundStyle(on ? Palette.text : Palette.muted)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .background {
+                if on { Capsule().fill(Palette.surface).matchedGeometryEffect(id: "reiter", in: tabSpace) }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("reiter-\(value.rawValue)")
+    }
+
+    /// Videos: oben die drei wichtigsten Knöpfe, dann Feedback, Aufträge, die Videos nach Kategorien und Hinweise vom Drive
+    @ViewBuilder
+    private func videosTab(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if project.code != nil {
+                actionRow(project)
+                if addOpen {
+                    addBox(project).padding(.top, 10).transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            if !project.videos.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    // Feedback statt Freigabe (Ole, 22.11.2026), gleich wie im Admin Dashboard
+                    let total = project.feedbackTotal, open = project.openCount, done = project.feedbackDone
+                    if total > 0 {
+                        GeometryReader { g in
+                            HStack(spacing: 2) {
+                                if done > 0 { Capsule().fill(Palette.approved).frame(width: max(4, (g.size.width - (open > 0 ? 2 : 0)) * CGFloat(done) / CGFloat(total))) }
+                                if open > 0 { Capsule().fill(Palette.pending) }
+                            }
+                        }
+                        .frame(height: 8)
+                    }
+                    Text(total == 0 ? "Noch kein Feedback" : open == 0 ? "Feedback erledigt · \(Plural.count(total, "Kommentar", "Kommentare"))"
+                         : "\(done) von \(total) Kommentaren erledigt · \(open) offen")
+                        .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                }
+                .padding(.top, 20)
+                .padding(.horizontal, 4)
+            }
+            ForEach(store.runningJobs(for: project.code)) { job in
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(job.kindTitle).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text)
+                        Text(job.readable).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.top, 14)
+            }
+            if project.videos.count != 1 {
+                videosTitle(project).padding(.top, 26).padding(.horizontal, 4)
+                videos(project).padding(.top, 10)
+                if project.code != nil && project.videos.count > 1 { categoryRow(project).padding(.top, 14) }
+            }
+            if let note = project.driveNote {
+                Label(note.hasSuffix(".") ? note : note + ".", systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.changesInk)
+                    .padding(.top, 10)
+                    .padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !project.driveGone.isEmpty {
+                Text("Nicht mehr im Drive, deshalb ausgeblendet: \(project.driveGone.map { "„\($0)“" }.joined(separator: ", ")). Liegt ein Video wieder im Ordner, ist es von selbst zurück.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.muted)
+                    .padding(.top, 10)
+                    .padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("drive-weg")
+            }
+            if project.waiting > 0 {
+                Text("\(Plural.count(project.waiting, "Video ist", "Videos sind")) noch bei Mux und \(project.waiting == 1 ? "erscheint" : "erscheinen") gleich von selbst.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.muted)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    /// Die drei wichtigsten Knöpfe gleich groß nebeneinander, groß genug für den Daumen (Ole, 01.12.2026: „Drive abgleichen,
+    /// In Drive öffnen, Videos dazu einfach ganz oben“)
+    private func actionRow(_ project: Project) -> some View {
+        let busy = store.isSyncingDrive(project)
+        return HStack(spacing: 8) {
+            actionTile(addOpen ? "Zuklappen" : "Videos dazu", symbol: addOpen ? "chevron.up" : "plus", primary: true, id: "videos-dazu") {
+                Haptics.select()
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { addOpen.toggle() }
+            }
+            actionTile(busy ? "Gleicht ab …" : "Drive abgleichen", symbol: "arrow.triangle.2.circlepath", busy: busy, id: "drive-abgleichen") {
+                guard !busy else { return }
+                Task { await store.syncDrive(project) }
+            }
+            actionTile("Im Drive", symbol: "folder", id: "projekt-drive") {
+                Task { await store.openDrive(project) }
+            }
+        }
+    }
+
+    private func actionTile(_ title: String, symbol: String, primary: Bool = false, busy: Bool = false, id: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Group {
+                    if busy { ProgressView().controlSize(.small) } else { Image(systemName: symbol).font(.system(size: 18, weight: .semibold)) }
+                }
+                .frame(height: 22)
+                Text(title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(primary ? Color(UIColor(hex: 0x1C1C1E)) : Palette.text)
+            .frame(maxWidth: .infinity)
+            .frame(height: 70)
+            .background(primary ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .disabled(busy)
+        .accessibilityIdentifier(id)
+    }
+
+    /// Kommentare: alle offenen dieses Links, oben „Alle erledigt“
+    @ViewBuilder
+    private func commentsTab(_ project: Project) -> some View {
+        if project.openComments.isEmpty {
+            CardBox {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Keine offenen Kommentare").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
+                    Text(project.feedbackTotal > 0 ? "Alles erledigt. Neue Kommentare erscheinen hier." : "Sobald jemand ein Video kommentiert, steht es hier.")
+                        .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.top, 6)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                // Alle auf einmal abhaken (Ole, 23.11.2026), bewusst kein Schalter
+                HStack(alignment: .center, spacing: 8) {
+                    Text("\(project.openCount) offen")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.muted)
+                    Spacer(minLength: 4)
+                    Button {
+                        Haptics.select()
+                        confirmAllDone = true
+                    } label: {
+                        Label("Alle erledigt", systemImage: "checkmark.circle")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                            .padding(.horizontal, 14)
+                            .frame(height: 36)
+                            .background(Palette.surface, in: Capsule())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityIdentifier("alle-erledigt")
+                }
+                .padding(.horizontal, 4)
+                comments(project)
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    /// Einstellungen: Eckdaten des Links mit Bearbeiten, darunter Link löschen
+    private func settingsTab(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    settingLine("Titel", project.title)
+                    settingLine("Kunde", project.customerName)
+                    if !project.company.isEmpty { settingLine("Firma oder Zusatz", project.company) }
+                    settingLine("Hinweis oben", project.note.isEmpty ? "Standard Text" : project.note, faint: project.note.isEmpty)
+                    Button {
+                        Haptics.select()
+                        editing = true
+                    } label: {
+                        CapsuleButtonLabel(title: "Bearbeiten", symbol: "pencil", primary: false)
+                    }
+                    .buttonStyle(PressStyle())
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("projekt-bearbeiten")
+                    Text("Der Link bleibt immer gleich, auch wenn sich der Titel ändert.")
+                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                }
+            }
+            .padding(.top, 6)
+            if project.code != nil {
+                deleteBox(project).padding(.top, 22)
+            }
+        }
+    }
+
+    private func settingLine(_ label: String, _ value: String, faint: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.muted)
+            Text(value).font(.system(size: 16)).foregroundStyle(faint ? Palette.faint : Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Kopf
@@ -460,65 +569,6 @@ struct ProjectPage: View {
             }
             Divider().overlay(Palette.line.opacity(0.6)).padding(.vertical, 2)
         }
-    }
-
-    // MARK: Drive
-
-    /// Drive abgleichen (Ole, 22.11.2026): holt neue Videos aus dem Ordner. Was nicht mehr im Drive liegt, nimmt der Server
-    /// sowieso alle 5 Minuten von der Seite.
-    private func driveRow(_ project: Project) -> some View {
-        let busy = store.isSyncingDrive(project)
-        return Button {
-            guard !busy else { return }
-            Task { await store.syncDrive(project) }
-        } label: {
-            HStack(spacing: 10) {
-                Group {
-                    if busy {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .bold))
-                    }
-                }
-                .foregroundStyle(Palette.text)
-                .frame(width: 34, height: 34)
-                .background(Palette.surface, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(busy ? "Drive wird abgeglichen …" : "Drive abgleichen").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
-                    Text("Holt neue Videos aus dem Ordner. Was nicht mehr im Drive liegt, verschwindet von selbst.")
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(2).multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-        .accessibilityIdentifier("drive-abgleichen")
-    }
-
-    /// Im Drive öffnen (Ole, 01.12.2026: „sehe den Button nicht in der App“): gleiche Zeile wie Drive abgleichen
-    private func driveOpenRow(_ project: Project) -> some View {
-        Button {
-            Task { await store.openDrive(project) }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "folder").font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.text)
-                    .frame(width: 34, height: 34)
-                    .background(Palette.surface, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Im Drive öffnen").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
-                    Text("Ordner dieses Links in Google Drive").font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("drive-oeffnen")
     }
 
     // MARK: Marker für DaVinci

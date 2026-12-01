@@ -331,8 +331,9 @@ final class BilderTests: XCTestCase {
 
     /// Alle offenen Kommentare eines Links auf einmal abhaken (23.11.2026)
     func testAlleErledigt() {
-        let a = app("projekt:8fykkr")
+        let a = app("projekt:menfeu")
         Thread.sleep(forTimeInterval: 3)
+        a.buttons["reiter-kommentare"].firstMatch.tap()
         let knopf = a.buttons["alle-erledigt"].firstMatch
         var n = 0
         while !knopf.isHittable && n < 8 { a.swipeUp(); n += 1; Thread.sleep(forTimeInterval: 0.4) }
@@ -606,6 +607,7 @@ final class BilderTests: XCTestCase {
         bild("d2-einzeln-unten", warten: 1.2)
         a.buttons["drive-abgleichen"].firstMatch.tap()
         bild("d3-drive-hinweis", warten: 0.9)
+        a.buttons["reiter-einstellungen"].firstMatch.tap()
         a.buttons["link-loeschen"].firstMatch.tap()
         bild("d4-rueckfrage-link", warten: 0.8)
         a.buttons["rueckfrage-nein"].firstMatch.tap()
@@ -649,6 +651,28 @@ final class BilderTests: XCTestCase {
         a.buttons["projekt-drive"].firstMatch.tap()
         bild("do2-fenster", warten: 1.2)
         a.terminate()
+    }
+
+    /// Seite eines Links mit Reitern (Ole, 01.12.2026: „auf dem Handy mit diesen drei Menüpunkten arbeiten … oder die drei Buttons
+    /// ganz oben“): Videos mit den drei Knöpfen oben, Kommentare, Einstellungen, Reiter bleiben beim Scrollen stehen
+    func testReiter() {
+        let a = app("projekt:bh7abm")
+        Thread.sleep(forTimeInterval: 3)
+        bild("r1-videos", warten: 0.5)
+        a.swipeUp(); bild("r2-videos-gescrollt", warten: 0.8)
+        a.buttons["videos-dazu"].firstMatch.tap(); bild("r3-videos-dazu-auf", warten: 0.8)
+        a.buttons["reiter-kommentare"].firstMatch.tap(); bild("r4-kommentare", warten: 0.8)
+        a.buttons["reiter-einstellungen"].firstMatch.tap(); bild("r5-einstellungen", warten: 0.8)
+        a.terminate()
+        let k = app("projekt:8fykkr")
+        Thread.sleep(forTimeInterval: 3)
+        k.buttons["reiter-kommentare"].firstMatch.tap(); bild("r6-kommentare-offen", warten: 0.8)
+        k.terminate()
+        let e = app("projekt:r92rdb")
+        Thread.sleep(forTimeInterval: 3)
+        bild("r7-einzelvideo", warten: 0.5)
+        e.swipeUp(); bild("r8-einzelvideo-unten", warten: 0.8)
+        e.terminate()
     }
 
     /// Kategorien in der App (01.12.2026 abends, Ole: „alle Änderungen vom Web in die App, für den Touchscreen optimiert“):
