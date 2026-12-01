@@ -141,7 +141,11 @@ struct CategorySheet: View {
     /// Kopf einer Kategorie (nil = Ohne Kategorie): Name direkt änderbar, Zahl, ⋯ mit Nach oben, Nach unten, Auflösen
     private func headRow(_ id: UUID?) -> some View {
         let count = count(after: id)
-        return HStack(spacing: 10) {
+        // Leere Kategorie: die Ablagefläche gehört zum Kopf selbst (Ole, 01.12.2026: „die Area zum Reindroppen größer, leere Kategorien
+        // mehr Platz“). Eine eigene gesperrte Zeile darunter nahm iOS nicht als Ziel an, auf der unteren Hälfte des Kopfs landet ein
+        // Video dagegen sicher in dieser Kategorie. Neue Kategorien stehen so gleich mit Fläche da
+        return VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 10) {
             if let id {
                 TextField("Name", text: Binding(get: { names[id] ?? "" }, set: { names[id] = String($0.prefix(60)) }))
                     .font(.system(size: 19, weight: .semibold))
@@ -180,6 +184,8 @@ struct CategorySheet: View {
                 .accessibilityIdentifier("kategorie-mehr")
             }
         }
+        if count == 0 && (id != nil || rows.count > 1) { dropArea(id) }
+        }
         .padding(.top, id == nil ? 6 : 22)
         .padding(.bottom, 6)
         .listRowBackground(Palette.canvas)
@@ -195,6 +201,24 @@ struct CategorySheet: View {
     private func isLastInBlock(_ row: Row) -> Bool {
         guard let i = rows.firstIndex(of: row) else { return true }
         return i == rows.count - 1 || !rows[i + 1].isVideo
+    }
+
+    /// Gestrichelte Ablagefläche einer leeren Kategorie: hier ablegen, und das Video steckt in der Kategorie darüber
+    private func dropArea(_ id: UUID?) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down.to.line").font(.system(size: 15, weight: .semibold))
+            Text(id == nil ? "Hierher ziehen für ohne Kategorie" : "Videos hierher ziehen")
+                .font(.system(size: 15, weight: .semibold))
+        }
+        .foregroundStyle(Palette.muted)
+        .frame(maxWidth: .infinity)
+        .frame(height: id == nil ? 64 : 104)
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Palette.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+        .background(Palette.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.trailing, 4)
+        .padding(.bottom, 4)
+        .accessibilityIdentifier(id == nil ? "ablage-ohne" : "ablage-kategorie")
     }
 
     private func videoRow(_ video: Video, last: Bool) -> some View {

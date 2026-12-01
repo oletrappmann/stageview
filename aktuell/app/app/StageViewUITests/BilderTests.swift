@@ -707,6 +707,16 @@ final class BilderTests: XCTestCase {
         bild("kz4-kategorie-gezogen", warten: 0.8)
         a.swipeUp(); a.swipeUp(); a.swipeUp()
         bild("kz5-ende-der-liste", warten: 0.8)
+        // Neue Kategorie: steht gleich mit großer Ablagefläche da, ein Video hineinziehen (Ole, 01.12.2026)
+        a.buttons["kategorie-neu"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        a.typeText("Neu\n")
+        bild("kz5b-neue-mit-flaeche", warten: 0.8)
+        let flaeche = a.descendants(matching: .any)["ablage-kategorie"].firstMatch
+        let griffZiel = a.cells.containing(.any, identifier: "kategorie-video-9").firstMatch.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'anordnen'")).firstMatch
+        griffZiel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 1.0, thenDragTo: flaeche.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.6)
+        bild("kz5c-in-flaeche-gezogen", warten: 0.8)
         a.buttons["kategorien-fertig"].firstMatch.tap()
         bild("kz6-gespeichert", warten: 1.2)
         a.terminate()
