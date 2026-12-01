@@ -183,6 +183,7 @@ private struct CommentRow: View {
                     }
                     if let time = comment.time {
                         Button {
+                            Timecode.copy(time, fps: fps)  // kopiert für DaVinci und springt hin (01.12.2026)
                             Haptics.select()
                             jump(time)
                         } label: {

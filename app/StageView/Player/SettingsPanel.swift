@@ -57,9 +57,6 @@ struct SettingsPanel: View {
                     value: PlayerPool.speedText(pool.speed), id: "e-tempo") { go(.tempo) }
             mainRow(icon: AnyView(HDBadge(size: 22)), title: "Qualität", value: qualityValue, id: "e-quali") { go(.quality) }
             loopRow
-            // Zeitanzeige (Ole, 23.11.2026, Timecode wie bei Frame.io): nur für das Team, Kunden sehen im Web immer 0:42
-            mainRow(icon: AnyView(Image(systemName: "clock").font(.system(size: 19, weight: .medium))), title: "Zeit",
-                    value: timecode ? "Timecode" : "Normal", id: "e-zeit") { go(.time) }
         }
     }
 

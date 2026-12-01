@@ -653,11 +653,6 @@ struct ProjectPage: View {
                 Link(destination: link) { Label("In Safari öffnen", systemImage: "safari") }
             }
             if let drive = video.driveURL { Link(destination: drive) { Label("Im Drive öffnen", systemImage: "folder") } }
-            // Kommentare als Marker für DaVinci (Ole, 23.11.2026, wie Frame.io): EDL Datei, per AirDrop an den Mac, in Resolve über
-            // Timeline > Import > Timeline Markers from EDL. Offen rot, erledigt grün, bildgenau mit der Bildrate des Videos
-            if video.comments > 0 || video.open > 0 {
-                Button { Task { await exportMarkers(project, video) } } label: { Label("Marker für DaVinci", systemImage: "flag") }
-            }
             StatusMenuItems(project: project, video: video)
             Divider()
             Button(role: .destructive) { removing = video } label: { Label("Von der Seite nehmen", systemImage: "rectangle.badge.minus") }
