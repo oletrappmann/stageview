@@ -69,8 +69,10 @@ struct SheetFrame<Content: View>: View {
 
 // MARK: Link bearbeiten
 
-/// Titel, Kunde, Firma und Hinweis eines Links (oben im Projekt Fenster des Dashboards). Der Link bleibt immer gleich.
-struct ProjectEditSheet: View {
+/// Titel, Kunde, Firma und Hinweis eines Links direkt im Reiter Einstellungen (Ole, 01.12.2026: „nicht immer noch mal extra auf
+/// Bearbeiten drücken, die Textfelder direkt da“). Speichern erscheint, sobald sich etwas ändert, Zurücksetzen holt den alten Stand.
+/// Der Link bleibt immer gleich
+struct ProjectSettingsForm: View {
     let project: Project
     @State private var store = Store.shared
     @State private var title: String
@@ -78,7 +80,7 @@ struct ProjectEditSheet: View {
     @State private var company: String
     @State private var note: String
     @State private var saving = false
-    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focus: Bool
 
     init(project: Project) {
         self.project = project
@@ -100,12 +102,15 @@ struct ProjectEditSheet: View {
         return body
     }
 
+    private var canSave: Bool { !changes.isEmpty && !title.trimmingCharacters(in: .whitespaces).isEmpty && !saving }
+
     var body: some View {
-        SheetFrame(title: "Link bearbeiten", action: "Speichern", actionEnabled: !changes.isEmpty && !title.trimmingCharacters(in: .whitespaces).isEmpty,
-                   busy: saving, perform: save) {
+        VStack(alignment: .leading, spacing: 16) {
             FieldBox(label: "Titel") {
                 TextField("", text: $title, prompt: Text("Content Day November").foregroundStyle(Palette.faint))
                     .font(.system(size: 17))
+                    .focused($focus)
+                    .submitLabel(.done)
                     .accessibilityIdentifier("feld-titel")
             }
             FieldBox(label: "Kunde") {
@@ -117,31 +122,72 @@ struct ProjectEditSheet: View {
                 .tint(Palette.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onChange(of: customerID) { _, id in
-                    if let customer = store.customers.first(where: { $0.id == id }) { company = customer.company }
+                    if let customer = store.customers.first(where: { $0.id == id }), id != originalCustomer { company = customer.company }
                 }
+                .accessibilityIdentifier("feld-kunde")
             }
             FieldBox(label: "Firma oder Zusatz") {
-                TextField("", text: $company, prompt: Text("optional").foregroundStyle(Palette.faint)).font(.system(size: 17))
+                TextField("", text: $company, prompt: Text("optional").foregroundStyle(Palette.faint))
+                    .font(.system(size: 17))
+                    .focused($focus)
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("feld-firma")
             }
             FieldBox(label: "Hinweis oben auf der Seite", hint: "Leer lassen für den Standard Text.") {
                 TextField("", text: $note, prompt: Text("Standard Text").foregroundStyle(Palette.faint), axis: .vertical)
                     .lineLimit(2...6)
                     .font(.system(size: 16))
                     .padding(.vertical, 12)
+                    .focused($focus)
+                    .accessibilityIdentifier("feld-hinweis")
+            }
+            if !changes.isEmpty || saving {
+                HStack(spacing: 8) {
+                    Button {
+                        Haptics.select()
+                        focus = false
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            title = project.title; company = project.company; note = project.note; customerID = originalCustomer
+                        }
+                    } label: { CapsuleButtonLabel(title: "Zurücksetzen", symbol: "arrow.uturn.backward") }
+                        .buttonStyle(PressStyle())
+                        .disabled(saving)
+                        .accessibilityIdentifier("einstellungen-zuruecksetzen")
+                    Button(action: save) {
+                        CapsuleButtonLabel(title: saving ? "Speichert …" : "Speichern", symbol: "checkmark", primary: true)
+                    }
+                    .buttonStyle(PressStyle())
+                    .disabled(!canSave)
+                    .opacity(canSave || saving ? 1 : 0.5)
+                    .accessibilityIdentifier("einstellungen-speichern")
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
             Text("Der Link bleibt immer gleich, auch wenn sich der Titel ändert. Die Seite wird nach dem Speichern neu gebaut.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 4)
         }
+        .animation(.spring(response: 0.32, dampingFraction: 0.88), value: changes.isEmpty)
+        // Die Tastatur verdeckt den Knopf unten: Speichern auch direkt über der Tastatur
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Speichern", action: save)
+                    .fontWeight(.semibold)
+                    .disabled(!canSave)
+            }
+        }
     }
 
     private func save() {
+        guard canSave else { return }
+        focus = false
         saving = true
         Task {
             let ok = await store.saveProject(project, fields: changes)
             saving = false
-            if ok { Haptics.done(); dismiss() }
+            if ok { Haptics.done() } else { Haptics.error() }
         }
     }
 }
