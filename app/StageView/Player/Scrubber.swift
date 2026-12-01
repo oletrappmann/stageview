@@ -15,6 +15,9 @@ struct Scrubber: View {
     @State private var dragTime: Double?
     @State private var lastMarker: Int?
     @State private var mode: Mode?
+    /// Finger auf der Zeitleiste; bricht iOS den Zug ab (kein onEnded), räumt onChange auf, sonst blieb das Wischen gesperrt
+    @GestureState private var touching = false
+    @State private var lastDY: CGFloat = 0
     private enum Mode { case scrub, vertical }
 
     var body: some View {
@@ -51,8 +54,10 @@ struct Scrubber: View {
             }
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, touch, _ in touch = true }
                     .onChanged { value in
                         guard duration > 0 else { return }
+                        lastDY = value.translation.height
                         if mode == nil {
                             // Erst klar seitlich wird gespult, klar senkrecht zieht das Blatt, ein Tipper springt beim Loslassen
                             let dx = abs(value.translation.width), dy = abs(value.translation.height)
@@ -77,6 +82,16 @@ struct Scrubber: View {
                     }
             )
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: active)
+            .onChange(of: touching) { _, now in
+                guard !now else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                    guard !touching, let m = mode else { return }  // normal beendet: mode ist schon nil
+                    if m == .vertical { vertical?(lastDY, 0, true) }
+                    withAnimation(.easeOut(duration: 0.18)) { dragTime = nil }
+                    scrubbing.wrappedValue = false
+                    mode = nil; lastMarker = nil
+                }
+            }
         }
         .frame(height: 30)
         .accessibilityElement()

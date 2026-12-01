@@ -53,6 +53,11 @@ struct PlayerScreen: View {
     @State private var dragBase: CGFloat?
     @State private var dragY: CGFloat = 0
     @State private var dragSideways = false
+    /// Liegt gerade ein Finger auf dem Blatt (setzt sich auch zurück, wenn iOS einen Zug abbricht, onEnded kommt dann nicht).
+    /// Ole, 01.12.2026: „wenn man in ein Video reingeht, kann man ab und zu für ein paar Sekunden nicht scrollen“: ein abgebrochener
+    /// Zug ließ dragBase stehen, und solange waren Kommentarliste und Wischen gesperrt
+    @GestureState private var sheetTouch = false
+    @GestureState private var listTouch = false
     @State private var headHeight: CGFloat = 96
     /// Zuletzt berechnete Stufen, für das Ziehen über die Zeitleiste
     @State private var stopsBox = StopsBox()
@@ -107,6 +112,15 @@ struct PlayerScreen: View {
         }
         // Die Tastatur schiebt nichts von selbst, das macht keyboard (sonst sprang alles auf einmal, Ole: „leicht verbackt“)
         .ignoresSafeArea(.keyboard)
+        .onChange(of: sheetTouch || listTouch) { _, touching in
+            guard !touching else { return }
+            // Kurz warten: endet der Zug normal, hat onEnded schon aufgeräumt (mit Schwung), sonst hier zur nächsten Stufe
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                guard !sheetTouch && !listTouch else { return }
+                dragSideways = false
+                if dragBase != nil { sheetDragEnded(dragY, 0, stops: lastStops) }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification), perform: keyboardMoves)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification), perform: keyboardMoves)
         .background(Self.viewer.ignoresSafeArea())
@@ -406,6 +420,7 @@ struct PlayerScreen: View {
 
     private func sheetDrag(_ stops: [SheetStop: CGFloat]) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .updating($sheetTouch) { _, touch, _ in touch = true }
             .onChanged { value in
                 if dragBase == nil {
                     guard !dragSideways else { return }
@@ -452,6 +467,7 @@ struct PlayerScreen: View {
     /// Ziehen an der Kommentarliste: nur wenn sie ganz oben steht und der Finger klar nach unten geht, sonst scrollt sie
     private var listDrag: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($listTouch) { _, touch, _ in touch = true }
             .onChanged { value in
                 if dragBase == nil {
                     guard !dragSideways, listAtTop, value.translation.height > 0,

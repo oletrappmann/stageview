@@ -77,7 +77,7 @@ struct CategorySheet: View {
                         }
                     }
                     .onMove(perform: move)
-                } footer: {
+                    // Als Zeile statt als Fußbereich der Liste: der hatte einen eigenen Grauton (Ole, 01.12.2026)
                     Button {
                         Haptics.select()
                         addGroup(focus: true)
@@ -96,6 +96,10 @@ struct CategorySheet: View {
                     .padding(.top, 22)
                     .padding(.bottom, 12)
                     .accessibilityIdentifier("kategorie-neu")
+                    .listRowBackground(Palette.canvas)
+                    .listRowSeparator(.hidden)
+                    .moveDisabled(true)
+                    .deleteDisabled(true)
                 }
                 .listSectionSeparator(.hidden)
             }
@@ -184,7 +188,10 @@ struct CategorySheet: View {
                 .accessibilityIdentifier("kategorie-mehr")
             }
         }
-        if count == 0 && (id != nil || rows.count > 1) { dropArea(id) }
+        if count == 0 && (id != nil || rows.count > 1) {
+            // Landet ein Video darin, verblasst die Fläche unscharf und das Video rückt an ihren Platz (Ole, 01.12.2026)
+            dropArea(id).transition(.modifier(active: BlurFade(on: true), identity: BlurFade(on: false)))
+        }
         }
         .padding(.top, id == nil ? 6 : 22)
         .padding(.bottom, 6)
@@ -361,12 +368,14 @@ struct CategorySheet: View {
             Haptics.done()
             return
         }
-        rows.move(fromOffsets: from, toOffset: to)
+        var next = rows
+        next.move(fromOffsets: from, toOffset: to)
         // „Ohne Kategorie“ bleibt immer oben, was darüber landet, gehört dazu
-        if let i = rows.firstIndex(where: { $0.kind == .loose }), i != 0 {
-            let loose = rows.remove(at: i)
-            rows.insert(loose, at: 0)
+        if let i = next.firstIndex(where: { $0.kind == .loose }), i != 0 {
+            let loose = next.remove(at: i)
+            next.insert(loose, at: 0)
         }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { rows = next }
     }
 
     @discardableResult
@@ -431,5 +440,13 @@ struct CategorySheet: View {
         Haptics.done()
         if plan != CategoryPlan(project) { store.setCategories(project, plan, done: "Gespeichert") }
         dismiss()
+    }
+}
+
+/// Ablagefläche verschwindet weich: blasser, unscharf und etwas kleiner
+private struct BlurFade: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.opacity(on ? 0 : 1).blur(radius: on ? 10 : 0).scaleEffect(on ? 0.94 : 1)
     }
 }
