@@ -663,6 +663,11 @@ final class BilderTests: XCTestCase {
         a.buttons["videos-dazu"].firstMatch.tap(); bild("r3-videos-dazu-auf", warten: 0.8)
         a.buttons["reiter-kommentare"].firstMatch.tap(); bild("r4-kommentare", warten: 0.8)
         a.buttons["reiter-einstellungen"].firstMatch.tap(); bild("r5-einstellungen", warten: 0.8)
+        a.textFields["feld-firma"].firstMatch.tap(); a.typeText("Langvideos")
+        bild("r5b-einstellungen-geaendert", warten: 0.6)
+        a.buttons["einstellungen-zuruecksetzen"].firstMatch.tap(); bild("r5c-zurueckgesetzt", warten: 0.6)
+        a.textFields["feld-titel"].firstMatch.tap(); a.typeText(" neu")
+        a.buttons["einstellungen-speichern"].firstMatch.tap(); bild("r5d-gespeichert", warten: 1.0)
         a.terminate()
         let k = app("projekt:8fykkr")
         Thread.sleep(forTimeInterval: 3)
@@ -673,6 +678,38 @@ final class BilderTests: XCTestCase {
         bild("r7-einzelvideo", warten: 0.5)
         e.swipeUp(); bild("r8-einzelvideo-unten", warten: 0.8)
         e.terminate()
+    }
+
+    /// Kategorien Fenster am Griff (Ole, 01.12.2026: „man kann es nicht richtig verschieben“, „Neue Kategorie nicht mittig“,
+    /// „darunter ein kleiner abgeschnittener Strich“): Video in eine andere Kategorie ziehen, Kategorie samt Videos ziehen, Ende der Liste
+    func testKategorienZiehen() {
+        let a = app("projekt:bh7abm")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["kategorien"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        func griff(_ id: String) -> XCUIElement {
+            a.cells.containing(.any, identifier: id).firstMatch.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'anordnen' OR label CONTAINS[c] 'reorder'")).firstMatch
+        }
+        bild("kz1-vorher", warten: 0.3)
+        // Video 2 aus Baby Boomer nach oben in „Ohne Kategorie“ ziehen (auf den Kopf Ohne Kategorie)
+        let ohne = a.staticTexts["Ohne Kategorie"].firstMatch
+        griff("kategorie-video-2").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.7, thenDragTo: ohne.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.6)))
+        bild("kz2-video-nach-ohne", warten: 0.8)
+        // Kategorie Energieausweis am Griff ganz nach oben ziehen, ihre Videos kommen mit
+        a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)))
+        Thread.sleep(forTimeInterval: 0.8)
+        let koepfe = a.cells.containing(.textField, identifier: "kategorie-name")
+        let energie = koepfe.element(boundBy: koepfe.count - 1)
+        bild("kz3-vor-kategorie", warten: 0.3)
+        energie.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'anordnen'")).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.7, thenDragTo: a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 2.5)
+        bild("kz4-kategorie-gezogen", warten: 0.8)
+        a.swipeUp(); a.swipeUp(); a.swipeUp()
+        bild("kz5-ende-der-liste", warten: 0.8)
+        a.buttons["kategorien-fertig"].firstMatch.tap()
+        bild("kz6-gespeichert", warten: 1.2)
+        a.terminate()
     }
 
     /// Kategorien in der App (01.12.2026 abends, Ole: „alle Änderungen vom Web in die App, für den Touchscreen optimiert“):

@@ -6,7 +6,6 @@ struct ProjectPage: View {
     let key: String
     @Binding var path: [Route]
     @State private var store = Store.shared
-    @State private var editing = false
     @State private var confirmDelete = false
     @State private var confirmAllDone = false
     @State private var renaming: Video?
@@ -56,7 +55,6 @@ struct ProjectPage: View {
                 }
             }
         }
-        .sheet(isPresented: $editing) { if let project { ProjectEditSheet(project: project) } }
         .sheet(isPresented: $ordering) { if let project { CategorySheet(project: project) } }
         .alert("Neue Kategorie", isPresented: Binding(get: { newCategoryFor != nil }, set: { if !$0 { newCategoryFor = nil } })) {
             TextField("Name", text: $newCategoryName)
@@ -106,7 +104,7 @@ struct ProjectPage: View {
             }
         } message: { Text("So heißt das Video auf der Seite. Der Link bleibt gleich.") }
         #if DEBUG
-        .onAppear { if Demo.opensEditor { editing = true } }
+        .onAppear { if Demo.opensEditor { tab = .einstellungen } }
         #endif
     }
 
@@ -346,42 +344,17 @@ struct ProjectPage: View {
         }
     }
 
-    /// Einstellungen: Eckdaten des Links mit Bearbeiten, darunter Link löschen
+    /// Einstellungen: Felder direkt zum Ändern (ProjectSettingsForm), darunter Link löschen. Neu aufgebaut, sobald der Server einen
+    /// neuen Stand hat (nach dem Speichern)
     private func settingsTab(_ project: Project) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardBox {
-                VStack(alignment: .leading, spacing: 12) {
-                    settingLine("Titel", project.title)
-                    settingLine("Kunde", project.customerName)
-                    if !project.company.isEmpty { settingLine("Firma oder Zusatz", project.company) }
-                    settingLine("Hinweis oben", project.note.isEmpty ? "Standard Text" : project.note, faint: project.note.isEmpty)
-                    Button {
-                        Haptics.select()
-                        editing = true
-                    } label: {
-                        CapsuleButtonLabel(title: "Bearbeiten", symbol: "pencil", primary: false)
-                    }
-                    .buttonStyle(PressStyle())
-                    .padding(.top, 2)
-                    .accessibilityIdentifier("projekt-bearbeiten")
-                    Text("Der Link bleibt immer gleich, auch wenn sich der Titel ändert.")
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
-                }
-            }
-            .padding(.top, 6)
+            ProjectSettingsForm(project: project)
+                .id([project.title, project.company, project.note, project.customer, project.customerFolder].joined(separator: "|"))
+                .padding(.top, 6)
             if project.code != nil {
-                deleteBox(project).padding(.top, 22)
+                deleteBox(project).padding(.top, 26)
             }
         }
-    }
-
-    private func settingLine(_ label: String, _ value: String, faint: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.muted)
-            Text(value).font(.system(size: 16)).foregroundStyle(faint ? Palette.faint : Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Kopf

@@ -70,7 +70,9 @@ struct CategorySheet: View {
                         case .head(let id):
                             headRow(id).id(row.id)
                         case .video(let nr):
-                            if let video = project.videos.first(where: { $0.nr == nr }) { videoRow(video).tag(row.id) }
+                            if let video = project.videos.first(where: { $0.nr == nr }) {
+                                videoRow(video, last: isLastInBlock(row)).tag(row.id)
+                            }
                         }
                     }
                     .onMove(perform: move)
@@ -88,9 +90,13 @@ struct CategorySheet: View {
                             .contentShape(Capsule())
                     }
                     .buttonStyle(PressStyle())
-                    .padding(.top, 18)
+                    // Mittig unter der Liste (Ole, 01.12.2026: „der neue Kategorien Button ist nicht mittig“)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 22)
+                    .padding(.bottom, 12)
                     .accessibilityIdentifier("kategorie-neu")
                 }
+                .listSectionSeparator(.hidden)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -125,6 +131,8 @@ struct CategorySheet: View {
         }
         .presentationDetents([.large])
         .presentationBackground(Palette.canvas)
+        // Beim Ziehen am Griff nie aus Versehen das ganze Fenster nach unten wegwischen
+        .interactiveDismissDisabled()
     }
 
     // MARK: Zeilen
@@ -176,12 +184,19 @@ struct CategorySheet: View {
         .listRowBackground(Palette.canvas)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 14))
-        .moveDisabled(true)
+        // Kategorien ziehen am Griff ihre Videos mit, „Ohne Kategorie“ bleibt oben
+        .moveDisabled(id == nil)
         .selectionDisabled(true)
         .deleteDisabled(true)
     }
 
-    private func videoRow(_ video: Video) -> some View {
+    /// Letztes Video vor dem nächsten Kopf oder am Ende: ohne Linie darunter (sonst hing dort eine halbe Linie)
+    private func isLastInBlock(_ row: Row) -> Bool {
+        guard let i = rows.firstIndex(of: row) else { return true }
+        return i == rows.count - 1 || !rows[i + 1].isVideo
+    }
+
+    private func videoRow(_ video: Video, last: Bool) -> some View {
         HStack(spacing: 12) {
             RemoteImage(url: video.thumbnail(width: 240))
                 .frame(width: video.portrait ? 34 : 54, height: video.portrait ? 60 : 30)
@@ -201,6 +216,8 @@ struct CategorySheet: View {
         .padding(.vertical, 6)
         .listRowBackground(Palette.field)
         .listRowSeparatorTint(Palette.line)
+        .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
+        .listRowSeparator(.hidden, edges: .top)
         .deleteDisabled(true)
         .accessibilityIdentifier("kategorie-video-\(video.nr)")
     }
@@ -275,6 +292,21 @@ struct CategorySheet: View {
 
     private func move(_ from: IndexSet, _ to: Int) {
         Haptics.select()
+        // Eine Kategorie am Griff: ihr ganzer Block (Kopf und Videos) wandert, und zwar nur zwischen ganze Blöcke
+        if let src = from.first, from.count == 1, case .head(let id) = rows[src].kind {
+            let end = blockEnd(id)
+            guard to < src || to > end else { return }  // auf sich selbst fallen gelassen
+            let block = Array(rows[src..<end])
+            var rest = rows
+            rest.removeSubrange(src..<end)
+            let dest = to > src ? to - block.count : to
+            var bounds = rest.indices.filter { if case .head = rest[$0].kind { true } else { false } }
+            bounds.append(rest.count)
+            let target = to > src ? (bounds.first { $0 >= dest } ?? rest.count) : (bounds.last { $0 <= dest } ?? bounds.first ?? rest.count)
+            rest.insert(contentsOf: block, at: target)
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { rows = rest }
+            return
+        }
         rows.move(fromOffsets: from, toOffset: to)
         // „Ohne Kategorie“ bleibt immer oben, was darüber landet, gehört dazu
         if let i = rows.firstIndex(where: { $0.kind == .loose }), i != 0 {
