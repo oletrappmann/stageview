@@ -13,6 +13,12 @@ struct CategorySheet: View {
     @State private var names: [UUID: String]
     /// Eigene Auswahl statt der von Apples Liste: dort lassen sich ausgewählte Zeilen nicht ziehen (getestet 01.12.2026)
     @State private var picked: Set<Int> = []
+    /// Lage der Ablageflächen (Schlüssel = Kategorie) und der Köpfe darunter im Fenster, Bild für Bild gemessen (FrameProbe):
+    /// schwebt ein Video über einer Fläche, öffnet die Liste direkt darunter eine Lücke, dann verschwindet die Fläche schon
+    /// (Ole, 01.12.2026: „sobald man per Drag and Drop drüber ist, nicht erst beim Loslassen“). Den Finger selbst meldet iOS beim
+    /// Ziehen am Griff nicht, ein eigener Beobachter am Fenster bekam einen Abbruch (getestet)
+    @State private var areaFrames: [String: CGRect] = [:]
+    @State private var rowFrames: [String: CGRect] = [:]
     @State private var editMode: EditMode = .active
     @FocusState private var focused: UUID?
     /// Neue Kategorie ins Bild holen, bevor ihr Name den Fokus bekommt (außerhalb des Bildes gibt es das Feld noch nicht)
@@ -95,6 +101,7 @@ struct CategorySheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 22)
                     .padding(.bottom, 12)
+                    .background(FrameProbe { rowFrames["neu"] = $0 })
                     .accessibilityIdentifier("kategorie-neu")
                     .listRowBackground(Palette.canvas)
                     .listRowSeparator(.hidden)
@@ -108,6 +115,7 @@ struct CategorySheet: View {
             .background(Palette.canvas.ignoresSafeArea())
             .environment(\.editMode, $editMode)
             .scrollDismissesKeyboard(.interactively)
+            .animation(.easeOut(duration: 0.18), value: hoveredArea)
             // Beim Tippen eines Namens nur die Tastatur, ohne Leiste darüber
             .safeAreaInset(edge: .bottom) { if focused == nil || !picked.isEmpty { bottomBar.transition(.opacity) } }
             .onChange(of: scrollTarget) { _, id in
@@ -195,6 +203,8 @@ struct CategorySheet: View {
         }
         .padding(.top, id == nil ? 6 : 22)
         .padding(.bottom, 6)
+        .background(FrameProbe { rowFrames["k-\(id?.uuidString ?? "ohne")"] = $0 })
+        .onDisappear { rowFrames["k-\(id?.uuidString ?? "ohne")"] = nil }
         .listRowBackground(Palette.canvas)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 14))
@@ -211,8 +221,19 @@ struct CategorySheet: View {
     }
 
     /// Gestrichelte Ablagefläche einer leeren Kategorie: hier ablegen, und das Video steckt in der Kategorie darüber
+    /// Welche Ablagefläche gerade unter einem gezogenen Video liegt: die Liste hat direkt unter ihr eine Lücke für das Video geöffnet
+    private var hoveredArea: String? {
+        areaFrames.first { _, area in
+            // Die nächste Zeile darunter (Kopf oder „Neue Kategorie“): rückt sie mehr als eine halbe Videozeile weg, schwebt dort ein Video
+            guard let below = rowFrames.values.filter({ $0.minY >= area.maxY - 2 }).min(by: { $0.minY < $1.minY }) else { return false }
+            return below.minY - area.maxY > 44
+        }?.key
+    }
+
     private func dropArea(_ id: UUID?) -> some View {
-        HStack(spacing: 8) {
+        let key = id?.uuidString ?? "ohne"
+        let hovered = hoveredArea == key
+        return HStack(spacing: 8) {
             Image(systemName: "arrow.down.to.line").font(.system(size: 15, weight: .semibold))
             Text(id == nil ? "Hierher ziehen für ohne Kategorie" : "Videos hierher ziehen")
                 .font(.system(size: 15, weight: .semibold))
@@ -225,6 +246,11 @@ struct CategorySheet: View {
         .background(Palette.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.trailing, 4)
         .padding(.bottom, 4)
+        .background(FrameProbe { areaFrames[key] = $0 })
+        .onDisappear { areaFrames[key] = nil }
+        // Darüber schwebend: Fläche verblasst unscharf, ihr Platz bleibt (sonst springt die Liste unter dem Finger)
+        .opacity(hovered ? 0 : 1)
+        .blur(radius: hovered ? 12 : 0)
         .accessibilityIdentifier(id == nil ? "ablage-ohne" : "ablage-kategorie")
     }
 
@@ -448,5 +474,51 @@ private struct BlurFade: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         content.opacity(on ? 0 : 1).blur(radius: on ? 10 : 0).scaleEffect(on ? 0.94 : 1)
+    }
+}
+
+/// Meldet die Lage dieser Stelle im Fenster, sobald sie sich ändert, auch wenn UIKit die Zeile verschiebt (beim Ziehen am Griff
+/// bewegt die Liste ihre Zellen selbst, SwiftUI erfährt davon nichts). Prüft bis zu 30 mal pro Sekunde, nur solange sichtbar
+struct FrameProbe: UIViewRepresentable {
+    var changed: (CGRect) -> Void
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.isUserInteractionEnabled = false
+        view.changed = changed
+        return view
+    }
+
+    func updateUIView(_ view: ProbeView, context: Context) { view.changed = changed }
+
+    static func dismantleUIView(_ view: ProbeView, coordinator: ()) { view.stop() }
+
+    final class ProbeView: UIView {
+        var changed: ((CGRect) -> Void)?
+        private var link: CADisplayLink?
+        private var last = CGRect.null
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30)
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+
+        func stop() {
+            link?.invalidate()
+            link = nil
+        }
+
+        @objc private func tick() {
+            guard window != nil else { return }
+            let frame = convert(bounds, to: nil)
+            guard last.isNull || abs(frame.minY - last.minY) > 0.5 || abs(frame.maxY - last.maxY) > 0.5 else { return }
+            last = frame
+            changed?(frame)
+        }
     }
 }

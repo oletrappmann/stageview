@@ -715,7 +715,7 @@ final class BilderTests: XCTestCase {
         let flaeche = a.descendants(matching: .any)["ablage-kategorie"].firstMatch
         let griffZiel = a.cells.containing(.any, identifier: "kategorie-video-9").firstMatch.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'anordnen'")).firstMatch
         griffZiel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1.0, thenDragTo: flaeche.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.6)
+            .press(forDuration: 1.0, thenDragTo: flaeche.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1.5)
         bild("kz5c-in-flaeche-gezogen", warten: 0.8)
         a.buttons["kategorien-fertig"].firstMatch.tap()
         bild("kz6-gespeichert", warten: 1.2)
