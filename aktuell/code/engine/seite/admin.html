@@ -389,6 +389,88 @@
 
   /* Videos im Projekt */
   .v-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  /* Kategorien im Fenster des Links (01.12.2026) */
+  /* Fenster eines Links mit Reitern (Entwurf A, 01.12.2026) */
+  /* Feste Größe (Ole, 01.12.2026: „dem Pop up immer eine bestimmte Grundgröße, damit die Buttons nicht an verschiedenen Stellen sind“): das
+     Fenster eines Links ist immer gleich hoch, egal welcher Reiter, längere Inhalte scrollen. Kleine Bildschirme nehmen 88 % der Höhe */
+  #projekt-dialog[open] { height: min(88svh, 820px); }
+  @media (max-width: 600px) { #projekt-dialog[open] { height: 92svh; } }
+  .p-oben { position: sticky; top: -4px; z-index: 6; background: var(--panel); margin: -4px -22px 0; padding: 0 22px; }
+  .p-eck { font-size: 13.5px; color: var(--muted); margin: -6px 0 12px; line-height: 1.45; }
+  .p-link { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .p-link .k-link { flex: 1; }
+  .p-knopf { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--panel-2); color: var(--text);
+    font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; -webkit-user-select: none; user-select: none; flex: none; }
+  .p-knopf svg { width: 18px; height: 18px; }
+  .p-knopf:hover:not(:disabled) { background: var(--panel-3); }
+  .p-knopf:disabled { opacity: .6; cursor: default; }
+  .p-knopf.hell { background: var(--text); color: var(--bg); }
+  .p-knopf.hell:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+  .p-knopf.dreht svg { animation: dreh 1s linear infinite; }
+  .p-reiter-leiste { display: flex; gap: 22px; margin: 6px -22px 0; padding: 0 22px; border-bottom: 1px solid var(--linie); }
+  .p-reiter { height: 42px; padding: 0 2px; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); font-size: 14.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; -webkit-user-select: none; user-select: none; }
+  .p-reiter .n { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+  .p-reiter:hover { color: var(--text); }
+  .p-reiter.an { color: var(--text); border-bottom-color: var(--akzent); }
+  .p-reiter-inhalt { padding-top: 14px; }
+  .p-werkzeuge { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .p-werkzeuge .platz { flex: 1; }
+  .p-werkzeuge .schalter { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .p-werkzeuge .schalter.an { color: var(--frei); }
+  .p-reiter-inhalt .dazu-form { margin-bottom: 6px; }
+  .v-knoepfe { position: relative; }
+  .v-menue { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 240px; padding: 6px; border-radius: 16px; background: var(--panel-3);
+    box-shadow: 0 18px 44px rgba(0,0,0,.4); display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; }
+  .v-menue > :is(button, a) { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; font-size: 14px; color: var(--text); text-decoration: none; text-align: left; }
+  .v-menue > :is(button, a):hover { background: var(--panel-2); }
+  .v-menue span[data-i], .v-menue > :is(button, a) > svg, .v-menue span svg { width: 18px; height: 18px; color: var(--muted); display: inline-flex; }
+  .v-menue .gefahr, .v-menue .gefahr svg { color: var(--aenderung); }
+  .v-menue hr { border: 0; height: 1px; background: var(--linie); margin: 4px 6px; }
+  .kat-liste { display: grid; gap: 12px; }
+  .kat-kasten { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 10px; border-radius: 14px; background: var(--panel-2); flex-wrap: wrap; }
+  .kat-kasten .kat-symbol { flex: none; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--akzent) 18%, transparent); color: var(--akzent);
+    display: flex; align-items: center; justify-content: center; }
+  .kat-kasten .kat-symbol svg { width: 19px; height: 19px; }
+  .kat-kasten .kat-text { flex: 1; min-width: 160px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .kat-kasten b { font-size: 14px; font-weight: 600; }
+  .kat-kasten small { font-size: 12.5px; color: var(--muted); }
+  .kat-kasten .p-knopf { height: 34px; background: var(--panel-3); }
+  .kat-tipp { margin: -2px 2px 10px; font-size: 12.5px; color: var(--muted); }
+  .kat-tipp .punkte { color: var(--text); font-size: 14px; }
+  .kat-unten { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 10px; border-radius: 999px;
+    border: 1.5px dashed color-mix(in srgb, var(--akzent) 60%, transparent); color: var(--akzent); font-size: 14px; font-weight: 600; }
+  .kat-unten svg { width: 18px; height: 18px; }
+  .kat-unten:hover { background: color-mix(in srgb, var(--akzent) 12%, transparent); }
+  .v-kat { appearance: none; -webkit-appearance: none; border: 0; border-radius: 999px; height: 24px; padding: 0 22px 0 9px; font: inherit; font-size: 12.5px;
+    font-weight: 600; color: var(--muted); background: var(--panel-3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 13l6 6 6-6' fill='none' stroke='%23F3F2EE' stroke-opacity='.7' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 5px center / 15px;
+    cursor: pointer; flex: none; field-sizing: content; max-width: 170px; }
+  .v-kat.an { color: var(--text); background-color: color-mix(in srgb, var(--akzent) 22%, var(--panel-3)); }
+  .v-kat:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+  .v-kat option { color: #F3F2EE; background: #2A2A27; }
+  .kat { padding: 10px; border-radius: 20px; background: color-mix(in srgb, var(--panel-2) 45%, transparent); box-shadow: inset 0 0 0 1px var(--linie);
+    transition: background .15s, box-shadow .15s; }
+  .kat.ueber { background: color-mix(in srgb, var(--akzent) 12%, transparent); box-shadow: inset 0 0 0 2px var(--akzent); }
+  .kat-kopf { display: flex; align-items: center; gap: 6px; padding: 0 2px 8px 6px; min-height: 36px; -webkit-user-select: none; user-select: none; }
+  .kat-kopf .kat-fest { font-size: 15px; font-weight: 650; color: var(--muted); }
+  .kat-kopf .kat-name { font: inherit; font-size: 15px; font-weight: 650; color: var(--text); background: transparent; border: 0; outline: 0; padding: 5px 7px;
+    margin-left: -7px; border-radius: 8px; field-sizing: content; min-width: 110px; max-width: 70%; -webkit-user-select: text; user-select: text; }
+  .kat-kopf .kat-name:hover { background: var(--panel-3); }
+  .kat-kopf .kat-name:focus { background: var(--panel); box-shadow: 0 0 0 2px var(--akzent); }
+  .kat-kopf .n { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .kat-kopf .platz { flex: 1; }
+  .kat-kopf .rund { background: transparent; color: var(--muted); }
+  .kat-kopf .rund:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+  .kat-kopf .rund:disabled { opacity: .3; cursor: default; }
+  .kat-leer { min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 1.5px dashed var(--linie); color: var(--muted); font-size: 13.5px; }
+  .kat-neu { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 11px 0 7px; margin-left: 6px; border-radius: 999px; border: 1.5px dashed color-mix(in srgb, var(--akzent) 60%, transparent);
+    color: var(--akzent); font-size: 12.5px; font-weight: 600; }
+  .kat-neu svg { width: 16px; height: 16px; }
+  .kat-neu:hover { background: color-mix(in srgb, var(--akzent) 12%, transparent); }
+  .v-griff { flex: none; width: 22px; align-self: stretch; margin: -8px -6px -8px -4px; cursor: grab; display: flex; align-items: center; justify-content: center;
+    color: var(--muted); opacity: .6; touch-action: none; }
+  .v-griff:hover { opacity: 1; color: var(--text); }
+  .v-zeile.zieht { opacity: .4; }
   .v-zeile { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 8px; border-radius: 16px; background: var(--panel-2); min-width: 0; }
   .v-bild { width: 44px; height: 60px; border-radius: 10px; overflow: hidden; flex: none; background: var(--panel-3); display: block; }
   .v-bild.quer { width: 76px; height: 43px; }
@@ -613,6 +695,9 @@
     ICONS['kopieren'] = `<rect x="11.5" y="11.5" width="13" height="13" rx="3" ${l}/><path d="M20.5 8.5V8.3C20.5 7.3 19.7 6.5 18.7 6.5H9.3C8.3 6.5 7.5 7.3 7.5 8.3V17.7C7.5 18.7 8.3 19.5 9.3 19.5H9.5" ${l}/>`;
     ICONS['drive'] = `<path d="M23.5 12.5A8 8 0 0 0 9.2 10.8M8.5 19.5A8 8 0 0 0 22.8 21.2" ${l}/><path d="M9 6.8V11H13.2M23 25.2V21H18.8" ${l}/>`;
     ICONS['flagge'] = `<path d="M9.5 26V6.5M9.5 7.5H22L19.5 12L22 16.5H9.5" ${l}/>`;
+    ICONS['ordner'] = `<path d="M6.5 11.5C6.5 10.4 7.4 9.5 8.5 9.5H13L15.2 12H23.5C24.6 12 25.5 12.9 25.5 14V22.5C25.5 23.6 24.6 24.5 23.5 24.5H8.5C7.4 24.5 6.5 23.6 6.5 22.5V11.5Z" ${l}/>`;
+    ICONS['hoch'] = `<path d="M10 18.5L16 12.5L22 18.5" ${l}/>`;
+    ICONS['runter'] = `<path d="M10 13.5L16 19.5L22 13.5" ${l}/>`;
     ICONS['muell'] = `<path d="M8 10H24M13.5 10V8.5C13.5 7.7 14.2 7 15 7H17C17.8 7 18.5 7.7 18.5 8.5V10M10 10L11 23.2C11.1 24.2 11.9 25 12.9 25H19.1C20.1 25 20.9 24.2 21 23.2L22 10" ${l}/>`;
   })();
   const icon = (n, s) => `<svg class="i" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"${s ? ` style="--s:${s}px"` : ''}>${ICONS[n] || ''}</svg>`;
@@ -728,9 +813,10 @@
   const kuerzel = name => /^stagecraft$/i.test(name) ? 'SC' : name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 
   // ---------- Laden
-  let ladeUhr = null;
+  let ladeUhr = null, KAT_OFFEN = 0;  // KAT_OFFEN: Kategorien werden gerade gespeichert (siehe katSpeichern)
   async function laden(still) {
     clearTimeout(ladeUhr);
+    if (KAT_OFFEN > 0) { ladeUhr = setTimeout(() => laden(true), 1500); return; }  // Kategorien speichern gerade
     try {
       D = await api('uebersicht');
       freigabeDrueber();
@@ -1009,12 +1095,13 @@
     try { const l = await driveLaden(p.code); if (l.length === 1) { $('drive-dialog').close(); window.open(l[0].url, '_blank', 'noopener'); } else driveZeichnen(p, l); }
     catch (err) { $('drive-dialog').close(); toast(err.message); }
   });
+  let REITER = 'videos', DAZU_OFFEN = false;
   function projektAuf(s, ziel) {
+    REITER = ziel === 'kommentare' ? 'kommentare' : 'videos'; DAZU_OFFEN = false;
     OFFEN = s; projektZeichnen(); fensterAuf($('projekt-dialog'));
     { const p = projekt(s); if (p && p.code) driveLaden(p.code).catch(() => {}); }
     const inhalt = $('p-inhalt');
-    if (ziel === 'kommentare') requestAnimationFrame(() => { const h = $('p-kommentare'); if (h) inhalt.scrollTop = h.offsetTop - 12; });
-    else inhalt.scrollTop = 0;
+    inhalt.scrollTop = 0;
   }
   // Während man tippt, nichts neu zeichnen
   function dialogBeschaeftigt() {
@@ -1029,57 +1116,91 @@
     const linkVideo = v => `${p.link}/${v.nr}`;
     const laufend = D.auftraege.filter(a => a.laeuft && a.code === p.code);
     const titelNach = new Map(p.videos.map(v => [v.id, v]));
-    inhalt.innerHTML = `
+    // Kategorien im Dashboard (Ole, 01.12.2026, Entwurf B der Design Fläche „StageView Kategorien per Ziehen“): Videos nach Kategorie
+    // gruppiert, Zeilen am Griff in eine andere Kategorie ziehen, „+ Kategorie“, Namen direkt ändern, Reihenfolge, Auflösen. Speichert sofort
+    const vZeile = v => `
+        <li class="v-zeile" data-nr="${v.nr}">
+          ${mitKat ? `<span class="v-griff" data-griff title="Ziehen, um die Kategorie zu ändern"><svg viewBox="0 0 12 20" width="10" height="18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg></span>` : ''}<a class="v-bild${v.seitenverhaeltnis >= 1 ? ' quer' : ''}" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" aria-label="Video ${v.nr} öffnen"><img src="${bild(v, 160)}" alt="" loading="lazy"></a>
+          <div class="v-mitte">
+            <div class="v-titel"><span class="nr">${v.nr}</span><input value="${esc(v.titel)}" data-nr="${v.nr}" data-alt="${esc(v.titel)}" maxlength="120" aria-label="Titel von Video ${v.nr}" enterkeyhint="done"></div>
+            <div class="v-meta">${p.code ? `<select class="v-status" data-status-video="${esc(v.id)}" style="--c:${STATUS[v.status].c}" aria-label="Freigabe von Video ${v.nr}">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}"${k === v.status ? ' selected' : ''}>${k === 'aenderung' ? 'Änderung' : s.t}</option>`).join('')}</select><select class="v-kat${v.gruppe && kat.some(g => g.name === v.gruppe) ? ' an' : ''}" data-kat-video="${v.nr}" aria-label="Kategorie von Video ${v.nr}" title="Kategorie auf der Seite"><option value="ohne">Ohne Kategorie</option>${kat.map((g, i) => `<option value="${i}"${g.name === v.gruppe ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="neu">+ Neue Kategorie …</option></select>` : `<span class="punkt" style="--c:${STATUS[v.status].c}"></span>${STATUS[v.status].t}`} · ${zeit(v.dauer)}${v.offen ? ` · <span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''}</div>
+          </div>
+          <div class="v-knoepfe">
+            <button type="button" class="rund klein" data-v-mehr="${v.nr}" data-i="menu-horizontal" title="Mehr" aria-label="Mehr zu Video ${v.nr}" aria-haspopup="menu"></button>
+          </div>
+        </li>`;
+    const kat = katListe(p), mitKat = p.code && kat.length > 0;
+    const katKopf = (name, i, vs) => `<div class="kat-kopf">${i === 'ohne' ? '<span class="kat-fest">Ohne Kategorie</span>'
+        : `<input class="kat-name" data-kat-name="${i}" value="${esc(name)}" data-alt="${esc(name)}" maxlength="60" aria-label="Name der Kategorie" enterkeyhint="done">`}
+        <span class="n">${vs.length}</span><span class="platz"></span>${i === 'ohne' ? '' : `
+        <button type="button" class="rund klein" data-kat-hoch="${i}" data-i="hoch" title="Nach oben" aria-label="Kategorie nach oben"${i === 0 || !vs.length ? ' disabled' : ''}></button>
+        <button type="button" class="rund klein" data-kat-runter="${i}" data-i="runter" title="Nach unten" aria-label="Kategorie nach unten"${i === kat.length - 1 || !vs.length || !kat[i + 1].videos.length ? ' disabled' : ''}></button>
+        <button type="button" class="rund klein" data-kat-weg="${i}" data-i="muell" title="Auflösen, die Videos kommen nach Ohne Kategorie" aria-label="Kategorie auflösen"></button>`}</div>`;
+    const katBlock = (name, i, vs) => `<div class="kat" data-kat="${i}">${katKopf(name, i, vs)}<ul class="v-liste">${vs.length ? vs.map(vZeile).join('') : '<li class="kat-leer">Videos hierher ziehen</li>'}</ul></div>`;
+    const ohneKat = p.videos.filter(v => !kat.some(g => g.name === v.gruppe));
+    // Ole, 01.12.2026: „im Admin Dashboard finde ich es noch nicht, es muss intuitiver sein“: ohne Kategorien ein Kasten mit Knopf,
+    // mit Kategorien ein Hinweis oben und „Neue Kategorie“ unten, dazu an jedem Video die Auswahl „Kategorie“ (geht ganz ohne Ziehen)
+    // Schmal (Ole, 01.12.2026). YouTube Video und Shorts ordnet die Seite seitdem selbst nebeneinander, deshalb keine Vorlage und kein Umschalter mehr
+    const katKasten = p.code && p.videos.length > 1 && !mitKat ? `<div class="kat-kasten"><span class="kat-symbol" data-i="ordner"></span>
+        <div class="kat-text"><b>Kategorien</b><small>Videos auf der Seite in Abschnitte teilen</small></div>
+        <button type="button" class="p-knopf" data-kat-neu data-i="plus">Kategorie anlegen</button></div>` : '';
+    const videoBereich = !p.videos.length ? '<div class="leer">Noch keine Videos online.</div>'
+      : mitKat ? `<p class="kat-tipp">Videos am Griff <span class="punkte" aria-hidden="true">⠿</span> in eine Kategorie ziehen oder rechts bei „Kategorie“ wählen. Jede Änderung ist sofort auf der Seite.</p>
+          <div class="kat-liste">${katBlock('', 'ohne', ohneKat)}${kat.map((g, i) => katBlock(g.name, i, g.videos)).join('')}
+          <button type="button" class="kat-unten" data-kat-neu data-i="plus">Neue Kategorie</button></div>`
+      : katKasten + `<ul class="v-liste">${p.videos.map(vZeile).join('')}</ul>`;
+    // Entwurf A der Design Fläche „StageView Link verwalten Entwürfe“ (Ole, 01.12.2026: „das Pop up insgesamt übersichtlicher“): oben Eckdaten
+    // und Link Knöpfe, darunter Reiter Videos, Kommentare, Einstellungen. Kopf und Reiter bleiben beim Scrollen stehen (sticky im Inhalt)
+    const frei = p.videos.filter(v => v.status === 'freigegeben').length, aend = p.videos.filter(v => v.status === 'aenderung').length;
+    const eck = [esc([p.kunde, p.firma].filter(Boolean).join(' · ')), mehrzahl(p.videos.length, 'Video', 'Videos'),
+      frei ? `<span style="color:var(--frei)">${frei} freigegeben</span>` : '', aend ? `<span style="color:var(--aenderung)">${aend} mit Änderung</span>` : '',
+      p.kommentare.length ? `<span style="color:var(--offen)">${mehrzahl(p.kommentare.length, 'offener Kommentar', 'offene Kommentare')}</span>` : ''].filter(Boolean).join(' · ');
+    const reiter = (id, text, zahl, farbe) => `<button type="button" class="p-reiter${REITER === id ? ' an' : ''}" data-reiter="${id}" role="tab" aria-selected="${REITER === id}">${text}${zahl != null ? ` <span class="n"${farbe ? ` style="color:${farbe}"` : ''}>${zahl}</span>` : ''}</button>`;
+    const driveLaeuft = laufend.some(a => a.art === 'drive');
+    const kopf = `<div class="p-oben">
+      <div class="p-eck">${eck}</div>
+      ${p.link ? `<div class="p-link"><div class="k-link"><span>${esc(kurz(p.link))}</span><button type="button" data-kopieren="${esc(p.link)}" data-i="kopieren">Kopieren</button></div>
+        <a class="p-knopf" href="${esc(p.link)}" target="_blank" rel="noopener" data-i="oeffnen">Öffnen</a>
+        <button type="button" class="p-knopf" data-drive-ordner data-i="folder">Im Drive</button></div>` : ''}
+      <div class="p-reiter-leiste" role="tablist">${reiter('videos', 'Videos', p.videos.length)}${reiter('kommentare', 'Kommentare', p.kommentare.length || null, 'var(--offen)')}${reiter('einstellungen', 'Einstellungen')}</div>
+    </div>`;
+    const alleSchalter = p.code && p.videos.length > 1 ? (() => { const an = p.videos.every(v => v.status === 'freigegeben');
+      return `<label class="schalter${an ? ' an' : ''}">Alle freigegeben<input type="checkbox" role="switch" data-alle-schalter${an ? ' checked' : ''}></label>`; })() : '';
+    const videosReiter = `
+      ${p.code ? `<div class="p-werkzeuge">
+        <button type="button" class="p-knopf hell${DAZU_OFFEN ? ' an' : ''}" data-dazu-auf data-i="plus">Videos dazu</button>
+        <button type="button" class="p-knopf${driveLaeuft ? ' dreht' : ''}" data-drive-abgleich data-i="drive"${driveLaeuft ? ' disabled' : ''}>${driveLaeuft ? 'Wird abgeglichen …' : 'Drive abgleichen'}</button>
+        ${p.videos.length ? `<button type="button" class="p-knopf" data-kat-neu data-i="ordner">Kategorie</button>` : ''}
+        <span class="platz"></span>${alleSchalter}</div>` : ''}
+      ${p.code && DAZU_OFFEN ? `<form class="dazu-form" id="dazu-form">
+        <input class="eingabe-feld" name="quellen" required placeholder="Drive Link zu Ordner oder Video" autocomplete="off">
+        <input class="eingabe-feld titel-feld" name="titel" maxlength="120" placeholder="Titel (optional)" autocomplete="off">
+        <button class="primaer" type="submit" data-i="plus">Dazu</button>
+      </form>
+      <p class="hilfe">Neue Schnittfassung? Einfach dazu, die alte bleibt mit ihren Kommentaren stehen, solange sie im Drive liegt. Nur Videos, die es noch nicht gibt, gehen zu Mux. Was nicht mehr im Drive liegt, verschwindet von selbst (alle 5 Minuten).</p>` : ''}
+      ${laufend.map(a => `<div class="auftrag" style="margin:0 0 10px;background:var(--panel-2)"><span class="kreis"></span><div class="text"><b>${a.art === 'drive' ? 'Drive abgleichen' : 'Videos dazu'}</b><small>${esc(schoen(a.zuletzt))}</small></div></div>`).join('')}
+      ${p.wartend ? `<p class="hilfe">${mehrzahl(p.wartend, 'Video ist', 'Videos sind')} noch bei Mux und ${p.wartend === 1 ? 'erscheint' : 'erscheinen'} gleich von selbst.</p>` : ''}
+      ${p.drive_hinweis ? `<p class="hilfe" style="color:var(--aenderung)">${esc(p.drive_hinweis)}.</p>` : ''}
+      ${p.drive_weg && p.drive_weg.length ? `<p class="hilfe">Nicht mehr im Drive, deshalb ausgeblendet: ${p.drive_weg.map(w => '„' + esc(w.titel) + '“').join(', ')}. Liegt ein Video wieder im Ordner, ist es von selbst zurück.</p>` : ''}
+      ${videoBereich}`;
+    const kommentareReiter = `
+      ${p.kommentare.length ? `<ul class="km-liste">${p.kommentare.map(k => { const v = titelNach.get(k.video); return `<li><a href="${esc(linkVideo({ nr: k.nr }))}${k.zeit != null ? '?t=' + Math.floor(k.zeit) : ''}" target="_blank" rel="noopener">
+          <div class="km-kopf"><b>${esc(k.name)}</b>${k.rolle === 'team' ? ' · Stagecraft' : ''} · ${esc(v ? v.titel : 'Video ' + k.nr)}${k.zeit != null ? ` <span class="zeit">${zeit(k.zeit)}</span>` : ''} · ${wann(k.erstellt)}</div>
+          <p class="km-text">${esc(k.text)}</p></a></li>`; }).join('')}</ul>
+        <p class="hilfe">Tippen öffnet das Video an der Stelle. Dort antworten und abhaken, du bist als Stagecraft angemeldet.</p>`
+        : '<div class="leer">Keine offenen Kommentare.</div>'}`;
+    const einstellungenReiter = `
       <form class="felder kopf-form" id="kopf-form">
         <label class="feld breit"><span>Titel</span><input class="eingabe-feld" name="titel" maxlength="120" required value="${esc(p.titel)}"></label>
         <label class="feld"><span>Kunde</span><select class="eingabe-feld" name="kunde_id">${D.kunden.map(k => `<option value="${esc(k.id)}"${k.id === kundeIdVon(p) ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
         <label class="feld"><span>Firma oder Zusatz</span><input class="eingabe-feld" name="firma" maxlength="80" value="${esc(p.firma)}"></label>
         <label class="feld breit"><span>Hinweis oben auf der Seite (leer lassen für den Standard Text)</span><textarea class="eingabe-feld" name="hinweis" rows="2" maxlength="400">${esc(p.hinweis)}</textarea></label>
-        <label class="feld breit"><span>Darstellung der Kategorien</span><select class="eingabe-feld" name="darstellung">
-          <option value="abschnitte"${p.darstellung !== 'youtube' ? ' selected' : ''}>Abschnitte (Standard)</option>
-          <option value="youtube"${p.darstellung === 'youtube' ? ' selected' : ''}>YouTube Video und Shorts: Langvideo groß, Shorts daneben</option></select></label>
         <div class="form-fuss"><span class="leise">Der Link bleibt immer gleich, auch wenn sich der Titel ändert.</span><button class="primaer" type="submit" disabled>Speichern</button></div>
       </form>
-      ${p.link ? `<h4>Link</h4><div class="d-link"><div class="k-link"><span>${esc(kurz(p.link))}</span><button type="button" data-kopieren="${esc(p.link)}" data-i="kopieren">Kopieren</button></div>
-        <a class="rund" href="${esc(p.link)}" target="_blank" rel="noopener" data-i="oeffnen" title="Öffnen" aria-label="Öffnen"></a>
-        <button type="button" class="rund" data-drive-ordner data-i="folder" title="Im Drive öffnen" aria-label="Im Drive öffnen"></button></div>` : ''}
-      <h4>Videos <span class="n">${p.videos.length}</span>${p.code && p.videos.length > 1 ? (() => { const an = p.videos.every(v => v.status === 'freigegeben');
-        return `<label class="schalter${an ? ' an' : ''}">Alle freigegeben<input type="checkbox" role="switch" data-alle-schalter${an ? ' checked' : ''}></label>`; })() : ''}</h4>
-      ${p.videos.length ? `<ul class="v-liste">${p.videos.map(v => `
-        <li class="v-zeile">
-          <a class="v-bild${v.seitenverhaeltnis >= 1 ? ' quer' : ''}" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" aria-label="Video ${v.nr} öffnen"><img src="${bild(v, 160)}" alt="" loading="lazy"></a>
-          <div class="v-mitte">
-            <div class="v-titel"><span class="nr">${v.nr}</span><input value="${esc(v.titel)}" data-nr="${v.nr}" data-alt="${esc(v.titel)}" maxlength="120" aria-label="Titel von Video ${v.nr}" enterkeyhint="done"></div>
-            <div class="v-meta">${p.code ? `<select class="v-status" data-status-video="${esc(v.id)}" style="--c:${STATUS[v.status].c}" aria-label="Freigabe von Video ${v.nr}">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}"${k === v.status ? ' selected' : ''}>${k === 'aenderung' ? 'Änderung' : s.t}</option>`).join('')}</select>` : `<span class="punkt" style="--c:${STATUS[v.status].c}"></span>${STATUS[v.status].t}`} · ${zeit(v.dauer)}${v.offen ? ` · <span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''}</div>
-          </div>
-          <div class="v-knoepfe">
-            ${/^https:\/\/drive\.google\.com\//.test(v.drive || '') ? `<a class="rund klein" href="${esc(v.drive)}" target="_blank" rel="noopener" data-i="folder" title="Im Drive öffnen" aria-label="Video ${v.nr} im Drive öffnen"></a>` : ''}
-            <button type="button" class="rund klein" data-kopieren="${esc(linkVideo(v))}" data-i="kopieren" title="Link zum Video kopieren" aria-label="Link zum Video kopieren"></button>
-            <a class="rund klein nur-gross" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" data-i="oeffnen" title="Video öffnen" aria-label="Video öffnen"></a>
-            <button type="button" class="rund klein" data-entfernen="${v.nr}" data-i="muell" title="Von der Seite nehmen" aria-label="Von der Seite nehmen"></button>
-          </div>
-        </li>`).join('')}</ul>` : '<div class="leer">Noch keine Videos online.</div>'}
-      ${p.wartend ? `<p class="hilfe">${mehrzahl(p.wartend, 'Video ist', 'Videos sind')} noch bei Mux und ${p.wartend === 1 ? 'erscheint' : 'erscheinen'} gleich von selbst.</p>` : ''}
-      ${p.drive_hinweis ? `<p class="hilfe" style="color:var(--aenderung)">${esc(p.drive_hinweis)}.</p>` : ''}
-      ${p.drive_weg && p.drive_weg.length ? `<p class="hilfe">Nicht mehr im Drive, deshalb ausgeblendet: ${p.drive_weg.map(w => '„' + esc(w.titel) + '“').join(', ')}. Liegt ein Video wieder im Ordner, ist es von selbst zurück.</p>` : ''}
-      ${laufend.map(a => `<div class="auftrag" style="margin-top:10px;background:var(--panel-2)"><span class="kreis"></span><div class="text"><b>${a.art === 'drive' ? 'Drive abgleichen' : 'Videos dazu'}</b><small>${esc(schoen(a.zuletzt))}</small></div></div>`).join('')}
-      ${p.code ? `<div class="loesch-zeile drive-zeile"><div><b>Drive abgleichen</b><small>Holt neue Videos aus dem Ordner. Was nicht mehr im Drive liegt, verschwindet von selbst (alle 5 Minuten).</small></div>
-        <button type="button" data-drive-abgleich${laufend.some(a => a.art === 'drive') ? ' disabled' : ''}>Abgleichen</button></div>` : ''}
-      ${p.code ? `<h4>Videos dazu</h4>
-      <form class="dazu-form" id="dazu-form">
-        <input class="eingabe-feld" name="quellen" required placeholder="Drive Link zu Ordner oder Video" autocomplete="off">
-        <input class="eingabe-feld titel-feld" name="titel" maxlength="120" placeholder="Titel (optional)" autocomplete="off">
-        <button class="primaer" type="submit" data-i="plus">Dazu</button>
-      </form>
-      <p class="hilfe">Neue Schnittfassung? Einfach dazu, die alte bleibt mit ihren Kommentaren stehen, solange sie im Drive liegt. Nur Videos, die es noch nicht gibt, gehen zu Mux.</p>` : ''}
-      <h4 id="p-kommentare">Offene Kommentare <span class="n">${p.kommentare.length}</span></h4>
-      ${p.kommentare.length ? `<ul class="km-liste">${p.kommentare.map(k => { const v = titelNach.get(k.video); return `<li><a href="${esc(linkVideo({ nr: k.nr }))}${k.zeit != null ? '?t=' + Math.floor(k.zeit) : ''}" target="_blank" rel="noopener">
-          <div class="km-kopf"><b>${esc(k.name)}</b>${k.rolle === 'team' ? ' · Stagecraft' : ''} · ${esc(v ? v.titel : 'Video ' + k.nr)}${k.zeit != null ? ` <span class="zeit">${zeit(k.zeit)}</span>` : ''} · ${wann(k.erstellt)}</div>
-          <p class="km-text">${esc(k.text)}</p></a></li>`; }).join('')}</ul>
-        <p class="hilfe">Tippen öffnet das Video an der Stelle. Dort antworten und abhaken, du bist als Stagecraft angemeldet.</p>`
-        : '<div class="leer">Keine offenen Kommentare.</div>'}
+      <div style="height:18px"></div>
       ${p.code ? `<div class="loesch-zeile"><div><b>Link löschen</b><small>Die Seite ist danach für alle weg, auch für den Kunden. Videos im Drive und bei Mux und alle Kommentare bleiben gespeichert.</small></div>
         <button type="button" data-link-loeschen${laufend.length ? ' disabled title="Erst, wenn der Auftrag fertig ist"' : ''}>Löschen</button></div>` : ''}`;
+    inhalt.innerHTML = kopf + `<div class="p-reiter-inhalt" role="tabpanel">${REITER === 'kommentare' ? kommentareReiter : REITER === 'einstellungen' ? einstellungenReiter : videosReiter}</div>`;
     symbole(inhalt);
     inhalt.scrollTop = oben;
   }
@@ -1089,8 +1210,7 @@
     const f = e.target.closest('#kopf-form'); if (!f) return;
     const p = projekt(OFFEN); const fd = new FormData(f);
     if (e.target.name === 'kunde_id') { const k = kundeMit(e.target.value); if (k) f.elements.firma.value = k.firma; }  // Firma vom gewählten Kunden vorschlagen
-    const anders = fd.get('kunde_id') !== kundeIdVon(p) || ['titel', 'firma', 'hinweis'].some(k => (new FormData(f).get(k) || '').trim() !== (p[k] || '').trim())
-      || (fd.get('darstellung') || 'abschnitte') !== (p.darstellung || 'abschnitte');
+    const anders = fd.get('kunde_id') !== kundeIdVon(p) || ['titel', 'firma', 'hinweis'].some(k => (new FormData(f).get(k) || '').trim() !== (p[k] || '').trim());
     f.classList.toggle('geaendert', anders); f.querySelector('[type="submit"]').disabled = !anders || !(fd.get('titel') || '').trim();
   });
   $('p-inhalt').addEventListener('submit', async e => {
@@ -1099,7 +1219,6 @@
     if (f.id === 'kopf-form') {
       const body = {}; ['titel', 'firma', 'hinweis'].forEach(k => { const w = (fd.get(k) || '').trim(); if (w !== (p[k] || '').trim()) body[k] = w; });
       if (fd.get('kunde_id') && fd.get('kunde_id') !== kundeIdVon(p)) body.kunde_id = fd.get('kunde_id');
-      if ((fd.get('darstellung') || 'abschnitte') !== (p.darstellung || 'abschnitte')) body.darstellung = fd.get('darstellung');
       knopf.textContent = 'Speichert …'; f.classList.add('speichert');
       try { await api('projekt/' + p.code, { method: 'POST', body }); f.classList.remove('geaendert', 'speichert'); toast('Gespeichert, die Seite ist aktualisiert'); await laden(true); projektZeichnen(); }
       catch (err) { f.classList.remove('speichert'); knopf.textContent = 'Speichern'; knopf.disabled = false; toast(err.message, true); }
@@ -1110,6 +1229,131 @@
         toast('Läuft, Mux braucht ein paar Minuten'); f.reset(); await laden(true); projektZeichnen();
       } catch (err) { toast(err.message, true); knopf.disabled = false; }
     }
+  });
+  // ---------- Kategorien (01.12.2026)
+  const KAT_NEU = {};  // code → Namen neuer, noch leerer Kategorien (gespeichert wird eine Kategorie erst mit ihrem ersten Video)
+  function katListe(p) {
+    const benutzt = (p.gruppen || []).filter(g => p.videos.some(v => v.gruppe === g));
+    const neu = (KAT_NEU[p.code] || []).filter(n => !benutzt.includes(n));
+    return [...benutzt.map(g => ({ name: g, videos: p.videos.filter(v => v.gruppe === g) })), ...neu.map(n => ({ name: n, videos: [], neu: true }))];
+  }
+  // Sofort sichtbar (Ole, 01.12.2026: „dauert gefühlt 2 Sekunden, bitte deutlich schneller“): das Fenster zeigt die neue Aufteilung im selben
+  // Moment, gespeichert wird im Hintergrund, nacheinander (immer der ganze Stand, der letzte gewinnt). Klappt es nicht, Meldung und der Stand
+  // vom Server. Solange gespeichert wird, lädt das Dashboard nicht neu, sonst spränge die Zeile kurz zurück
+  let KAT_KETTE = Promise.resolve();
+  function katSpeichern(p, kat, meldung) {
+    const gruppen = kat.filter(g => g.videos.length).map(g => ({ name: g.name, videos: g.videos.map(v => v.nr) })), code = p.code;
+    p.gruppen = gruppen.map(g => g.name);
+    p.videos.forEach(v => { const g = gruppen.find(x => x.videos.includes(v.nr)); v.gruppe = g ? g.name : null; });
+    KAT_NEU[code] = (KAT_NEU[code] || []).filter(n => !gruppen.some(g => g.name === n));
+    projektZeichnen(); if (meldung) toast(meldung);
+    KAT_OFFEN++;
+    KAT_KETTE = KAT_KETTE.then(() => api(`projekt/${code}/kategorien`, { method: 'POST', body: { gruppen } }))
+      .catch(err => { toast(err.message || 'Speichern hat nicht geklappt', true); KAT_FEHLER = true; })
+      .finally(async () => { if (--KAT_OFFEN === 0 && KAT_FEHLER) { KAT_FEHLER = false; await laden(true); projektZeichnen(); } });
+    return Promise.resolve();
+  }
+  let KAT_FEHLER = false;
+  const katDoppelt = (kat, name, ausser) => kat.some((g, i) => i !== ausser && g.name.toLowerCase() === name.toLowerCase());
+  $('p-inhalt').addEventListener('click', async e => {
+    const p = projekt(OFFEN); if (!p || !p.code) return;
+    if (e.target.closest('[data-kat-neu]')) {
+      const kat = katListe(p); let name = 'Neue Kategorie', n = 2;
+      while (katDoppelt(kat, name)) name = 'Neue Kategorie ' + n++;
+      (KAT_NEU[p.code] = KAT_NEU[p.code] || []).push(name); projektZeichnen();
+      const f = $('p-inhalt').querySelectorAll('.kat-name'); const letzte = f[f.length - 1]; if (letzte) { letzte.focus(); letzte.select(); letzte.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      return;
+    }
+    const b = e.target.closest('[data-kat-hoch], [data-kat-runter], [data-kat-weg]'); if (!b || b.disabled) return;
+    const kat = katListe(p);
+    if (b.dataset.katWeg != null) {
+      const i = +b.dataset.katWeg, g = kat[i];
+      if (g.neu) { KAT_NEU[p.code] = (KAT_NEU[p.code] || []).filter(n => n !== g.name); return projektZeichnen(); }
+      if (!await frage('Kategorie auflösen?', `„${g.name}“ verschwindet von der Seite, ${g.videos.length === 1 ? 'das Video kommt' : 'die ' + g.videos.length + ' Videos kommen'} nach „Ohne Kategorie“. Links und Kommentare bleiben.`, 'Auflösen')) return;
+      kat.splice(i, 1); return katSpeichern(p, kat, 'Kategorie aufgelöst');
+    }
+    const i = +(b.dataset.katHoch ?? b.dataset.katRunter), j = b.dataset.katHoch != null ? i - 1 : i + 1;
+    [kat[i], kat[j]] = [kat[j], kat[i]]; katSpeichern(p, kat, 'Reihenfolge gespeichert');
+  });
+  $('p-inhalt').addEventListener('change', e => {
+    const sel = e.target.closest('[data-kat-video]'); if (!sel) return;
+    const p = projekt(OFFEN), kat = katListe(p), v = p.videos.find(x => x.nr === +sel.dataset.katVideo); if (!v) return;
+    let ziel = sel.value, neuName = null;
+    if (ziel === 'neu') {
+      neuName = 'Neue Kategorie'; let n = 2; while (katDoppelt(kat, neuName)) neuName = 'Neue Kategorie ' + n++;
+      kat.push({ name: neuName, videos: [], neu: true }); ziel = String(kat.length - 1);
+    }
+    kat.forEach(g => (g.videos = g.videos.filter(x => x !== v)));
+    if (ziel !== 'ohne') kat[+ziel].videos.push(v);
+    katSpeichern(p, kat, ziel === 'ohne' ? `„${v.titel}“ ist jetzt ohne Kategorie` : `„${v.titel}“ ist jetzt in „${kat[+ziel].name}“`).then(() => {
+      if (!neuName) return;
+      const f = [...$('p-inhalt').querySelectorAll('.kat-name')].find(x => x.value === neuName);
+      if (f) { f.focus(); f.select(); f.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('Neue Kategorie angelegt, gleich hier benennen'); }
+    });
+  });
+  async function katUmbenennen(feld) {
+    const p = projekt(OFFEN), i = +feld.dataset.katName, alt = feld.dataset.alt, neu = feld.value.trim().replace(/\s+/g, ' ');
+    if (!p || neu === alt) return;
+    const kat = katListe(p);
+    if (!neu || katDoppelt(kat, neu, i)) { feld.value = alt; return toast(neu ? `„${neu}“ gibt es schon` : 'Name darf nicht leer sein', true); }
+    feld.dataset.alt = neu;
+    if (kat[i].neu) { KAT_NEU[p.code] = (KAT_NEU[p.code] || []).map(n => n === alt ? neu : n); return; }
+    kat[i].name = neu; katSpeichern(p, kat, 'Kategorie umbenannt');
+  }
+  $('p-inhalt').addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.katName != null) katUmbenennen(e.target); });
+  $('p-inhalt').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.katName != null) { e.preventDefault(); e.target.blur(); } });
+  // Ziehen nur am Griff: die Zeile wird erst beim Drücken auf den Griff ziehbar (sonst stört es das Titelfeld)
+  let KAT_ZIEHT = null;
+  $('p-inhalt').addEventListener('pointerdown', e => { const g = e.target.closest('[data-griff]'); if (g) g.closest('.v-zeile').draggable = true; });
+  $('p-inhalt').addEventListener('pointerup', e => { const z = e.target.closest('.v-zeile'); if (z && !KAT_ZIEHT) z.draggable = false; });
+  $('p-inhalt').addEventListener('dragstart', e => {
+    const z = e.target.closest && e.target.closest('.v-zeile[draggable="true"]'); if (!z) return;
+    KAT_ZIEHT = +z.dataset.nr; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(KAT_ZIEHT));
+    requestAnimationFrame(() => z.classList.add('zieht'));
+  });
+  $('p-inhalt').addEventListener('dragend', () => {
+    KAT_ZIEHT = null; $('p-inhalt').querySelectorAll('.zieht, .ueber').forEach(x => x.classList.remove('zieht', 'ueber'));
+    $('p-inhalt').querySelectorAll('.v-zeile[draggable="true"]').forEach(z => (z.draggable = false));
+  });
+  $('p-inhalt').addEventListener('dragover', e => {
+    const k = KAT_ZIEHT != null && e.target.closest('.kat'); if (!k) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    $('p-inhalt').querySelectorAll('.kat.ueber').forEach(x => x !== k && x.classList.remove('ueber')); k.classList.add('ueber');
+  });
+  $('p-inhalt').addEventListener('dragleave', e => { const k = e.target.closest('.kat'); if (k && !k.contains(e.relatedTarget)) k.classList.remove('ueber'); });
+  $('p-inhalt').addEventListener('drop', e => {
+    const k = KAT_ZIEHT != null && e.target.closest('.kat'); if (!k) return;
+    e.preventDefault(); const nr = KAT_ZIEHT; KAT_ZIEHT = null;
+    const p = projekt(OFFEN), kat = katListe(p), v = p.videos.find(x => x.nr === nr); if (!v) return;
+    const ziel = k.dataset.kat, vorher = kat.findIndex(g => g.videos.includes(v));
+    if (String(vorher === -1 ? 'ohne' : vorher) === ziel) return projektZeichnen();
+    kat.forEach(g => (g.videos = g.videos.filter(x => x !== v)));
+    if (ziel !== 'ohne') kat[+ziel].videos.push(v);
+    katSpeichern(p, kat, ziel === 'ohne' ? `„${v.titel}“ ist jetzt ohne Kategorie` : `„${v.titel}“ ist jetzt in „${kat[+ziel].name}“`);
+  });
+  // Reiter, „Videos dazu“ auf und zu, ⋯ pro Video (01.12.2026, Entwurf A)
+  $('p-inhalt').addEventListener('click', e => {
+    const r = e.target.closest('[data-reiter]');
+    if (r) { REITER = r.dataset.reiter; projektZeichnen(); $('p-inhalt').scrollTop = 0; return; }
+    if (e.target.closest('[data-dazu-auf]')) { DAZU_OFFEN = !DAZU_OFFEN; projektZeichnen(); if (DAZU_OFFEN) { const f = $('dazu-form'); if (f) f.elements.quellen.focus(); } return; }
+    const m = e.target.closest('[data-v-mehr]'), offen = $('p-inhalt').querySelector('.v-menue');
+    if (offen && !e.target.closest('.v-menue')) offen.remove();
+    if (!m) return;
+    if (offen && offen.dataset.nr === m.dataset.vMehr) return;
+    const p = projekt(OFFEN), v = p && p.videos.find(x => x.nr === +m.dataset.vMehr); if (!v) return;
+    const link = `${p.link}/${v.nr}`, drive = /^https:\/\/drive\.google\.com\//.test(v.drive || '');
+    const menue = document.createElement('div'); menue.className = 'v-menue'; menue.setAttribute('role', 'menu'); menue.dataset.nr = v.nr;
+    menue.innerHTML = `<button type="button" role="menuitem" data-kopieren="${esc(link)}"><span data-i="kopieren"></span>Link zum Video kopieren</button>
+      <a role="menuitem" href="${esc(link)}" target="_blank" rel="noopener"><span data-i="oeffnen"></span>Video öffnen</a>
+      ${drive ? `<a role="menuitem" href="${esc(v.drive)}" target="_blank" rel="noopener"><span data-i="folder"></span>Im Drive öffnen</a>` : ''}
+      <hr><button type="button" role="menuitem" class="gefahr" data-entfernen="${v.nr}"><span data-i="muell"></span>Von der Seite nehmen</button>`;
+    symbole(menue); m.closest('.v-knoepfe').appendChild(menue);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.querySelector('.v-menue'); if (m) { e.stopPropagation(); m.remove(); } } }, true);
+  document.addEventListener('click', e => {  // ⋯ Menü schließt nach einer Wahl und bei jedem Klick daneben
+    const m = document.querySelector('.v-menue'); if (!m) return;
+    if (e.target.closest('.v-menue [role="menuitem"]')) return void setTimeout(() => m.remove(), 0);
+    if (!e.target.closest('.v-menue') && !e.target.closest('[data-v-mehr]')) m.remove();
   });
   // Videotitel: speichern mit Enter oder beim Verlassen des Feldes
   async function titelSpeichern(feld) {

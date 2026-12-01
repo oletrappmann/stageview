@@ -2095,6 +2095,53 @@ def b_gruppe(a):
     print(("ohne Kategorie: " if a.weg else f"Kategorie „{a.name}“: ") + ", ".join(nrs) if nrs else "Reihenfolge gesetzt")
 
 
+def b_kategorien_setzen(a):
+    """Alle Kategorien eines Links auf einmal (seit 01.12.2026, Ole: „Kategorien anlegen und die Videos reinziehen, über die UI und
+    nicht nur Claude“): Ordnen auf der Kundenseite und im Admin Dashboard schicken die ganze Aufteilung als JSON
+    {"gruppen": [{"name": "Reels", "videos": [1, 4]}, …]} in der Reihenfolge der Abschnitte. Videos der Seite, die in keiner Kategorie
+    stehen, sind danach ohne Kategorie. Leere Kategorien fallen weg. Links, Nummern, Kommentare und Freigaben bleiben."""
+    s = schluessel_fuer(a.projekt)
+    try:
+        d = json.loads(Path(a.datei).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fehler("Kategorien Datei nicht lesbar")
+    gruppen = d.get("gruppen") if isinstance(d, dict) else None
+    if not isinstance(gruppen, list) or len(gruppen) > 50:
+        fehler("gruppen fehlt (Liste mit name und videos)")
+    pj = projekt_json(code_fuer(s, False))
+    nach_nr = {str(v["nr"]): v["id"] for v in pj["videos"]}
+    ziel, namen = {}, []
+    for g in gruppen:
+        name = re.sub(r"\s+", " ", str((g or {}).get("name") or "")).strip()[:60]
+        if not name:
+            fehler("Jede Kategorie braucht einen Namen")
+        if name.lower() in (n.lower() for n in namen):
+            fehler(f"Kategorie „{name}“ gibt es doppelt")
+        nrs = [str(n) for n in (g.get("videos") or [])]
+        for n in nrs:
+            vid = nach_nr.get(n) or fehler(f"Video {n} ist nicht auf der Seite")
+            if vid in ziel:
+                fehler(f"Video {n} steht in zwei Kategorien")
+            ziel[vid] = name
+        if nrs:
+            namen.append(name)
+    auf_seite = set(nach_nr.values())
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        for v in p["videos"]:
+            vid = next((x for x in (v.get("drive"), v.get("id"), v.get("playback_id")) if x in auf_seite), None)
+            if not vid:
+                continue  # noch bei Mux oder ausgeblendet: bleibt, wie es ist
+            if vid in ziel:
+                v["gruppe"] = ziel[vid]
+            else:
+                v.pop("gruppe", None)
+        p["gruppen"] = namen
+        schreiben_json(projekt_datei(s), p)
+        melden(bauen(s))
+    print(f"Kategorien gesetzt: {', '.join(namen) or 'keine'} ({len(ziel)} von {len(auf_seite)} Videos in einer Kategorie)")
+
+
 def b_titel(a):
     a.titel = a.titel_option or a.titel
     if not a.titel:
@@ -2586,6 +2633,9 @@ def main():
     p.add_argument("--name", help="Name der Kategorie"); p.add_argument("--weg", action="store_true")
     p.add_argument("--reihenfolge", nargs="+", help="Kategorien in dieser Reihenfolge zeigen")
     p.set_defaults(f=b_gruppe)
+    p = sub.add_parser("kategorien-setzen", help="Alle Kategorien eines Links auf einmal aus einer JSON Datei (Ordnen auf der Seite und im Dashboard)")
+    p.add_argument("projekt"); p.add_argument("--datei", required=True, help='{"gruppen": [{"name": "Reels", "videos": [1, 4]}]}')
+    p.set_defaults(f=b_kategorien_setzen)
     p = sub.add_parser("titel", help="Titel eines Videos ändern"); p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("titel", nargs="?")
     p.add_argument("--titel", dest="titel_option", help="statt des dritten Arguments")
     p.set_defaults(f=b_titel)

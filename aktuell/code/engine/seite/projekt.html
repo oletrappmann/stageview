@@ -211,6 +211,16 @@
     background: color-mix(in srgb, var(--c, #D9C3A5) 22%, var(--panel-2)); font-size: 14.5px; font-weight: 600; --s: 18px; transition: background .2s; }
   .status-knopf:hover { background: color-mix(in srgb, var(--c, #D9C3A5) 32%, var(--panel-2)); }
   .status-knopf .punkt { width: 10px; height: 10px; }
+  /* Feste Breiten oben auf der Videoseite (Ole, 01.12.2026: „Verwalten und Freigeben gleich groß, auch mit anderen Stadien, damit die
+     Pfeile zum Durchklicken immer an derselben Stelle sind“): Status so breit wie „Änderung gewünscht“, Größe im Download so breit wie
+     „999 MB“, Zähler so breit wie „12 von 12“, fehlt der Download, bleibt sein Platz frei. Unsichtbarer längster Text in einer zweiten Zeile */
+  .status-wahl.oben [data-status-text], #dl-groesse, .vw-zahl { display: inline-grid; justify-items: start; }
+  .status-wahl.oben [data-status-text]::after { content: 'Änderung gewünscht'; }
+  #dl-groesse::after { content: '999 MB'; }
+  .vw-zahl { justify-items: center; }
+  .vw-zahl::after { content: attr(data-breit); font-style: normal; }
+  .status-wahl.oben [data-status-text]::after, #dl-groesse::after, .vw-zahl::after { visibility: hidden; height: 0; overflow: hidden; white-space: nowrap; }
+  #dl-groesse { font-variant-numeric: tabular-nums; }
   .status-knopf .aendern { display: none; margin-left: auto; color: var(--muted); font-weight: 500; font-size: 14px; }
   .status-wahl.unten .status-knopf { width: 100%; height: 54px; border-radius: 16px; padding: 0 14px 0 18px; font-size: 16px; }
   .status-wahl.unten .status-knopf .aendern { display: inline; }
@@ -374,6 +384,16 @@
   .tc-uhr { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text); padding: 6px 8px; border-radius: 10px; white-space: nowrap;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .tc-uhr .tc-dauer { color: var(--muted); }
+  /* Kopier Hinweis (Ole, 01.12.2026: „wenn man mit der Maus über den Timecode geht, ein Kopierzeichen, damit man weiß, dass Drücken
+     kopiert“): kleine Glaspille über dem Timecode, nach dem Drücken kurz „Kopiert“ mit Haken. Nur mit Maus */
+  .kopier-tip { position: fixed; z-index: 300; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px;
+    border-radius: 999px; background: rgba(38,38,36,.82); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.35); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap;
+    pointer-events: none; opacity: 0; transform: translate(-50%, -100%) translateY(4px) scale(.96); transition: opacity .14s, transform .18s cubic-bezier(.2,.9,.3,1); --s: 15px; }
+  .kopier-tip.an { opacity: 1; transform: translate(-50%, -100%) translateY(-6px); }
+  .kopier-tip.unten { transform: translate(-50%, 0) translateY(-4px) scale(.96); }
+  .kopier-tip.unten.an { transform: translate(-50%, 0) translateY(6px); }
+  .kopier-tip.fertig { color: #CFE0D3; }
   @media (hover: hover) { .tc-uhr:hover { background: var(--panel-2); } }
   @container app (max-width: 560px) { .tc-uhr .tc-dauer { display: none; } }
   .reihe media-volume-range { width: 84px; display: none; --media-control-padding: 0 6px; --media-range-track-height: 4px; --media-range-bar-color: var(--text);
@@ -543,6 +563,7 @@
     .kopf { padding: 14px 24px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; }
     .kopf .rund { width: 44px; height: 44px; }
     .dl-pill { display: inline-flex; }
+    .dl-pill[hidden] { display: inline-flex; visibility: hidden; }  /* Platz bleibt, Pfeile wandern nicht (01.12.2026) */
     .kopf .nur-handy { display: none; }
     .titel { align-items: flex-start; }
     .titel .projekt-name { display: block; }
@@ -781,6 +802,67 @@
   .verwalten-menue b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
   .verwalten-menue small { display: block; font-size: 13px; color: var(--muted); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
   .verwalten-dialog { width: min(500px, calc(100vw - 32px)); }
+  /* Kategorien ordnen (Ole, 01.12.2026: „Kategorien anlegen und die Videos reinziehen, über die UI und nicht nur Claude“, Entwurf A der
+     Design Fläche „StageView Kategorien per Ziehen“): die Übersicht schaltet um, Kacheln ziehen oder antippen und verschieben, Namen direkt
+     ändern, unten eine schwebende Leiste mit Abbrechen und Fertig. Erst Fertig speichert, nur mit Anmeldung */
+  #uebersicht.ordnen .sortier-leiste, #uebersicht.ordnen .held .hinweis { display: none; }
+  #uebersicht.ordnen .raster { display: flex; flex-direction: column; gap: 14px; padding-bottom: 140px; }
+  .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .o-gruppe { padding: 14px 16px 16px; border-radius: 18px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--linie);
+    transition: background .15s, box-shadow .15s; }
+  .o-gruppe.ueber { background: color-mix(in srgb, #93AA98 12%, var(--panel)); box-shadow: inset 0 0 0 2px #93AA98; }
+  .o-kopf { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-wrap: wrap; }
+  .o-kopf .o-name { font: inherit; font-size: 19px; font-weight: 650; letter-spacing: -.01em; color: var(--text); background: transparent; border: 0;
+    outline: 0; padding: 4px 8px; margin-left: -8px; border-radius: 8px; width: min(320px, 60vw); field-sizing: content; min-width: 140px; max-width: min(460px, 70vw); }
+  .o-kopf .o-name:hover { background: var(--panel-2); }
+  .o-kopf .o-name:focus { background: var(--panel-2); box-shadow: 0 0 0 2px #93AA98; }
+  .o-kopf .o-fest { font-size: 19px; font-weight: 650; color: var(--muted); }
+  .o-kopf .zahl { font-size: 13.5px; color: var(--muted); }
+  .o-kopf .platz { flex: 1; }
+  .o-kopf button { height: 34px; min-width: 34px; padding: 0 10px; border-radius: 999px; color: var(--muted); display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 500; --s: 18px; }
+  .o-kopf button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+  .o-kopf button:disabled { opacity: .3; cursor: default; }
+  .o-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-top: 10px; min-height: 40px; }
+  .o-kachel { position: relative; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; border-radius: 12px; outline: 0; }
+  .o-kachel:active { cursor: grabbing; }
+  .o-kachel .o-bild { aspect-ratio: 3 / 4; border-radius: 12px; background: var(--panel-2) center / cover no-repeat; position: relative; transition: transform .15s, box-shadow .15s; }
+  .o-kachel .o-format { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; padding: 2px 6px; }
+  .o-kachel .o-haken { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(18,18,17,.55);
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); display: flex; align-items: center; justify-content: center; color: transparent; --s: 15px; }
+  .o-kachel.gewaehlt .o-bild { box-shadow: 0 0 0 2.5px var(--bg, #121211), 0 0 0 4.5px #93AA98; transform: scale(.97); }
+  .o-kachel.gewaehlt .o-haken { background: #93AA98; box-shadow: none; color: #121211; }
+  .o-kachel.zieht { opacity: .35; }
+  .o-kachel:focus-visible .o-bild { box-shadow: 0 0 0 2px #93AA98; }
+  .o-kachel .o-titel { font-size: 13px; font-weight: 600; margin: 7px 2px 0; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .o-leer { grid-column: 1 / -1; min-height: 88px; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1.5px dashed var(--linie);
+    color: var(--muted); font-size: 14px; }
+  .o-neu { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
+    border: 1.5px dashed rgba(147,170,152,.55); color: #CFE0D3; font-size: 15px; font-weight: 600; --s: 18px; }
+  .o-neu:hover { background: rgba(147,170,152,.1); }
+  .o-leiste { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center;
+    gap: 10px; padding: 8px 8px 8px 18px; border-radius: 999px; background: rgba(38,38,36,.86); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 16px 40px rgba(0,0,0,.45); max-width: calc(100vw - 24px);
+    -webkit-user-select: none; user-select: none; }
+  .o-leiste[hidden] { display: none; }
+  .o-leiste .o-text { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .o-leiste .o-text i { font-style: normal; font-weight: 500; color: var(--muted); }
+  .o-leiste select { height: 38px; border: 0; border-radius: 999px; padding: 0 30px 0 14px; background: rgba(255,255,255,.1); color: var(--text); font: inherit;
+    font-size: 14px; font-weight: 600; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 210px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .o-leiste select option { background: #2A2A27; color: #F3F2EE; }
+  .o-leiste .o-ab { height: 38px; padding: 0 14px; border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .o-leiste .o-ab:hover { color: var(--text); background: rgba(255,255,255,.08); }
+  /* Handy: Text kürzt sich, die Auswahl „Verschieben nach“ nimmt den freien Platz */
+  @container app (max-width: 639px) {
+    .o-leiste { width: calc(100vw - 24px); box-sizing: border-box; }
+    .o-leiste .o-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .o-leiste select { flex: 1; min-width: 0; max-width: none; }
+  }
+  .o-leiste .o-fertig { height: 38px; padding: 0 18px; border-radius: 999px; background: #F3F2EE; color: #1C1C1E; font-size: 14px; font-weight: 600; }
+  .o-leiste .o-fertig:disabled { opacity: .6; }
+  @container app (max-width: 639px) { .o-leiste { padding-left: 14px; gap: 6px; } .o-leiste .o-text i { display: none; } .o-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
   .verwalten-dialog .wer { margin-bottom: 16px; }
   .v-feld { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; min-width: 0; }
   .v-feld > span { font-size: 13px; color: var(--muted); }
@@ -850,6 +932,7 @@
       <div class="status-wahl sortier-wahl"><button class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
     </div>
     <section class="raster" id="raster"></section>
+    <div class="o-leiste" id="o-leiste" hidden><span class="o-text" id="o-text">Kategorien ordnen <i>· Videos ziehen oder antippen</i></span><select id="o-ziel" aria-label="Ausgewählte Videos verschieben nach" hidden></select><button type="button" class="o-ab" id="o-abbrechen">Abbrechen</button><button type="button" class="o-fertig" id="o-fertig">Fertig</button></div>
     <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
   </div>
 
@@ -904,7 +987,7 @@
             <media-mute-button mediacontroller="mc" notooltip><span slot="high" data-i="ton-an"></span><span slot="medium" data-i="ton-an"></span><span slot="low" data-i="ton-leise"></span><span slot="off" data-i="ton-aus"></span></media-mute-button>
             <media-volume-range mediacontroller="mc"></media-volume-range>
             <media-time-display mediacontroller="mc" showduration></media-time-display>
-            <button type="button" class="tc-uhr" id="tc-uhr" title="Timecode kopieren" hidden><span id="tc-jetzt">00:00:00:00</span><span class="tc-dauer"> / <span id="tc-ende"></span></span></button>
+            <button type="button" class="tc-uhr" id="tc-uhr" data-kopier hidden><span id="tc-jetzt">00:00:00:00</span><span class="tc-dauer"> / <span id="tc-ende"></span></span></button>
             <span class="platz"></span>
             <button type="button" class="zahnrad" id="zahnrad" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="menu" aria-expanded="false" data-i="settings"></button>
             <button class="vollbild-knopf" id="vollbild-knopf" title="Vollbild" aria-label="Vollbild" data-i="fullscreen"></button>
@@ -971,6 +1054,7 @@
   <button type="button" class="kopieren" id="teilen-kopieren"><span class="ic ic-link" data-i="link"></span><span class="ic ic-ok" data-i="check"></span><span class="text">Link kopieren</span></button>
 </dialog>
 <dialog id="verwalten-dialog" class="teilen-dialog verwalten-dialog" aria-label="Verwalten" tabindex="-1"></dialog>
+<div class="kopier-tip" id="kopier-tip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1028,13 +1112,32 @@
   const merke = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   // Timecode kopieren (Ole, 01.12.2026: „auf den Timecode drücken, dann wird diese Stelle kopiert und man kann sie in DaVinci einfügen“):
   // mit 01 Stunde wie die Timeline in DaVinci, dort in die Zeitanzeige des Viewers klicken und einfügen
+  // Kopier Hinweis beim Drüberfahren mit der Maus: Uhr, Zeit am Kommentar, Zeit im Kommentarfeld (ohne das Kreuz)
+  const kopierZiel = el => { if (!el || !el.closest) return null; if (el.closest('[data-zeit-weg]')) return null;
+    const z = el.closest('[data-kopier]'); if (z) return z;
+    const c = el.closest('#zeit-chip'); return c && c.classList.contains('an') && bildrate() ? c : null; };
+  let KOPIER_EL = null;
+  function kopierTip(el, fertig) {
+    const t = $('kopier-tip'); KOPIER_EL = el;
+    if (!el) { t.classList.remove('an'); return; }
+    t.innerHTML = fertig ? icon('check') + 'Kopiert' : icon('copy') + 'Kopieren'; t.classList.toggle('fertig', !!fertig);
+    const r = el.getBoundingClientRect(), unten = r.top < 52;
+    t.classList.toggle('unten', unten); t.style.left = Math.round(r.left + r.width / 2) + 'px'; t.style.top = Math.round(unten ? r.bottom : r.top) + 'px';
+    requestAnimationFrame(() => t.classList.add('an'));
+  }
+  if (matchMedia('(hover: hover)').matches) {
+    document.addEventListener('mouseover', e => { const z = kopierZiel(e.target); if (z !== KOPIER_EL) kopierTip(z); });
+    document.addEventListener('scroll', () => kopierTip(null), true);
+  }
   async function tcKopieren(s) {
     const f = bildrate(); if (!f) return false;
     const tc = tcText(s, f, 1); let ok = false;
     try { await navigator.clipboard.writeText(tc); ok = true; } catch {}
     if (!ok) { const x = document.createElement('textarea'); x.value = tc; x.readOnly = true; x.style.cssText = 'position:fixed;opacity:0;font-size:16px';
       (document.querySelector('dialog[open]') || document.body).appendChild(x); x.select(); try { ok = document.execCommand('copy'); } catch {} x.remove(); }
-    toast(ok ? `${tc} kopiert, in DaVinci einfügen` : 'Kopieren ging nicht'); return ok;
+    toast(ok ? `${tc} kopiert, in DaVinci einfügen` : 'Kopieren ging nicht');
+    if (ok && KOPIER_EL) { const el = KOPIER_EL; kopierTip(el, true); setTimeout(() => { if (KOPIER_EL === el) kopierTip(el); }, 1400); }
+    return ok;
   }
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('zeigen'); clearTimeout(toast.u); toast.u = setTimeout(() => el.classList.remove('zeigen'), 2400); }
   const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -1133,11 +1236,14 @@
     g.querySelector('.gruppe-inhalt').inert = zu;
   });
   function uebersichtZeichnen() {
+    if (ORDNEN) return;  // Kategorien ordnen läuft: die Ansicht gehört ordnenZeichnen
     $('sortier-text').textContent = SORTIERUNG[sortierung].t;
     const gruppen = (P.gruppen || []).filter(g => P.videos.some(v => v.gruppe === g));
-    const yt = P.darstellung === 'youtube';  // Entwurf 2 nur auf Wunsch pro Link, Standard sind Abschnitte (Entwurf 1)
-    $('raster').classList.toggle('mit-gruppen', gruppen.length > 0 || yt);
-    if (gruppen.length || yt) {  // Kategorien als Abschnitte, die Sortierung gilt in jedem Abschnitt
+    // YouTube Darstellung seit 01.12.2026 immer automatisch (Ole: „keine extra Einstellung, die ein extra Step ist“): hat ein Abschnitt
+    // Querformat und Hochformat, steht das YouTube Video groß links und die Shorts daneben. Kein Umschalter mehr, das Feld darstellung zählt nicht mehr
+    const yt = true, gemischt = P.videos.some(querVideo) && P.videos.some(v => !querVideo(v));
+    $('raster').classList.toggle('mit-gruppen', gruppen.length > 0 || gemischt);
+    if (gruppen.length || gemischt) {  // Kategorien als Abschnitte, die Sortierung gilt in jedem Abschnitt
       const liste = sortiert(), abschnitt = (name, vs) => {
         const frei = vs.filter(v => statusVon(v.id) === 'freigegeben').length;
         const balken = vs.map(v => { const s = statusVon(v.id); return `<span style="${s !== 'zur-freigabe' ? `--c:${STATUS[s].c}` : ''}"></span>`; }).join('');
@@ -1342,7 +1448,7 @@
   function wechslerZeichnen() {
     const n = P.videos.length, i = P.videos.indexOf(AKT);
     $('vw').classList.toggle('da', n > 1);
-    $('vw-zahl').innerHTML = `${i + 1} <i>von ${n}</i>`;
+    $('vw-zahl').innerHTML = `<span>${i + 1} <i>von ${n}</i></span>`; $('vw-zahl').dataset.breit = `${n} von ${n}`;
     const ueber = [['vw-vor', 1], ['vw-zurueck', -1]].find(([id]) => $(id).matches(':hover'));
     ueber ? tippZeigen(ueber[1]) : tippWeg();  // Maus noch auf dem Pfeil: Karte zeigt gleich das neue nächste Video
   }
@@ -1499,7 +1605,7 @@
     const antw = antworten.map(a => `<div class="antwort" data-id="${a.id}">${kopfzeile(a, false)}${textBlock(a)}
       ${(a.darf_bearbeiten || a.darf_loeschen) && bearbeitet !== a.id ? `<div class="km-fuss">${a.darf_bearbeiten ? `<button data-bearbeiten="${a.id}">Bearbeiten</button>` : ''}${a.darf_loeschen ? `<button class="weg" data-weg="${a.id}">Löschen</button>` : ''}</div>` : ''}</div>`).join('');
     return `<article class="km${k.zeit != null ? ' springbar' : ''}${k.erledigt ? ' erledigt' : ''}${k.id === neuId ? ' neu' : ''}" data-id="${k.id}">${kopfzeile(k, true)}
-      ${textBlock(k, k.zeit != null ? `<button class="zeit-knopf" data-t="${k.zeit}" title="${tcAn() ? 'Timecode kopieren und hinspringen' : 'Hinspringen'}">${icon('play')}${zeitK(k.zeit)}</button>` : '')}
+      ${textBlock(k, k.zeit != null ? `<button class="zeit-knopf" data-t="${k.zeit}"${tcAn() ? ' data-kopier' : ''} title="${tcAn() ? 'Timecode kopieren und hinspringen' : 'Hinspringen'}">${icon('play')}${zeitK(k.zeit)}</button>` : '')}
       <div class="km-fuss"><button data-antworten>Antworten</button>${k.darf_bearbeiten && bearbeitet !== k.id ? `<button data-bearbeiten="${k.id}">Bearbeiten</button>` : ''}${k.darf_loeschen ? `<button class="weg" data-weg="${k.id}">Löschen</button>` : ''}
         ${k.erledigt && k.erledigt_von ? `<span class="erl">Erledigt von ${esc(k.erledigt_von.split(' ')[0])}</span>` : ''}</div>
       ${antw}${antwortAuf === k.id ? `<form class="antwort-form" data-antwort-form><input placeholder="Antworten …" maxlength="2000" enterkeyhint="send"><button class="senden" aria-label="Antwort senden">${icon('send')}</button></form>` : ''}</article>`;
@@ -2319,7 +2425,7 @@
     if ($('videoseite').hidden || !mv || e.metaKey || e.ctrlKey || e.altKey) return;
     if (tippFeld(e.target) || tippFeld(e.composedPath()[0])) return;
     const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;  // k, f, n, p auch mit Feststelltaste
-    if (taste === 'ArrowRight' || taste === 'ArrowLeft') { if (e.target.closest('media-volume-range')) return; }
+    if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(taste)) { if (e.target.closest('media-volume-range')) return; }
     else if (![' ', 'k', 'f', 'n', 'p'].includes(taste)) { if (taste === 'Escape') menueZu(); return; }
     e.preventDefault(); e.stopPropagation(); genommen.add(e.code);
     if (e.repeat && taste !== 'ArrowRight' && taste !== 'ArrowLeft') return;
@@ -2329,6 +2435,9 @@
     else if (taste === 'ArrowLeft') mv.currentTime = Math.max(0, mv.currentTime - 5);
     else if (taste === 'f') vollbildUmschalten();
     else if (taste === 'n' || taste === 'p') videoWechseln(taste === 'n' ? 1 : -1);  // N nächstes, P Video davor (20.11.2026)
+    // Pfeil runter nächstes, Pfeil hoch Video davor (Ole, 01.12.2026: „durch Videos durchscrollen, weiter oder zurück mit den Tasten oben
+    // und unten“), wie Wischen am Handy. Gehalten zählt nicht (e.repeat oben), jedes Drücken ein Video
+    else if (taste === 'ArrowDown' || taste === 'ArrowUp') videoWechseln(taste === 'ArrowDown' ? 1 : -1);
   }, true);
   addEventListener('keyup', e => { if (genommen.delete(e.code)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -2339,7 +2448,7 @@
   // Alles über dieselben Wege wie das Dashboard (/api/admin/projekt/<code>/…), danach lädt die Seite neu (nie mitten im Video)
   const CODE = ORDNER.split('-').pop();
   const STANDARD_HINWEIS = 'Tippe auf ein Video, um es anzusehen. Was geändert werden soll, schreibst du direkt an die Stelle im Video.';
-  let ICH = null, VJOB = null, DRIVE = null, DRIVE_LAEDT = null;
+  let ICH = null, VJOB = null, DRIVE = null, DRIVE_LAEDT = null, ORDNEN = null;
   const vDialog = $('verwalten-dialog');
   async function adminApi(pfad, opt = {}) {
     const r = await fetch('/api/admin/' + pfad, { method: opt.method || 'GET', headers: opt.body ? { 'Content-Type': 'application/json' } : {},
@@ -2379,6 +2488,107 @@
     if (/Mux fertig/.test(z)) return 'Mux fertig, Seite wird gebaut';
     return z.replace(/^\s+/, '') || 'startet';
   }
+  // ---------- Kategorien ordnen (01.12.2026)
+  function ordnenStart() {
+    if (!P || !$('videoseite').hidden) return;
+    const reihe = sortiert(), nrVon = v => v.nr;
+    const namen = (P.gruppen || []).filter(g => P.videos.some(v => v.gruppe === g));
+    ORDNEN = { gruppen: namen.map(g => ({ name: g, nrs: reihe.filter(v => v.gruppe === g).map(nrVon) })),
+               ohne: reihe.filter(v => !namen.includes(v.gruppe)).map(nrVon), gewaehlt: new Set(), zieht: [] };
+    if (!ORDNEN.gruppen.length) ORDNEN.gruppen.push({ name: 'Neue Kategorie', nrs: [], neu: true });
+    $('uebersicht').classList.add('ordnen'); $('o-leiste').hidden = false;
+    ordnenZeichnen();
+    $('raster').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function ordnenEnde() {
+    ORDNEN = null; $('uebersicht').classList.remove('ordnen'); $('o-leiste').hidden = true; uebersichtZeichnen();
+  }
+  const oVideo = nr => P.videos.find(v => v.nr === nr);
+  function ordnenZeichnen(fokus) {
+    const O = ORDNEN, zahl = n => n === 1 ? '1 Video' : n + ' Videos';
+    const kachel = nr => { const v = oVideo(nr); if (!v) return '';
+      return `<div class="o-kachel${O.gewaehlt.has(nr) ? ' gewaehlt' : ''}" draggable="true" tabindex="0" role="button" aria-pressed="${O.gewaehlt.has(nr)}" data-nr="${nr}"
+        aria-label="${esc(v.titel)} auswählen"><div class="o-bild" style="background-image:url('${bild(v, 240)}')"><span class="o-format">${querVideo(v) ? '16:9' : '9:16'}</span>
+        <span class="o-haken">${icon('check')}</span></div><div class="o-titel">${esc(v.titel)}</div></div>`; };
+    const kacheln = nrs => `<div class="o-kacheln">${nrs.length ? nrs.map(kachel).join('') : '<div class="o-leer">Videos hierher ziehen</div>'}</div>`;
+    const n = O.gruppen.length;
+    $('raster').innerHTML = `<section class="o-gruppe" data-o="ohne"><div class="o-kopf"><span class="o-fest">Ohne Kategorie</span><span class="zahl">${zahl(O.ohne.length)}</span></div>${kacheln(O.ohne)}</section>`
+      + O.gruppen.map((g, i) => `<section class="o-gruppe" data-o="${i}"><div class="o-kopf">
+          <label class="unsichtbar" for="o-name-${i}">Name der Kategorie</label><input class="o-name" id="o-name-${i}" data-name="${i}" value="${esc(g.name)}" maxlength="60" autocomplete="off" enterkeyhint="done">
+          <span class="zahl">${zahl(g.nrs.length)}</span><span class="platz"></span>
+          <button type="button" data-hoch="${i}" aria-label="Kategorie nach oben"${i === 0 ? ' disabled' : ''}>${icon('chevron-down')}</button>
+          <button type="button" data-runter="${i}" aria-label="Kategorie nach unten"${i === n - 1 ? ' disabled' : ''}>${icon('chevron-down')}</button>
+          <button type="button" data-aufloesen="${i}">${icon('remove')}Auflösen</button></div>${kacheln(g.nrs)}</section>`).join('')
+      + `<button type="button" class="o-neu" id="o-neu">${icon('plus')}Neue Kategorie</button>`;
+    $('raster').querySelectorAll('[data-hoch] svg').forEach(s => (s.style.transform = 'rotate(180deg)'));
+    const zahlGew = O.gewaehlt.size, ziel = $('o-ziel');
+    $('o-text').innerHTML = zahlGew ? `${zahlGew} ausgewählt` : 'Kategorien ordnen <i>· Videos ziehen oder antippen</i>';
+    ziel.hidden = !zahlGew;
+    if (zahlGew) ziel.innerHTML = '<option value="">Verschieben nach …</option><option value="ohne">Ohne Kategorie</option>'
+      + O.gruppen.map((g, i) => `<option value="${i}">${esc(g.name || 'Ohne Namen')}</option>`).join('') + '<option value="neu">Neue Kategorie</option>';
+    if (fokus != null) { const f = $('o-name-' + fokus); if (f) { f.focus(); f.select(); } }
+  }
+  function ordnenVerschieben(nrs, ziel) {
+    const O = ORDNEN; if (!nrs.length) return;
+    O.ohne = O.ohne.filter(x => !nrs.includes(x)); O.gruppen.forEach(g => (g.nrs = g.nrs.filter(x => !nrs.includes(x))));
+    let fokus = null;
+    if (ziel === 'neu') { O.gruppen.push({ name: 'Neue Kategorie', nrs: [], neu: true }); ziel = O.gruppen.length - 1; fokus = ziel; }
+    const liste = ziel === 'ohne' ? O.ohne : O.gruppen[+ziel].nrs, reihe = sortiert().map(v => v.nr);
+    liste.push(...nrs); liste.sort((a, b) => reihe.indexOf(a) - reihe.indexOf(b));  // innen gilt weiter die Sortierung der Seite
+    O.gewaehlt.clear(); ordnenZeichnen(fokus);
+  }
+  $('raster').addEventListener('click', e => {
+    if (!ORDNEN) return;
+    const O = ORDNEN, k = e.target.closest('.o-kachel');
+    if (k) { const nr = +k.dataset.nr; O.gewaehlt.has(nr) ? O.gewaehlt.delete(nr) : O.gewaehlt.add(nr); return ordnenZeichnen(); }
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'o-neu') { O.gruppen.push({ name: 'Neue Kategorie', nrs: [], neu: true }); return ordnenZeichnen(O.gruppen.length - 1); }
+    if (b.dataset.hoch || b.dataset.runter) { const i = +(b.dataset.hoch ?? b.dataset.runter), j = b.dataset.hoch ? i - 1 : i + 1;
+      [O.gruppen[i], O.gruppen[j]] = [O.gruppen[j], O.gruppen[i]]; return ordnenZeichnen(); }
+    if (b.dataset.aufloesen != null) { const g = O.gruppen.splice(+b.dataset.aufloesen, 1)[0]; ordnenVerschieben(g.nrs, 'ohne'); if (!g.nrs.length) ordnenZeichnen(); }
+  });
+  $('raster').addEventListener('keydown', e => {
+    if (!ORDNEN || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const k = e.target.closest('.o-kachel'); if (k) { e.preventDefault(); k.click(); }
+    else if (e.target.classList.contains('o-name') && e.key === 'Enter') e.target.blur();
+  });
+  $('raster').addEventListener('input', e => { if (ORDNEN && e.target.dataset.name != null) ORDNEN.gruppen[+e.target.dataset.name].name = e.target.value; });
+  $('raster').addEventListener('dragstart', e => {
+    const k = ORDNEN && e.target.closest('.o-kachel'); if (!k) return;
+    const nr = +k.dataset.nr; ORDNEN.zieht = ORDNEN.gewaehlt.has(nr) ? [...ORDNEN.gewaehlt] : [nr];
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ORDNEN.zieht.join(','));
+    requestAnimationFrame(() => ORDNEN.zieht.forEach(x => $('raster').querySelector(`.o-kachel[data-nr="${x}"]`)?.classList.add('zieht')));
+  });
+  $('raster').addEventListener('dragend', () => { if (!ORDNEN) return; ORDNEN.zieht = []; $('raster').querySelectorAll('.zieht, .ueber').forEach(x => x.classList.remove('zieht', 'ueber')); });
+  $('raster').addEventListener('dragover', e => {
+    const g = ORDNEN && ORDNEN.zieht.length && e.target.closest('.o-gruppe'); if (!g) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    $('raster').querySelectorAll('.o-gruppe.ueber').forEach(x => x !== g && x.classList.remove('ueber')); g.classList.add('ueber');
+  });
+  $('raster').addEventListener('dragleave', e => { const g = e.target.closest('.o-gruppe'); if (g && !g.contains(e.relatedTarget)) g.classList.remove('ueber'); });
+  $('raster').addEventListener('drop', e => {
+    const g = ORDNEN && e.target.closest('.o-gruppe'); if (!g || !ORDNEN.zieht.length) return;
+    e.preventDefault(); const nrs = ORDNEN.zieht; ORDNEN.zieht = []; ordnenVerschieben(nrs, g.dataset.o);
+  });
+  $('o-ziel').addEventListener('change', e => { if (ORDNEN && e.target.value !== '') ordnenVerschieben([...ORDNEN.gewaehlt], e.target.value); });
+  $('o-abbrechen').addEventListener('click', ordnenEnde);
+  // Fertig ist sofort sichtbar (Ole, 01.12.2026: „wenn man auf Speichern drückt, dauert es sehr lange“): die Seite zeigt die neue Aufteilung
+  // gleich, gespeichert wird im Hintergrund. Klappt es nicht, Meldung und neu laden
+  $('o-fertig').addEventListener('click', () => {
+    const O = ORDNEN; if (!O) return;
+    const gruppen = O.gruppen.filter(g => g.nrs.length).map(g => ({ name: g.name.trim().replace(/\s+/g, ' '), videos: g.nrs }));
+    if (gruppen.some(g => !g.name)) return toast('Jede Kategorie mit Videos braucht einen Namen');
+    const doppelt = gruppen.find((g, i) => gruppen.findIndex(x => x.name.toLowerCase() === g.name.toLowerCase()) !== i);
+    if (doppelt) return toast(`„${doppelt.name}“ gibt es zweimal`);
+    P.gruppen = gruppen.map(g => g.name);
+    P.videos.forEach(v => { const g = gruppen.find(x => x.videos.includes(v.nr)); if (g) v.gruppe = g.name; else delete v.gruppe; });
+    ordnenEnde(); toast('Gespeichert');
+    (async () => {
+      try {
+        await adminApi('projekt/' + CODE + '/kategorien', { method: 'POST', body: { gruppen } });
+      } catch (err) { toast('Speichern hat nicht geklappt: ' + err.message); setTimeout(seiteNeu, 1800); }
+    })();
+  });
   function verwaltenMenue(w) {
     const aufVideo = !$('videoseite').hidden && AKT;
     const zeile = (aktion, ic, titel, text, extra = '') => `<button type="button" role="menuitem" data-verwalten-aktion="${aktion}"${extra}>${icon(ic)}<span><b>${titel}</b>${text ? `<small>${text}</small>` : ''}</span></button>`;
@@ -2390,6 +2600,7 @@
         + zeile('entfernen', 'remove', 'Von der Seite nehmen', '', ' class="gefahr"') + '<hr><div class="abschnitt">Ganzer Link</div>';
     }
     html += zeile('bearbeiten', 'pencil', 'Bearbeiten', 'Titel, Kunde und Hinweis')
+      + (aufVideo ? '' : zeile('kategorien', 'folder', 'Kategorien ordnen', 'Videos in Kategorien ziehen'))
       + zeile('dazu', 'plus', 'Videos hinzufügen', laeuft && VJOB.art === 'dazu' ? 'Läuft gerade …' : 'Ordner oder Video aus dem Drive', laeuft ? ' disabled' : '')
       + zeile('drive', 'repeat', 'Drive abgleichen', laeuft && VJOB.art === 'drive' ? 'Läuft gerade …' : 'Neue Videos und Fassungen holen', laeuft ? ' disabled' : '')
       + (DRIVE && DRIVE.length === 1 ? `<a role="menuitem" href="${esc(DRIVE[0].url)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>${esc(DRIVE[0].name)}</small></span></a>`
@@ -2426,20 +2637,20 @@
   });
   async function verwaltenAktion(aktion) {
     if (aktion === 'drive-ordner') return driveFenster();
+    if (aktion === 'kategorien') return ordnenStart();
     if (aktion === 'bearbeiten') {
       let D; try { D = await adminApi('uebersicht'); } catch (err) { return toast(err.message); }
       const p = D.projekte.find(x => x.code === CODE); if (!p) return toast('Diesen Link gibt es im Dashboard nicht');
       const k = D.kunden.find(k => p.kunde_ordner === k.id || (!p.kunde_ordner && (p.kunde || '') === k.name)), kid = k ? k.id : '';
       const gruppen = (P.gruppen || []).length > 0;
       vFenster(`<h3>Link bearbeiten</h3><p class="wer">${esc([p.titel, p.kunde].filter(Boolean).join(' · '))}</p>
-        <form id="v-bearbeiten" data-kunde="${esc(kid)}" data-darstellung="${esc(p.darstellung || 'abschnitte')}">
+        <form id="v-bearbeiten" data-kunde="${esc(kid)}">
           <label class="v-feld"><span>Titel</span><input name="titel" maxlength="120" required value="${esc(p.titel)}" autocomplete="off"></label>
           <div class="v-zwei">
             <label class="v-feld"><span>Kunde</span><select name="kunde_id">${kid ? '' : '<option value="" selected>Ohne Kunde</option>'}${D.kunden.map(x => `<option value="${esc(x.id)}"${x.id === kid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
             <label class="v-feld"><span>Firma oder Zusatz</span><input name="firma" maxlength="80" value="${esc(p.firma)}" autocomplete="off"></label>
           </div>
           <label class="v-feld"><span>Hinweis oben auf der Seite (leer für den Standard)</span><textarea name="hinweis" rows="3" maxlength="400" placeholder="${esc(STANDARD_HINWEIS)}">${esc(p.hinweis)}</textarea></label>
-          ${gruppen ? `<label class="v-feld"><span>Darstellung der Kategorien</span><select name="darstellung"><option value="abschnitte"${p.darstellung !== 'youtube' ? ' selected' : ''}>Abschnitte (Standard)</option><option value="youtube"${p.darstellung === 'youtube' ? ' selected' : ''}>YouTube Video groß, Shorts daneben</option></select></label>` : ''}
           <p class="klein">Der Link bleibt gleich, auch wenn sich der Titel ändert.</p>
           <button type="submit" class="kopieren" disabled>Speichern</button>
         </form>`);
@@ -2448,7 +2659,6 @@
         const fd = new FormData(f), body = {};
         Object.keys(alt).forEach(x => { const w = (fd.get(x) || '').trim(); if (w !== alt[x].trim()) body[x] = w; });
         if (fd.get('kunde_id') && fd.get('kunde_id') !== f.dataset.kunde) body.kunde_id = fd.get('kunde_id');
-        if (fd.get('darstellung') && fd.get('darstellung') !== f.dataset.darstellung) body.darstellung = fd.get('darstellung');
         return body;
       };
       f.addEventListener('input', e => {

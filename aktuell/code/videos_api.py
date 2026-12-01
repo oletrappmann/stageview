@@ -41,6 +41,7 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
   POST   /api/admin/abmelden                  meldet das Gerät bei der Brücke ab, löscht das Cookie
   GET    /api/admin/ich                       wer im Admin Dashboard angemeldet ist ({ich: {zugang, name}} oder ich null bei nur Team
                                               Schlüssel), für „Verwalten“ auf den Kundenseiten (seit 26.11.2026)
+  POST   /api/admin/projekt/<code>/kategorien {gruppen: [{name, videos: [nr]}]}  alle Kategorien auf einmal (seit 01.12.2026)
   GET    /api/admin/projekt/<code>/drive-ordner  {ordner: [{id, name, oben, url, videos}]} für „Im Drive öffnen“ (seit 01.12.2026, 10 Min gemerkt)
   GET    /api/admin/uebersicht                alle Projekte mit Videos, Freigabe, offenen Kommentaren, Kunden, Aufträgen
   POST   /api/admin/projekt/<code>            {titel, kunde, firma, hinweis, darstellung}
@@ -86,6 +87,7 @@ import os
 import re
 import http.cookies
 import secrets
+import tempfile
 import sqlite3
 import subprocess
 import threading
@@ -475,7 +477,7 @@ def uebersicht():
         d, code = lies_json(datei, {}), codes.get(datei.stem)
         definitionen.append(d)
         pj = lies_json(WEB / code / "projekt.json", None) if code and CODE_RE.match(code) else None
-        videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
+        videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "gruppe": v.get("gruppe"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
                    "status": status.get((code, v["id"]), "zur-freigabe"), "offen": offen.get((code, v["id"]), 0),
                    "kommentare": gesamt.get((code, v["id"]), 0)} for v in (pj or {}).get("videos", [])]
@@ -485,7 +487,7 @@ def uebersicht():
             "titel": d.get("titel") or datei.stem, "kunde": d.get("kunde", ""), "kunde_ordner": d.get("kunde_ordner") or "",
             "firma": d.get("firma", ""), "hinweis": d.get("hinweis", ""), "darstellung": d.get("darstellung") or "abschnitte",
             "dreh": d.get("dreh"), "angelegt": d.get("angelegt"), "stand": (pj or {}).get("stand"), "letzte": letzte.get(code),
-            "videos": videos, "wartend": max(0, len(d.get("videos", [])) - len(videos)),
+            "videos": videos, "gruppen": (pj or {}).get("gruppen") or [], "wartend": max(0, len(d.get("videos", [])) - len(videos)),
             "drive_weg": [{"titel": w.get("titel") or "", "am": w.get("weg_am")} for w in d.get("drive_weg") or []],
             "drive_hinweis": d.get("drive_hinweis"),
             "kommentare": [{**k, "nr": nr.get(k["video"])} for k in neueste.get(code, []) if k["video"] in nr]})
@@ -1116,6 +1118,26 @@ class Api(BaseHTTPRequestHandler):
                         raise Fehler(400, "Titel darf nicht leer sein")
                     args.append(f"--{feld}={wert}")
             stageview(*args)
+            return self.antwort(200, {"ok": True})
+        if rest[2:] == ["kategorien"]:  # Ordnen auf der Seite und im Dashboard (01.12.2026): alle Kategorien auf einmal
+            gruppen = d.get("gruppen")
+            if not isinstance(gruppen, list) or len(gruppen) > 50:
+                raise Fehler(400, "Kategorien fehlen")
+            sauber_liste = []
+            for g in gruppen:
+                g = g if isinstance(g, dict) else {}
+                name = sauber(g.get("name"), 60)
+                if not name:
+                    raise Fehler(400, "Jede Kategorie braucht einen Namen")
+                vids = g.get("videos") if isinstance(g.get("videos"), list) else []
+                sauber_liste.append({"name": name, "videos": [int(x) for x in vids[:500] if str(x).isdigit()]})
+            fd, pfad = tempfile.mkstemp(prefix="kategorien-", suffix=".json")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump({"gruppen": sauber_liste}, f, ensure_ascii=False)
+                stageview("kategorien-setzen", code, f"--datei={pfad}", zeit=180)
+            finally:
+                os.unlink(pfad)
             return self.antwort(200, {"ok": True})
         if rest[2:] == ["loeschen"]:
             if any(a.get("laeuft") and a.get("code") == code for a in auftraege()):

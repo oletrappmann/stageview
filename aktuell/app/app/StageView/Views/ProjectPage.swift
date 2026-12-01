@@ -20,6 +20,10 @@ struct ProjectPage: View {
     @State private var sources = ""
     @State private var addTitle = ""
     @State private var addOpen = false
+    /// Kategorien (Web seit 01.12.2026, App am 01.12.2026 abends): Fenster zum Ordnen und Name für eine neue Kategorie aus dem Menü eines Videos
+    @State private var ordering = false
+    @State private var newCategoryFor: Video?
+    @State private var newCategoryName = ""
     @Environment(\.zoomSpace) private var zoom
     @Environment(\.dismiss) private var dismiss
 
@@ -66,6 +70,18 @@ struct ProjectPage: View {
             }
         }
         .sheet(isPresented: $editing) { if let project { ProjectEditSheet(project: project) } }
+        .sheet(isPresented: $ordering) { if let project { CategorySheet(project: project) } }
+        .alert("Neue Kategorie", isPresented: Binding(get: { newCategoryFor != nil }, set: { if !$0 { newCategoryFor = nil } })) {
+            TextField("Name", text: $newCategoryName)
+            Button("Abbrechen", role: .cancel) {}
+            Button("Anlegen") {
+                guard let project, let video = newCategoryFor else { return }
+                let name = newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                guard !name.isEmpty else { return }
+                Haptics.done()
+                store.setCategories(project, CategoryPlan(project).moving(video.nr, to: String(name.prefix(60))), done: "„\(video.title)“ ist jetzt in „\(name)“")
+            }
+        } message: { Text("Das Video kommt gleich hinein. Auf der Seite wird daraus ein eigener Abschnitt.") }
         .centerConfirm("Alle Kommentare erledigt?", isPresented: $confirmAllDone, action: "Alle abhaken", symbol: "checkmark.circle",
                        destructive: false, message: {
                            let n = project?.openCount ?? 0
@@ -151,6 +167,7 @@ struct ProjectPage: View {
                 if project.videos.count != 1 {
                     videosTitle(project).padding(.top, 30).padding(.horizontal, 4)
                     videos(project).padding(.top, 10)
+                    if project.code != nil && project.videos.count > 1 { categoryRow(project).padding(.top, 14) }
                 }
                 if let note = project.driveNote {
                     Label(note.hasSuffix(".") ? note : note + ".", systemImage: "exclamationmark.triangle.fill")
@@ -563,22 +580,78 @@ struct ProjectPage: View {
                 CardBox {
                     Text("Noch keine Videos online.").font(.system(size: 15)).foregroundStyle(Palette.muted)
                 }
+            } else if project.usedGroups.isEmpty {
+                videoCard(project, project.videos)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(project.videos.enumerated()), id: \.element.id) { index, video in
-                        // Nach links wischen: von der Seite nehmen (Ole, 22.11.2026), mit Rückfrage
-                        SwipeReveal(title: "Entfernen", symbol: "rectangle.badge.minus") { removing = video } content: {
-                            videoRow(project, video)
-                        }
-                        .overlay(alignment: .top) { if index > 0 { RowDivider(leading: 78) } }
-                    }
+                // Nach Kategorien wie auf der Seite: erst ohne Kategorie, dann jede Kategorie mit Name und Zahl über ihrer Karte
+                let used = project.usedGroups
+                let loose = project.videos.filter { !used.contains($0.group ?? "") }
+                VStack(alignment: .leading, spacing: 18) {
+                    if !loose.isEmpty { groupBlock(project, nil, loose) }
+                    ForEach(used, id: \.self) { name in groupBlock(project, name, project.videos.filter { $0.group == name }) }
                 }
-                .padding(.vertical, 4)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .background(Palette.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.line.opacity(0.6), lineWidth: 0.5))
             }
         }
+    }
+
+    private func groupBlock(_ project: Project, _ name: String?, _ videos: [Video]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Image(systemName: name == nil ? "tray" : "folder").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
+                Text(name ?? "Ohne Kategorie").font(.system(size: 16, weight: .semibold)).foregroundStyle(name == nil ? Palette.muted : Palette.text)
+                Text("\(videos.count)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 6)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("gruppe-\(name ?? "ohne")")
+            videoCard(project, videos)
+        }
+    }
+
+    private func videoCard(_ project: Project, _ list: [Video]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { index, video in
+                // Nach links wischen: von der Seite nehmen (Ole, 22.11.2026), mit Rückfrage
+                SwipeReveal(title: "Entfernen", symbol: "rectangle.badge.minus") { removing = video } content: {
+                    videoRow(project, video)
+                }
+                .overlay(alignment: .top) { if index > 0 { RowDivider(leading: 78) } }
+            }
+        }
+        .padding(.vertical, 4)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(Palette.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.line.opacity(0.6), lineWidth: 0.5))
+    }
+
+    /// Kategorien direkt unter den Videos (Ole: „im Admin Dashboard finde ich es noch nicht, es muss intuitiver sein“), öffnet das
+    /// Fenster zum Ordnen. Einzelne Videos gehen auch über ihr Menü (langes Drücken), „Kategorie“
+    private func categoryRow(_ project: Project) -> some View {
+        let n = project.usedGroups.count
+        return Button {
+            Haptics.select()
+            ordering = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: n == 0 ? "folder.badge.plus" : "folder")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.text)
+                    .frame(width: 34, height: 34)
+                    .background(Palette.surface, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(n == 0 ? "Kategorien anlegen" : "Kategorien ordnen").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
+                    Text(n == 0 ? "Videos auf der Seite in Abschnitte teilen" : "\(Plural.count(n, "Kategorie", "Kategorien")) · umbenennen, Videos verschieben")
+                        .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("kategorien")
     }
 
     private func videoRow(_ project: Project, _ video: Video) -> some View {
@@ -654,8 +727,34 @@ struct ProjectPage: View {
             }
             if let drive = video.driveURL { Link(destination: drive) { Label("Im Drive öffnen", systemImage: "folder") } }
             StatusMenuItems(project: project, video: video)
+            if project.code != nil && project.videos.count > 1 { categoryMenu(project, video) }
             Divider()
             Button(role: .destructive) { removing = video } label: { Label("Von der Seite nehmen", systemImage: "rectangle.badge.minus") }
+    }
+
+    /// Kategorie eines Videos ohne Ziehen (wie die Auswahl „Kategorie“ an jedem Video im Dashboard), sofort sichtbar
+    private func categoryMenu(_ project: Project, _ video: Video) -> some View {
+        let used = project.usedGroups
+        let current = used.contains(video.group ?? "") ? video.group : nil
+        return Menu {
+            Button {
+                Haptics.select()
+                store.setCategories(project, CategoryPlan(project).moving(video.nr, to: nil), done: "„\(video.title)“ ist jetzt ohne Kategorie")
+            } label: { if current == nil { Label("Ohne Kategorie", systemImage: "checkmark") } else { Text("Ohne Kategorie") } }
+            ForEach(used, id: \.self) { name in
+                Button {
+                    Haptics.select()
+                    store.setCategories(project, CategoryPlan(project).moving(video.nr, to: name), done: "„\(video.title)“ ist jetzt in „\(name)“")
+                } label: { if current == name { Label(name, systemImage: "checkmark") } else { Text(name) } }
+            }
+            Divider()
+            Button {
+                newCategoryName = ""
+                newCategoryFor = video
+            } label: { Label("Neue Kategorie …", systemImage: "folder.badge.plus") }
+        } label: {
+            Label { Text("Kategorie"); Text(current ?? "Ohne Kategorie") } icon: { Image(systemName: "folder") }
+        }
     }
 
     // MARK: Videos dazu

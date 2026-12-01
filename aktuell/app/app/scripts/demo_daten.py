@@ -49,7 +49,7 @@ for m in [m for m in zeilen if m]:
     for s in api["status"].values():
         letzte = max(letzte or "", s.get("am") or "")
     videos = [{"nr": v["nr"], "id": v["id"], "titel": v["titel"], "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
-               "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
+               "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"), "gruppe": v.get("gruppe"),
                "status": (api["status"].get(v["id"]) or {}).get("wert", "zur-freigabe"), "offen": offen[v["id"]],
                "kommentare": gesamt[v["id"]]} for v in pj.get("videos", [])]
     nr = {v["id"]: v["nr"] for v in videos}
@@ -60,7 +60,7 @@ for m in [m for m in zeilen if m]:
     kunden.setdefault(kid, {"id": kid, "name": kunde, "firma": "", "quelle": "content-brain", "links": 0})["links"] += 1
     projekte.append({"schluessel": schluessel, "code": code, "link": f"https://videos.stagecraft.media/{code}", "titel": pj.get("titel") or titel,
                      "kunde": kunde, "kunde_ordner": kid, "firma": pj.get("firma") or "", "hinweis": pj.get("hinweis") or "",
-                     "darstellung": pj.get("darstellung") or "abschnitte", "dreh": pj.get("dreh"), "angelegt": f"{jahr}-{monat}-{tag}",
+                     "gruppen": pj.get("gruppen") or [], "dreh": pj.get("dreh"), "angelegt": f"{jahr}-{monat}-{tag}",
                      "stand": pj.get("stand"), "letzte": letzte, "videos": videos, "wartend": 0, "kommentare": offene,
                      "drive_weg": (drive.get(schluessel) or {}).get("weg") or [], "drive_hinweis": (drive.get(schluessel) or {}).get("hinweis")})
     print(f"{code}  {len(videos):2} Videos  {sum(offen.values()):2} offen  {titel}")

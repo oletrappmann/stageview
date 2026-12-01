@@ -179,7 +179,15 @@ struct StatusPill: View {
         } label: {
             HStack(spacing: 5) {
                 Circle().fill(status.color).frame(width: 7, height: 7)
-                Text(short).lineLimit(1)
+                if compact {
+                    // Immer gleich breit (wie die Knöpfe im Web seit 01.12.2026): Titel und Griff stehen in jeder Zeile an derselben Stelle
+                    ZStack(alignment: .leading) {
+                        ForEach(["Zur Freigabe", "Freigegeben", "Änderung"], id: \.self) { Text($0).hidden() }
+                        Text(short).lineLimit(1)
+                    }
+                } else {
+                    Text(short).lineLimit(1)
+                }
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).opacity(0.7)
             }
             .font(.system(size: 13, weight: .semibold))

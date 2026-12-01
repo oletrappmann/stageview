@@ -69,7 +69,7 @@ struct SheetFrame<Content: View>: View {
 
 // MARK: Link bearbeiten
 
-/// Titel, Kunde, Firma, Hinweis und Darstellung eines Links (oben im Projekt Fenster des Dashboards). Der Link bleibt immer gleich.
+/// Titel, Kunde, Firma und Hinweis eines Links (oben im Projekt Fenster des Dashboards). Der Link bleibt immer gleich.
 struct ProjectEditSheet: View {
     let project: Project
     @State private var store = Store.shared
@@ -77,7 +77,6 @@ struct ProjectEditSheet: View {
     @State private var customerID: String
     @State private var company: String
     @State private var note: String
-    @State private var layout: String
     @State private var saving = false
     @Environment(\.dismiss) private var dismiss
 
@@ -86,7 +85,6 @@ struct ProjectEditSheet: View {
         _title = State(initialValue: project.title)
         _company = State(initialValue: project.company)
         _note = State(initialValue: project.note)
-        _layout = State(initialValue: project.layout == "youtube" ? "youtube" : "abschnitte")
         _customerID = State(initialValue: Store.shared.customers.first { $0.owns(project) }?.id ?? "")
     }
 
@@ -99,7 +97,6 @@ struct ProjectEditSheet: View {
         if company.trimmingCharacters(in: .whitespaces) != project.company { body["firma"] = company.trimmingCharacters(in: .whitespaces) }
         if note.trimmingCharacters(in: .whitespacesAndNewlines) != project.note { body["hinweis"] = note.trimmingCharacters(in: .whitespacesAndNewlines) }
         if !customerID.isEmpty && customerID != originalCustomer { body["kunde_id"] = customerID }
-        if layout != (project.layout == "youtube" ? "youtube" : "abschnitte") { body["darstellung"] = layout }
         return body
     }
 
@@ -131,15 +128,6 @@ struct ProjectEditSheet: View {
                     .lineLimit(2...6)
                     .font(.system(size: 16))
                     .padding(.vertical, 12)
-            }
-            FieldBox(label: "Darstellung der Kategorien") {
-                Picker("Darstellung", selection: $layout) {
-                    Text("Abschnitte (Standard)").tag("abschnitte")
-                    Text("YouTube Video und Shorts").tag("youtube")
-                }
-                .pickerStyle(.menu)
-                .tint(Palette.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text("Der Link bleibt immer gleich, auch wenn sich der Titel ändert. Die Seite wird nach dem Speichern neu gebaut.")
                 .font(.system(size: 13))
