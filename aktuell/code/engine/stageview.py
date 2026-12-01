@@ -2071,6 +2071,30 @@ def b_gruppe(a):
     """Videos einer Kategorie zuordnen (Nummern wie auf der Seite), mit --weg wieder herausnehmen, mit --reihenfolge die
     Kategorien sortieren. Links, Nummern und Kommentare bleiben, die Seite wird neu gebaut."""
     s = schluessel_fuer(a.projekt)
+    if a.umbenennen or a.aufloesen:  # seit 01.12.2026: eine Kategorie umbenennen oder auflösen, ohne die anderen anzufassen
+        alt = (a.umbenennen or a.aufloesen).strip()
+        neu = re.sub(r"\s+", " ", (a.name or "")).strip()[:60]
+        if a.umbenennen and not neu:
+            fehler("--name \"Neuer Name\" fehlt")
+        with Sperre():
+            p = lesen_json(projekt_datei(s), {})
+            gruppen = p.get("gruppen") or []
+            treffer = next((g for g in gruppen + [v.get("gruppe") for v in p["videos"]] if g and g.lower() == alt.lower()), None)
+            if not treffer:
+                fehler(f"Kategorie „{alt}“ gibt es nicht. Da sind: " + (", ".join(gruppen) or "keine"))
+            if a.umbenennen and neu.lower() != treffer.lower() and any(g.lower() == neu.lower() for g in gruppen):
+                fehler(f"Kategorie „{neu}“ gibt es schon")
+            for v in p["videos"]:
+                if v.get("gruppe") == treffer:
+                    if a.aufloesen:
+                        v.pop("gruppe", None)
+                    else:
+                        v["gruppe"] = neu
+            p["gruppen"] = [g for g in ((neu if g == treffer else g) for g in gruppen) if not (a.aufloesen and g == treffer)]
+            schreiben_json(projekt_datei(s), p)
+            melden(bauen(s))
+        print(f"Kategorie „{treffer}“ aufgelöst, die Videos sind ohne Kategorie" if a.aufloesen else f"Kategorie „{treffer}“ heißt jetzt „{neu}“")
+        return
     if not a.nr and not a.reihenfolge:
         fehler("Nummern der Videos fehlen (z.B. 1 2 5 oder 1,2,5)")
     if a.nr and not (a.name or a.weg):
@@ -2095,17 +2119,46 @@ def b_gruppe(a):
     print(("ohne Kategorie: " if a.weg else f"Kategorie „{a.name}“: ") + ", ".join(nrs) if nrs else "Reihenfolge gesetzt")
 
 
+def b_kategorien(a):
+    """Kategorien eines Links lesen (seit 01.12.2026, für Claude, TESS und Alfred): Reihenfolge, Videos mit Nummer, Titel und Format,
+    dazu die ohne Kategorie. YouTube Video und Shorts ordnet die Seite in jedem Abschnitt mit Quer- und Hochformat selbst an."""
+    s = schluessel_fuer(a.projekt)
+    pj = projekt_json(code_fuer(s, False))
+    vids = pj.get("videos") or []
+    form = lambda v: "Querformat" if (v.get("seitenverhaeltnis") or 0.56) >= 1 else "Hochformat"
+    zeile = lambda v: f"  {v['nr']:>3}  {v.get('titel') or ''}  ({form(v)})"
+    gruppen = [g for g in (pj.get("gruppen") or []) if any(v.get("gruppe") == g for v in vids)]
+    if a.json:
+        print(json.dumps({"gruppen": [{"name": g, "videos": [v["nr"] for v in vids if v.get("gruppe") == g]} for g in gruppen],
+                          "ohne": [v["nr"] for v in vids if v.get("gruppe") not in gruppen]}, ensure_ascii=False))
+        return
+    print(f"{pj.get('titel') or s}  {BASIS_URL}/{code_fuer(s, False)}")
+    ohne = [v for v in vids if v.get("gruppe") not in gruppen]
+    if not gruppen:
+        print("Noch keine Kategorien.")
+    if ohne:
+        print("Ohne Kategorie" if gruppen else "Videos")
+        print("\n".join(zeile(v) for v in ohne))
+    for g in gruppen:
+        print(g)
+        print("\n".join(zeile(v) for v in vids if v.get("gruppe") == g))
+    print("Ändern: kategorien-setzen CODE --json '[{\"name\": \"Reels\", \"videos\": [1, 4]}]' (ganze Aufteilung, --trocken zeigt sie vorher), "
+          "gruppe CODE 1 2 --name X, gruppe CODE --umbenennen ALT --name NEU, gruppe CODE --aufloesen NAME, gruppe CODE --reihenfolge A B")
+
+
 def b_kategorien_setzen(a):
     """Alle Kategorien eines Links auf einmal (seit 01.12.2026, Ole: „Kategorien anlegen und die Videos reinziehen, über die UI und
     nicht nur Claude“): Ordnen auf der Kundenseite und im Admin Dashboard schicken die ganze Aufteilung als JSON
     {"gruppen": [{"name": "Reels", "videos": [1, 4]}, …]} in der Reihenfolge der Abschnitte. Videos der Seite, die in keiner Kategorie
     stehen, sind danach ohne Kategorie. Leere Kategorien fallen weg. Links, Nummern, Kommentare und Freigaben bleiben."""
     s = schluessel_fuer(a.projekt)
+    if not a.datei and not a.json:
+        fehler('--json \'[{"name": "Reels", "videos": [1, 4]}]\' oder --datei angeben')
     try:
-        d = json.loads(Path(a.datei).read_text(encoding="utf-8"))
+        d = json.loads(a.json if a.json else Path(a.datei).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        fehler("Kategorien Datei nicht lesbar")
-    gruppen = d.get("gruppen") if isinstance(d, dict) else None
+        fehler("Kategorien nicht lesbar (JSON)")
+    gruppen = d.get("gruppen") if isinstance(d, dict) else d if isinstance(d, list) else None
     if not isinstance(gruppen, list) or len(gruppen) > 50:
         fehler("gruppen fehlt (Liste mit name und videos)")
     pj = projekt_json(code_fuer(s, False))
@@ -2126,6 +2179,16 @@ def b_kategorien_setzen(a):
         if nrs:
             namen.append(name)
     auf_seite = set(nach_nr.values())
+    if a.trocken:
+        titel = {v["id"]: v.get("titel") or "" for v in pj["videos"]}
+        for name in namen:
+            nrs = [n for n, vid in nach_nr.items() if ziel.get(vid) == name]
+            print(f"{name}: " + ", ".join(f"{n} {titel[nach_nr[n]]}" for n in sorted(nrs, key=int)))
+        ohne = [n for n, vid in nach_nr.items() if vid not in ziel]
+        if ohne:
+            print("Ohne Kategorie: " + ", ".join(sorted(ohne, key=int)))
+        print("(trocken, nichts geändert)")
+        return
     with Sperre():
         p = lesen_json(projekt_datei(s), {})
         for v in p["videos"]:
@@ -2597,7 +2660,7 @@ def main():
     p.add_argument("--titel", required=True); p.add_argument("--kunde", help="Kunde (Ordnername, SC-ID oder Name)")
     p.add_argument("--anzeige", help="Name oben auf der Seite, falls anders als im Kundenregister")
     p.add_argument("--firma"); p.add_argument("--dreh", help="Drehtag JJJJ-MM-TT"); p.add_argument("--hinweis")
-    p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="youtube: pro Kategorie Langvideo groß, Shorts daneben (Standard abschnitte)")
+    p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
     p.add_argument("--schluessel"); quellen(p); p.set_defaults(f=b_neu)
 
     p = sub.add_parser("content-day", help="Projekt für einen Content Day aus dem Content Brain (Standard: der letzte)")
@@ -2632,9 +2695,14 @@ def main():
     p.add_argument("projekt"); p.add_argument("nr", nargs="*", help="Nummern der Videos, z.B. 1 2 5")
     p.add_argument("--name", help="Name der Kategorie"); p.add_argument("--weg", action="store_true")
     p.add_argument("--reihenfolge", nargs="+", help="Kategorien in dieser Reihenfolge zeigen")
+    p.add_argument("--umbenennen", metavar="ALT", help="Kategorie ALT umbenennen in --name")
+    p.add_argument("--aufloesen", metavar="NAME", help="Kategorie auflösen, ihre Videos sind danach ohne Kategorie")
     p.set_defaults(f=b_gruppe)
-    p = sub.add_parser("kategorien-setzen", help="Alle Kategorien eines Links auf einmal aus einer JSON Datei (Ordnen auf der Seite und im Dashboard)")
-    p.add_argument("projekt"); p.add_argument("--datei", required=True, help='{"gruppen": [{"name": "Reels", "videos": [1, 4]}]}')
+    p = sub.add_parser("kategorien", help="Kategorien eines Links lesen: Reihenfolge, Videos mit Nummer und Format (--json)")
+    p.add_argument("projekt"); p.add_argument("--json", action="store_true"); p.set_defaults(f=b_kategorien)
+    p = sub.add_parser("kategorien-setzen", help="Alle Kategorien eines Links auf einmal (wie Ordnen auf der Seite, im Dashboard und in der App)")
+    p.add_argument("projekt"); p.add_argument("--json", help='[{"name": "Reels", "videos": [1, 4]}, …] in der Reihenfolge der Abschnitte')
+    p.add_argument("--datei", help='JSON Datei, {"gruppen": [...]} oder die Liste'); p.add_argument("--trocken", action="store_true")
     p.set_defaults(f=b_kategorien_setzen)
     p = sub.add_parser("titel", help="Titel eines Videos ändern"); p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("titel", nargs="?")
     p.add_argument("--titel", dest="titel_option", help="statt des dritten Arguments")
@@ -2643,7 +2711,7 @@ def main():
     for feld in ("titel", "kunde", "firma", "hinweis"):
         p.add_argument("--" + feld)
     p.add_argument("--kunde-id", dest="kunde_id", help="Kunde aus `stageview kunden` zuteilen")
-    p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="Kategorien als Abschnitte (Standard) oder youtube: Langvideo groß, Shorts daneben")
+    p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
     p.set_defaults(f=b_projekt_titel)
     sub.add_parser("kunden", help="alle Kunden in StageView mit Zahl der Links").set_defaults(f=b_kunden)
     p = sub.add_parser("kunde-neu", help="neuen Kunden anlegen (nur in StageView, nicht im Content Brain)"); p.add_argument("name"); p.add_argument("--firma")

@@ -45,3 +45,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-01_1729 | Daten, Code, App (Kategorien in der App für den Finger: Fenster mit Griffen, Auswählen und Versc) |
 | 2026-12-01_1742 | App (Seite eines Links mit Reitern Videos, Kommentare, Einstellungen; Videos dazu, Dr) |
 | 2026-12-01_1752 | App (Einstellungen direkt als Felder; Kategorien Fenster: Knopf mittig, keine halbe L) |
+| 2026-12-01_1833 | Daten, Code, App (Kategorien nur per Ziehen: abgehakte Videos wandern zusammen mit, Verschieben na) |
