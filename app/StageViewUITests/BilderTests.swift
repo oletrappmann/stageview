@@ -727,9 +727,14 @@ final class BilderTests: XCTestCase {
         a.cells.containing(.any, identifier: "kategorie-video-1").firstMatch.tap()
         a.cells.containing(.any, identifier: "kategorie-video-2").firstMatch.tap()
         bild("ka4-ausgewaehlt", warten: 0.6)
-        a.buttons["kategorie-verschieben"].firstMatch.tap()
-        bild("ka5-verschieben-menue", warten: 0.8)
-        a.buttons["Neue Kategorie"].firstMatch.tap()
+        // Zwei ausgewählt, eines am Griff nach oben auf „Ohne Kategorie“ ziehen: beide kommen mit (Ole, 01.12.2026)
+        let griff2 = a.cells.containing(.any, identifier: "kategorie-video-2").firstMatch.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'anordnen'")).firstMatch
+        griff2.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 1.0, thenDragTo: a.staticTexts["Ohne Kategorie"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.6)), withVelocity: .slow, thenHoldForDuration: 0.6)
+        bild("ka5-zwei-gezogen", warten: 0.4)
+
+        a.swipeUp(); a.swipeUp(); a.swipeUp()
+        a.buttons["kategorie-neu"].firstMatch.tap()
         bild("ka6-neue-kategorie", warten: 1.2)
         XCTAssertTrue(a.keyboards.firstMatch.waitForExistence(timeout: 3), "Name der neuen Kategorie hat keinen Fokus")
         a.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14) + "Test")
@@ -738,7 +743,7 @@ final class BilderTests: XCTestCase {
         bild("ka8-gespeichert", warten: 1.2)
         // Einzelnes Video über sein Menü
         a.swipeDown(); a.swipeDown()
-        a.descendants(matching: .any)["video-3"].firstMatch.press(forDuration: 1.0)
+        a.descendants(matching: .any)["video-2"].firstMatch.press(forDuration: 1.0)
         bild("ka9-video-menue", warten: 0.8)
         a.buttons["Kategorie"].firstMatch.tap()
         bild("ka10-kategorie-menue", warten: 0.8)
