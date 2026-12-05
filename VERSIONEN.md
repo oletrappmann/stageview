@@ -50,3 +50,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-01_1857 | App (Kategorien: Ablagefläche verblasst weich, kein grauer Fuß; Player: abgebrochen) |
 | 2026-12-01_1950 | App (Kategorien: Ablagefläche verschwindet schon beim Drüberziehen) |
 | 2026-12-03_0340 | Daten |
+| 2026-12-05_0340 | Daten |
