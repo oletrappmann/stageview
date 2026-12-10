@@ -43,12 +43,13 @@ struct CategorySheet: View {
         var rows = [Row(kind: .loose)]
         var names: [UUID: String] = [:]
         let used = project.usedGroups
-        rows += project.videos.filter { !used.contains($0.group ?? "") }.map { Row(kind: .video($0.nr)) }
+        // Galerie: ausgeblendete Platzhalter stehen nicht in der Liste, behalten beim Sichern aber ihre Kategorie
+        rows += project.shownVideos.filter { !used.contains($0.group ?? "") }.map { Row(kind: .video($0.nr)) }
         for name in used {
             let id = UUID()
             names[id] = name
             rows.append(Row(kind: .head(id)))
-            rows += project.videos.filter { $0.group == name }.map { Row(kind: .video($0.nr)) }
+            rows += project.shownVideos.filter { $0.group == name }.map { Row(kind: .video($0.nr)) }
         }
         // Noch keine Kategorie: gleich eine leere zum Hineinlegen, wie im Web
         if used.isEmpty {
@@ -456,6 +457,12 @@ struct CategorySheet: View {
             case .video(let nr):
                 if !groups.isEmpty { groups[groups.count - 1].videos.append(nr) }
             }
+        }
+        // Ausgeblendete Platzhalter einer Galerie bleiben in ihrer Kategorie (Ole: Art wechseln löscht nie etwas)
+        for hidden in project.videos where !project.shownVideos.contains(where: { $0.id == hidden.id }) {
+            guard let name = hidden.group else { continue }
+            if let i = groups.firstIndex(where: { $0.name.lowercased() == name.lowercased() }) { groups[i].videos.append(hidden.nr) }
+            else { groups.append(CategoryPlan.Group(name: name, videos: [hidden.nr])) }
         }
         let plan = CategoryPlan(groups: groups)
         if let problem = plan.problem {

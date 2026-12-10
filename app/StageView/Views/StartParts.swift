@@ -15,17 +15,14 @@ extension Store {
         return Array(all.sorted { ($0.1.created ?? "") > ($1.1.created ?? "") }.prefix(limit))
     }
 
-    struct Totals { var openComments = 0, changes = 0, pending = 0, approved = 0, videos = 0, doneLinks = 0 }
+    struct Totals { var openComments = 0, videos = 0, placeholders = 0 }
 
     var totals: Totals {
         var t = Totals()
         for p in customerScoped {
             t.openComments += p.openCount
-            t.changes += p.changes
-            t.approved += p.approved
-            t.videos += p.videos.count
-            t.pending += p.videos.count - p.approved - p.changes
-            if p.allApproved { t.doneLinks += 1 }
+            t.videos += p.videos.filter { !$0.placeholder }.count
+            t.placeholders += p.isPipeline ? p.placeholders : 0
         }
         return t
     }
@@ -68,6 +65,17 @@ struct StartTopBar: View {
                 } else {
                     HStack(spacing: 10) {
                         StageViewWordmark(height: 15)
+                        // Wartungsarbeiten an (10.12.2026): nur Ole kommt gerade rein, das sieht er hier
+                        if store.overview?.maintenance == true {
+                            Text("Wartung")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .frame(height: 22)
+                                .background(Color(UIColor(hex: 0xC4855A)), in: Capsule())
+                                .accessibilityLabel("Wartungsarbeiten an, nur du kommst gerade rein")
+                                .accessibilityIdentifier("wartung-an")
+                        }
                         Spacer()
                         Button {
                             Haptics.select()
@@ -176,31 +184,6 @@ struct StartTopBar: View {
 }
 
 // MARK: Bausteine
-
-/// Ring mit Anteil freigegeben (Änderungen warm), Zahl in der Mitte
-struct ApprovalRing: View {
-    let project: Project
-    var size: CGFloat = 40
-
-    var body: some View {
-        let total = CGFloat(max(project.videos.count, 1))
-        ZStack {
-            Circle().stroke(Palette.surface, lineWidth: 4)
-            Circle().trim(from: 0, to: CGFloat(project.approved) / total)
-                .stroke(Palette.approvedInk, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Circle().trim(from: CGFloat(project.approved) / total, to: CGFloat(project.approved + project.changes) / total)
-                .stroke(Palette.changesInk, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text("\(project.approved)/\(project.videos.count)")
-                .font(.system(size: size * 0.26, weight: .bold).monospacedDigit())
-                .foregroundStyle(Palette.text)
-                .minimumScaleFactor(0.6)
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel("\(project.approved) von \(project.videos.count) freigegeben")
-    }
-}
 
 /// Kleine Marke mit offenen Kommentaren (warm)
 struct OpenBadge: View {

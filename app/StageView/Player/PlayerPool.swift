@@ -83,6 +83,18 @@ final class PlayerPool {
         for video in videos { _ = player(for: video) }
     }
 
+    /// Andere Version desselben Videos (seit 10.12.2026): gleiche ID, anderes Mux Video. Der alte Player geht weg, der neue startet
+    /// an derselben Stelle, so wie die Videoseite beim Wechsel der Version
+    func reload(_ video: Video, autoplay: Bool) {
+        let at = activeID == video.id && time > 0.5 ? time : nil
+        if let old = players[video.id] { old.pause(); old.replaceCurrentItem(with: nil) }
+        players[video.id] = nil
+        positions[video.id] = nil
+        renditions[video.id] = nil
+        if activeID == video.id { activeID = nil }
+        activate(video, autoplay: autoplay, at: at.map { min($0, max(0, video.duration - 0.5)) })
+    }
+
     /// Dieses Video wird das aktive: die anderen halten an, dieses läuft (wenn gewünscht) los
     func activate(_ video: Video, autoplay: Bool, at start: Double? = nil) {
         guard let player = player(for: video) else { return }

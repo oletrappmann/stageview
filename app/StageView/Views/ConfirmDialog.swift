@@ -162,15 +162,15 @@ struct ConfirmDialog: View {
     }
 }
 
-// MARK: Freigabe wählen (Ole, 23.11.2026)
+// MARK: Status wählen (Ole, 23.11.2026, seit 10.12.2026 vier Stufen)
 
-/// Freigabe eines Videos als Knopf: Punkt, Stand, kleiner Pfeil. Tipp öffnet das mittige Auswahlfenster
+/// Status eines Videos als Knopf: Punkt, Stand, kleiner Pfeil. Tipp öffnet das mittige Auswahlfenster
 struct StatusPill: View {
     let status: ReviewStatus
     var compact = false
     let action: () -> Void
 
-    private var short: String { compact && status == .changes ? "Änderung" : status.title }
+    private var short: String { compact && status == .editing ? "Bearbeitung" : status.title }
 
     var body: some View {
         Button {
@@ -182,7 +182,7 @@ struct StatusPill: View {
                 if compact {
                     // Immer gleich breit (wie die Knöpfe im Web seit 01.12.2026): Titel und Griff stehen in jeder Zeile an derselben Stelle
                     ZStack(alignment: .leading) {
-                        ForEach(["Zur Freigabe", "Freigegeben", "Änderung"], id: \.self) { Text($0).hidden() }
+                        ForEach(["Zur Freigabe", "Unbearbeitet", "Bearbeitung", "Online"], id: \.self) { Text($0).hidden() }
                         Text(short).lineLimit(1)
                     }
                 } else {
@@ -191,21 +191,24 @@ struct StatusPill: View {
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).opacity(0.7)
             }
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(status.color)
+            .foregroundStyle(Palette.text)
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(status.color.opacity(0.14), in: Capsule())
+            // Wie .st im Web: Grund aus der Farbe der Stufe gemischt, Text hell
+            .background(status.color.opacity(0.2), in: Capsule())
+            .background(Palette.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.07), lineWidth: 0.5))
             .fixedSize()
         }
         .buttonStyle(PressStyle(scale: 0.94))
-        .accessibilityLabel("Freigabe: \(status.title)")
+        .accessibilityLabel("Status: \(status.title)")
         .accessibilityHint("Ändern")
         .accessibilityIdentifier("freigabe-knopf")
     }
 }
 
 extension View {
-    /// Mittiges Fenster zum Wählen der Freigabe eines Videos (gleiches Vollbild wie die Rückfragen)
+    /// Mittiges Fenster zum Wählen des Status eines Videos (gleiches Vollbild wie die Rückfragen)
     func statusChooser(_ video: Binding<Video?>, current: @escaping (Video) -> ReviewStatus,
                        choose: @escaping (Video, ReviewStatus) -> Void) -> some View {
         modifier(StatusChooserModifier(video: video, current: current, choose: choose))
@@ -238,7 +241,7 @@ private struct StatusChooserModifier: ViewModifier {
     }
 }
 
-/// Wie die Freigabe Auswahl auf der Videoseite: drei Zeilen mit Punkt, Stand und Erklärung, die aktuelle hinterlegt
+/// Wie das Status Menü auf der Videoseite: vier Zeilen mit Punkt, Stand und Erklärung, die aktuelle hinterlegt
 struct StatusDialog: View {
     let title: String
     let current: ReviewStatus
@@ -268,7 +271,7 @@ struct StatusDialog: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Freigabe").font(.system(size: 19, weight: .semibold)).foregroundStyle(Self.ink)
+            Text("Status").font(.system(size: 19, weight: .semibold)).foregroundStyle(Self.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(title).font(.system(size: 14)).foregroundStyle(Self.ink.opacity(0.56)).lineLimit(1).padding(.top, 3)
             VStack(spacing: 8) {

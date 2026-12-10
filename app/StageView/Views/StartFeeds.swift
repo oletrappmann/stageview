@@ -19,12 +19,10 @@ extension Store {
     /// Alle offenen Kommentare, neueste zuerst
     var allOpenComments: [(project: Project, comment: OpenComment)] { latestComments(500) }
 
-    /// „12 Links · 48 Videos · 30 von 48 freigegeben“ für eine beliebige Liste
+    /// „12 Links · 48 Videos“ für eine beliebige Liste
     func summary(of list: [Project]) -> String {
-        let videos = list.flatMap(\.videos)
-        let approved = videos.filter { $0.status == .approved }.count
-        return [Plural.count(list.count, "Link", "Links"), Plural.count(videos.count, "Video", "Videos"),
-                videos.isEmpty ? "" : "\(approved) von \(videos.count) freigegeben"].filter { !$0.isEmpty }.joined(separator: " · ")
+        let videos = list.flatMap(\.shownVideos).filter { !$0.placeholder }
+        return [Plural.count(list.count, "Link", "Links"), Plural.count(videos.count, "Video", "Videos")].joined(separator: " · ")
     }
 }
 
@@ -33,9 +31,12 @@ extension LinkFilter {
     var longLabel: String {
         switch self {
         case .all: "Alle Links"
+        case .pipeline: "Pipeline Links"
+        case .gallery: "Galerie Links"
         case .comments: "Offene Kommentare"
-        case .changes: "Änderung gewünscht"
-        case .done: "Freigegeben"
+        case .editing: "In Bearbeitung"
+        case .edited: "Bearbeitet"
+        case .online: "Alles online"
         }
     }
 }
@@ -135,20 +136,24 @@ struct StartLinkRow: View {
         } label: {
             HStack(spacing: 14) {
                 ZStack {
-                    ForEach(Array(project.videos.prefix(3).enumerated().reversed()), id: \.element.id) { index, video in
-                        RemoteImage(url: video.thumbnail(width: 240))
+                    // Fertige Videos zuerst, ein Pipeline Link nur mit Platzhaltern zeigt das StageView Zeichen
+                    let fan = Array((project.shownVideos.filter(\.playable) + project.shownVideos.filter(\.placeholder)).prefix(3))
+                    ForEach(Array(fan.enumerated().reversed()), id: \.element.id) { index, video in
+                        VideoThumb(video: video, width: 240)
                             .frame(width: 40, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.field, lineWidth: 2))
                             .rotationEffect(.degrees(Double(index) * 7 - 7), anchor: .bottom)
                             .offset(x: CGFloat(index) * 6)
                     }
-                    if project.videos.isEmpty {
+                    if project.shownVideos.isEmpty {
                         RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.surface).frame(width: 40, height: 64)
                     }
                 }
                 .frame(width: 56, height: 70)
                 VStack(alignment: .leading, spacing: 3) {
+                    // Art als kleines Etikett über dem Titel wie im Dashboard
+                    KindTag(kind: project.kind).font(.system(size: 11.5, weight: .semibold))
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if Seen.shared.isNewLink(project) { NewDot().alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
                         Text(project.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(2)
@@ -156,9 +161,15 @@ struct StartLinkRow: View {
                     }
                     Text(subtitle ?? [project.customerName, project.company].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
-                    if let last = project.lastActivity {
-                        Text(When.ago(last)).font(.system(size: 12)).foregroundStyle(Palette.faint)
+                    // Stand der Pipeline (Noch nicht bearbeitet, In Bearbeitung, Bearbeitet, Alles online), dann die letzte Aktivität
+                    HStack(spacing: 6) {
+                        if project.isPipeline { StageLabel(stage: project.stage) }
+                        if let last = project.lastActivity {
+                            Text((project.isPipeline ? "· " : "") + When.ago(last)).foregroundStyle(Palette.faint)
+                        }
                     }
+                    .font(.system(size: 12))
+                    .lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 FeedbackMark(project: project)
@@ -221,9 +232,15 @@ struct FilterMenu: View {
 
     var body: some View {
         Menu {
+            // Wie die Seitenleiste im Dashboard: Alle Links mit Pipeline und Galerie, dann offene Kommentare und der Stand
             Picker("Ansicht", selection: selection ?? $store.filter) {
-                ForEach(LinkFilter.allCases, id: \.self) { filter in
-                    Text(filter.longLabel).tag(filter)
+                ForEach([LinkFilter.all, .pipeline, .gallery], id: \.self) { filter in
+                    Label(filter.longLabel, systemImage: filter.symbol).tag(filter)
+                }
+            }
+            Picker("Stand", selection: selection ?? $store.filter) {
+                ForEach([LinkFilter.comments, .editing, .edited, .online], id: \.self) { filter in
+                    Label(filter.longLabel, systemImage: filter.symbol).tag(filter)
                 }
             }
             if customers {

@@ -92,19 +92,20 @@ struct DriveFoldersSheet: View {
     }
 }
 
-/// Freigabe per langem Drücken auf ein Video, ohne erst den Player zu öffnen (Review 22.11.2026)
+/// Status per langem Drücken auf ein Video, ohne erst den Player zu öffnen (Review 22.11.2026, seit 10.12.2026 vier Stufen, nur
+/// in Pipeline Links: die Galerie zeigt keinen Status)
 struct StatusMenuItems: View {
     let project: Project
     let video: Video
 
     var body: some View {
-        if let code = project.code {
+        if let code = project.code, project.isPipeline {
             let review = ReviewStore.of(code)
             let current = review.status(of: video)
-            Section("Freigabe") {
+            Section("Status") {
                 ForEach(ReviewStatus.allCases) { option in
                     Button {
-                        option == .approved ? Haptics.check() : Haptics.select()
+                        option == .online ? Haptics.check() : Haptics.select()
                         Task { await review.setStatus(option, for: video) }
                     } label: { Label(option.title, systemImage: option == current ? "checkmark" : option.symbol) }
                 }

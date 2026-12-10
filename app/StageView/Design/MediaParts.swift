@@ -143,32 +143,6 @@ struct StatusDot: View {
     }
 }
 
-/// Freigabe als Balken: freigegeben grün, Änderung gewünscht warm, offen Fläche. Füllt sich mit Feder.
-struct ApprovalBar: View {
-    let approved: Int
-    let changes: Int
-    let total: Int
-    var height: CGFloat = 6
-
-    var body: some View {
-        Capsule()
-            .fill(Palette.surface)
-            .frame(height: height)
-            .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    let all = CGFloat(max(total, 1))
-                    HStack(spacing: approved > 0 && changes > 0 ? 2 : 0) {
-                        Capsule().fill(Palette.approvedInk).frame(width: geo.size.width * CGFloat(approved) / all)
-                        Capsule().fill(Palette.changesInk).frame(width: geo.size.width * CGFloat(changes) / all)
-                    }
-                }
-            }
-            .animation(.spring(response: 0.7, dampingFraction: 0.85), value: approved)
-            .animation(.spring(response: 0.7, dampingFraction: 0.85), value: changes)
-            .accessibilityHidden(true)
-    }
-}
-
 // MARK: Personen und Kunden
 
 /// Gesicht einer Person aus dem Team (gleiche Bilder wie in der TESS App), sonst der Anfangsbuchstabe

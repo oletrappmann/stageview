@@ -7,7 +7,7 @@ struct CommentThread: Identifiable, Hashable {
     var id: Int { root.id }
 }
 
-/// Kommentare und Freigabe einer Videoseite (GET /api/<code>/). Angemeldet gilt die App als Stagecraft (Rolle team), genau wie
+/// Kommentare und Status einer Videoseite (GET /api/<code>/). Angemeldet gilt die App als Stagecraft (Rolle team), genau wie
 /// das Dashboard im Browser. Ein Speicher pro Link, Projektseite und Player teilen ihn.
 @MainActor
 @Observable
@@ -93,16 +93,20 @@ final class ReviewStore {
 
     // MARK: Schreiben (sofort sichtbar, bei Fehler zurück)
 
-    func add(video: String, text: String, time: Double?, replyTo: Int? = nil, fps: Double? = nil) async -> Bool {
+    /// version: die gerade angesehene Version (seit 10.12.2026), der Server nimmt sonst die laufende, Antworten erben ihren Verlauf
+    func add(video: String, text: String, time: Double?, replyTo: Int? = nil, fps: Double? = nil, version: Int? = nil) async -> Bool {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return false }
         var body: [String: Any] = ["video": video, "text": clean, "name": name]
+        if let version, replyTo == nil { body["version"] = version }
         // Bildgenau (seit 23.11.2026), ohne Bildrate auf Tausendstel
         if let replyTo { body["antwort_auf"] = replyTo } else if let time { body["zeit"] = Timecode.snap(time, fps: fps) }
         #if DEBUG
         if Demo.isOn {
-            state.comments.append(Comment(id: (state.comments.map(\.id).max() ?? 0) + 1, video: video, time: replyTo == nil ? time : nil,
-                                          text: clean, name: name, team: true, replyTo: replyTo, created: ISO8601DateFormatter().string(from: .now)))
+            var made = Comment(id: (state.comments.map(\.id).max() ?? 0) + 1, video: video, time: replyTo == nil ? time : nil,
+                               text: clean, name: name, team: true, replyTo: replyTo, created: ISO8601DateFormatter().string(from: .now))
+            made.version = replyTo == nil ? version : state.comments.first { $0.id == replyTo }?.version
+            state.comments.append(made)
             return true
         }
         #endif
@@ -171,29 +175,7 @@ final class ReviewStore {
         }
     }
 
-    /// Stände vor dem Schalter „Alle freigegeben“: Ausschalten holt sie zurück (nur solange die App läuft)
-    private var beforeAll: [String: ReviewStatus]?
-
-    /// Schalter „Alle freigegeben“ (Ole, 23.11.2026: „ein On/Off Schalter“). An: alle freigegeben, die Stände davor gemerkt.
-    /// Aus: die gemerkten Stände zurück, ohne gemerkte (z.B. der Kunde hat alles freigegeben) alle auf Zur Freigabe
-    func setAllApproved(_ on: Bool, videos: [Video]) async {
-        if on {
-            beforeAll = Dictionary(uniqueKeysWithValues: videos.filter { status(of: $0) != .approved }.map { ($0.id, status(of: $0)) })
-            await setStatus(.approved, for: videos)
-            return
-        }
-        let back = beforeAll ?? [:]
-        beforeAll = nil
-        if back.isEmpty {
-            await setStatus(.pending, for: videos)
-        } else {
-            for value in Set(back.values) {
-                await setStatus(value, for: videos.filter { back[$0.id] == value })
-            }
-        }
-    }
-
-    // MARK: Freigabe speichern (Ole, 23.11.2026: „so viel rumdrücken, wie man möchte, es wird trotzdem gespeichert und ist
+    // MARK: Status speichern (Ole, 23.11.2026, damals Freigabe: „so viel rumdrücken, wie man möchte, es wird trotzdem gespeichert und ist
     // automatisch fehlerresistent“): sofort sichtbar, kurz gesammelt, gebündelt in einer Anfrage, bei schnellem Hin und Her
     // zählt nur der letzte Stand. Klappt das Speichern nicht, versucht es die App selbst weiter (1, 2, 4 … höchstens 20 s),
     // bis es gespeichert ist. Neu laden überschreibt nichts, was noch unterwegs ist
@@ -237,7 +219,7 @@ final class ReviewStore {
             do {
                 try await API.post("\(code)/status", ["eintraege": batch.map { ["video": $0.key, "status": $0.value.rawValue] }, "name": name])
                 sending = [:]
-                if saveFailures >= 2 { Store.shared.show("Freigabe gespeichert") }
+                if saveFailures >= 2 { Store.shared.show("Status gespeichert") }
                 saveFailures = 0
             } catch APIError.signedOut {
                 sending = [:]
@@ -252,7 +234,7 @@ final class ReviewStore {
                 sending = [:]
                 for (id, value) in batch where wanted[id] == nil { wanted[id] = value }  // Neueres gewinnt
                 saveFailures += 1
-                if saveFailures == 2 { Store.shared.show("Freigabe wird gespeichert, sobald es wieder geht", symbol: "arrow.triangle.2.circlepath") }
+                if saveFailures == 2 { Store.shared.show("Status wird gespeichert, sobald es wieder geht", symbol: "arrow.triangle.2.circlepath") }
                 try? await Task.sleep(for: .seconds(min(20, pow(2, Double(saveFailures - 1)))))
             }
         }

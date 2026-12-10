@@ -456,22 +456,83 @@ final class BilderTests: XCTestCase {
         a.terminate()
     }
 
-    /// Freigabe pro Video und „Alle freigeben“ auf der Seite eines Links (23.11.2026)
-    func testFreigabe() {
-        let a = app("projekt:u9kd8m")
+    /// Status in vier Stufen pro Video auf der Seite eines Pipeline Links (seit 10.12.2026, ohne „Alle freigegeben“)
+    func testStatus() {
+        let a = app("projekt:8jberw")
         Thread.sleep(forTimeInterval: 3)
         a.swipeUp()
-        bild("f1-liste", warten: 1.2)
+        bild("s1-liste", warten: 1.2)
         a.buttons.matching(identifier: "freigabe-knopf").element(boundBy: 1).tap()
-        bild("f2-auswahl", warten: 0.9)
-        a.buttons["freigabe-freigegeben"].firstMatch.tap()
-        bild("f3-geaendert", warten: 1.2)
-        a.swipeDown()
-        let schalter = a.switches["alle-freigeben"].firstMatch
-        schalter.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
-        bild("f4-an", warten: 1.2)
-        schalter.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
-        bild("f5-aus-wie-vorher", warten: 1.2)
+        bild("s2-auswahl", warten: 0.9)
+        a.buttons["freigabe-bearbeitung"].firstMatch.tap()
+        bild("s3-geaendert", warten: 1.2)
+        a.terminate()
+    }
+
+    /// Pipeline Link und Galerie Link in der App (10.12.2026): Kundenansicht Liste, Raster, Kalender, Verwalten mit Platzhaltern,
+    /// Art Schalter, Platzhalter Fenster, Posting Datum, Neuer Link als Pipeline
+    func testPipeline() {
+        var a = app("kundenansicht:8jberw")
+        bild("p01-kunde-liste", warten: 4)
+        a.swipeUp()
+        bild("p02-kunde-liste-weiter", warten: 1.2)
+        a.swipeDown(); a.swipeDown()
+        a.buttons["ansicht-raster"].firstMatch.tap()
+        bild("p03-kunde-raster", warten: 1.5)
+        a.swipeUp()
+        bild("p04-kunde-raster-weiter", warten: 1.2)
+        a.swipeDown(); a.swipeDown()
+        a.buttons["ansicht-kalender"].firstMatch.tap()
+        bild("p05-kunde-kalender", warten: 1.5)
+        a.terminate()
+
+        a = app("projekt:8jberw")
+        bild("p06-verwalten", warten: 3)
+        a.buttons["platzhalter-oeffnen"].firstMatch.tap()
+        bild("p07-platzhalter-dazu", warten: 1.2)
+        a.swipeUp()
+        bild("p08-verwalten-videos", warten: 1.2)
+        a.buttons.matching(identifier: "posting-knopf").firstMatch.tap()
+        bild("p09-posting", warten: 1.5)
+        a.switches.firstMatch.tap()
+        bild("p10-posting-uhrzeit", warten: 1.2)
+        a.terminate()
+
+        a = app("projekt:8jberw")
+        Thread.sleep(forTimeInterval: 3)
+        a.swipeUp()
+        a.descendants(matching: .any)["video-2"].firstMatch.tap()
+        bild("p11-platzhalter-fenster", warten: 1.8)
+        a.terminate()
+
+        a = app("bearbeiten:8jberw")
+        bild("p12-einstellungen-art", warten: 3)
+        a.buttons["art-wahl-galerie"].firstMatch.tap()
+        bild("p13-art-galerie", warten: 1.5)
+        a.terminate()
+
+        a = app("neu")
+        bild("p14-neu-pipeline", warten: 2)
+        a.buttons["art-wahl-galerie"].firstMatch.tap()
+        bild("p15-neu-galerie", warten: 1.2)
+        a.terminate()
+
+        a = app("liste")
+        bild("p16-start", warten: 3.5)
+        a.terminate()
+    }
+
+    /// Versionen (10.12.2026): Etikett im Raster, Auswahl im Player, Hinweis bei älterer Version
+    func testVersionen() {
+        var a = app("kundenansicht:cjz2q2")
+        bild("v1-raster", warten: 4)
+        a.terminate()
+        a = app("player:zybv3n:1")
+        bild("v2-player", warten: 5)
+        a.buttons["player-version"].firstMatch.tap()
+        bild("v3-version-menue", warten: 1)
+        a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'V1'")).firstMatch.tap()
+        bild("v4-aeltere-version", warten: 3)
         a.terminate()
     }
 

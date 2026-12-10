@@ -68,41 +68,93 @@ struct Access: Codable, Hashable, Identifiable {
     }
 }
 
-/// Freigabe eines Videos, gleiche Werte, Texte und Farben wie auf der Videoseite
+/// Status eines Videos (seit 10.12.2026, Ole: das alte Freigabe Konzept mit „Änderung gewünscht“ und „Freigegeben“ „komplett
+/// entfernen“): nur noch vier Stufen, gleiche Werte, Texte und Farben wie auf der Videoseite (projekt.html, STATUS). Setzen nur das Team
 enum ReviewStatus: String, CaseIterable, Identifiable {
-    case pending = "zur-freigabe"
-    case changes = "aenderung"
-    case approved = "freigegeben"
+    case unedited = "unbearbeitet"
+    case editing = "bearbeitung"
+    case pending = "freigabe"
+    case online = "online"
 
     var id: String { rawValue }
-    init(_ value: String?) { self = ReviewStatus(rawValue: value ?? "") ?? .pending }
+
+    /// Alte Werte rechnet auch der Server um (zur-freigabe/freigegeben → freigabe, aenderung → bearbeitung). Ohne Eintrag ist ein
+    /// Platzhalter unbearbeitet, ein Video zur Freigabe
+    init(_ value: String?, placeholder: Bool = false) {
+        switch value ?? "" {
+        case "": self = placeholder ? .unedited : .pending
+        case "zur-freigabe", "freigegeben": self = .pending
+        case "aenderung": self = .editing
+        default: self = ReviewStatus(rawValue: value ?? "") ?? .pending
+        }
+    }
 
     var title: String {
         switch self {
+        case .unedited: "Unbearbeitet"
+        case .editing: "In Bearbeitung"
         case .pending: "Zur Freigabe"
-        case .changes: "Änderung gewünscht"
-        case .approved: "Freigegeben"
+        case .online: "Online"
         }
     }
     var help: String {
         switch self {
-        case .pending: "Noch nicht entschieden"
-        case .changes: "Wir passen das Video nach den Kommentaren an"
-        case .approved: "Passt so, kann gepostet werden"
+        case .unedited: "Noch nicht angefangen"
+        case .editing: "Wird gerade geschnitten"
+        case .pending: "Fertig, wartet aufs Okay"
+        case .online: "Ist veröffentlicht"
         }
     }
     var color: Color {
         switch self {
-        case .pending: Palette.pendingInk
-        case .changes: Palette.changesInk
-        case .approved: Palette.approvedInk
+        case .unedited: Color(UIColor(hex: 0x8A8A83))
+        case .editing: Color(UIColor(hex: 0x8FA6BF))
+        case .pending: Color(UIColor(hex: 0xD9C3A5))
+        case .online: Color(UIColor(hex: 0x93AA98))
         }
     }
     var symbol: String {
         switch self {
-        case .pending: "circle.dashed"
-        case .changes: "pencil.circle.fill"
-        case .approved: "checkmark.circle.fill"
+        case .unedited: "circle.dashed"
+        case .editing: "scissors"
+        case .pending: "hourglass"
+        case .online: "checkmark.circle.fill"
+        }
+    }
+    /// Sortierung „Status“: Online zuerst, Unbearbeitet am Ende (wie im Web)
+    var rank: Int { ReviewStatus.allCases.firstIndex(of: self) ?? 0 }
+}
+
+/// Art eines Links (seit 10.12.2026): Pipeline Link mit Platzhaltern, Status und Posting Datum, oder Galerie Link nur mit fertigen
+/// Videos. Fehlt die Art, ist es eine Galerie. Art wechseln löscht nie etwas, die Galerie blendet Platzhalter nur aus (Ole)
+enum LinkKind: String, CaseIterable, Identifiable {
+    case pipeline, gallery = "galerie"
+    var id: String { rawValue }
+    var title: String { self == .pipeline ? "Pipeline Link" : "Galerie Link" }
+    var short: String { self == .pipeline ? "Pipeline" : "Galerie" }
+    var symbol: String { self == .pipeline ? "point.3.connected.trianglepath.dotted" : "film.stack" }
+    var help: String { self == .pipeline ? "Platzhalter, Status und Posting Datum" : "Nur fertige Videos, ohne Pipeline" }
+}
+
+/// Stand eines Pipeline Links, nur Anzeige (wie stand() im Admin Dashboard)
+enum LinkStage: String {
+    case untouched, editing, edited, online, gallery
+    var title: String {
+        switch self {
+        case .untouched: "Noch nicht bearbeitet"
+        case .editing: "In Bearbeitung"
+        case .edited: "Bearbeitet"
+        case .online: "Alles online"
+        case .gallery: "Ohne Pipeline"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .untouched: Color(UIColor(hex: 0x8A8A83))
+        case .editing: Color(UIColor(hex: 0x8FA6BF))
+        case .edited: Color(UIColor(hex: 0xD9C3A5))
+        case .online: Color(UIColor(hex: 0x93AA98))
+        case .gallery: Palette.faint
         }
     }
 }
@@ -117,8 +169,10 @@ struct Overview: Decodable {
     var customers: [Customer]
     var jobs: [Job]
     var me: Me?
+    /// Wartungsarbeiten an (seit 10.12.2026): nur wer trotzdem rein darf (Ole), bekommt die Übersicht und sieht das hier
+    var maintenance = false
 
-    enum CodingKeys: String, CodingKey { case projekte, kunden, auftraege, ich }
+    enum CodingKeys: String, CodingKey { case projekte, kunden, auftraege, ich, wartung }
 
     init(projects: [Project], customers: [Customer], jobs: [Job], me: Me?) {
         self.projects = projects; self.customers = customers; self.jobs = jobs; self.me = me
@@ -130,6 +184,7 @@ struct Overview: Decodable {
         customers = c.lenient(.kunden, [Lenient<Customer>]()).compactMap(\.value)
         jobs = c.lenient(.auftraege, [Lenient<Job>]()).compactMap(\.value)
         me = c.lenient(.ich)
+        maintenance = c.lenient(.wartung, false)
     }
 }
 
@@ -185,15 +240,22 @@ struct Video: Decodable, Identifiable, Hashable {
     var fps: Double?
     /// Kategorie auf der Seite (seit 01.12.2026 in der Übersicht), nil = ohne Kategorie
     var group: String?
+    /// Platzhalter eines Pipeline Links (seit 10.12.2026): Titel, Nummer, Status und Posting, aber noch kein Video
+    var placeholder = false
+    /// Laufende Version (V2, V3 …, seit 10.12.2026), nil = bisher nur eine
+    var version: Int?
+    /// Wie viele frühere Versionen es gibt (die Liste selbst steht in der öffentlichen projekt.json)
+    var olderVersions = 0
 
     enum CodingKeys: String, CodingKey {
-        case nr, id, titel, playback_id, dauer, seitenverhaeltnis, posting, format, status, offen, kommentare, fps, gruppe
+        case nr, id, titel, playback_id, dauer, seitenverhaeltnis, posting, format, status, offen, kommentare, fps, gruppe, platzhalter, version, versionen
     }
 
     init(nr: Int, id: String, title: String, playbackID: String?, duration: Double, aspect: Double, posting: String? = nil,
-         format: String? = nil, status: ReviewStatus = .pending, open: Int = 0, comments: Int = 0) {
+         format: String? = nil, status: ReviewStatus = .pending, open: Int = 0, comments: Int = 0, placeholder: Bool = false, version: Int? = nil) {
         self.nr = nr; self.id = id; self.title = title; self.playbackID = playbackID; self.duration = duration; self.aspect = aspect
         self.posting = posting; self.format = format; self.status = status; self.open = open; self.comments = comments
+        self.placeholder = placeholder; self.version = version
     }
 
     init(from decoder: Decoder) throws {
@@ -205,9 +267,13 @@ struct Video: Decodable, Identifiable, Hashable {
         duration = c.number(.dauer) ?? 0
         let ar = c.number(.seitenverhaeltnis) ?? 0.5625
         aspect = ar > 0.1 && ar < 10 ? ar : 0.5625
-        posting = c.lenient(.posting)
+        posting = (c.lenient(.posting) as String?).flatMap { $0.isEmpty ? nil : $0 }
         format = c.lenient(.format)
-        status = ReviewStatus(c.lenient(.status))
+        placeholder = c.lenient(.platzhalter, false)
+        status = ReviewStatus(c.lenient(.status), placeholder: placeholder)
+        version = c.number(.version).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+        // Übersicht: Zahl der früheren Versionen, projekt.json: die Liste selbst
+        olderVersions = c.number(.versionen).map { Int($0) } ?? ((try? c.decodeIfPresent([Lenient<VersionInfo>].self, forKey: .versionen))?.count ?? 0)
         open = Int(c.number(.offen) ?? 0)
         comments = Int(c.number(.kommentare) ?? 0)
         fps = c.number(.fps).flatMap { (1...240).contains($0) ? $0 : nil }
@@ -215,6 +281,12 @@ struct Video: Decodable, Identifiable, Hashable {
     }
 
     var portrait: Bool { aspect < 1 }
+    /// Lässt sich abspielen (kein Platzhalter, Mux fertig)
+    var playable: Bool { !placeholder && playbackID != nil }
+    /// Mehr als eine Version, dann gibt es im Player die Auswahl
+    var hasVersions: Bool { olderVersions > 0 }
+    /// „V3“, nur wenn es wirklich eine Versionsangabe gibt
+    var versionLabel: String? { placeholder ? nil : version.map { "V\($0)" } }
     var hlsURL: URL? { playbackID.flatMap { URL(string: "https://stream.mux.com/\($0).m3u8") } }
     /// Standbild bei 2 s (bei sehr kurzen Videos in der Mitte), wie die Videoseite
     func thumbnail(width: Int, at time: Double? = nil) -> URL? {
@@ -222,7 +294,33 @@ struct Video: Decodable, Identifiable, Hashable {
         let t = time ?? min(2, max(duration, 0.2) / 2)
         return URL(string: "https://image.mux.com/\(playbackID)/thumbnail.jpg?width=\(width)&time=\(String(format: "%.1f", t))")
     }
-    var driveURL: URL? { URL(string: "https://drive.google.com/file/d/\(id)/view") }
+    var driveURL: URL? { placeholder ? nil : URL(string: "https://drive.google.com/file/d/\(id)/view") }
+}
+
+/// Eine frühere Version eines Videos (projekt.json, versionen)
+struct VersionInfo: Decodable, Hashable {
+    var number: Int
+    var playbackID: String?
+    var duration: Double?
+    var aspect: Double?
+    var updated: String?
+    var download: URL?
+    var size: Int?
+    enum CodingKeys: String, CodingKey { case version, playback_id, dauer, seitenverhaeltnis, aktualisiert, download, groesse }
+    init(number: Int, playbackID: String?, duration: Double?, aspect: Double?, updated: String?, download: URL? = nil, size: Int? = nil) {
+        self.number = number; self.playbackID = playbackID; self.duration = duration; self.aspect = aspect; self.updated = updated
+        self.download = download; self.size = size
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        number = Int(c.number(.version) ?? 1)
+        playbackID = c.lenient(.playback_id)
+        duration = c.number(.dauer)
+        aspect = c.number(.seitenverhaeltnis).flatMap { $0 > 0.1 && $0 < 10 ? $0 : nil }
+        updated = c.lenient(.aktualisiert)
+        download = (c.lenient(.download) as String?).flatMap(URL.init(string:))
+        size = c.number(.groesse).map { Int($0) }
+    }
 }
 
 struct OpenComment: Decodable, Identifiable, Hashable {
@@ -273,22 +371,24 @@ struct Project: Decodable, Identifiable, Hashable {
     var driveGone: [String] = []
     /// Hinweis vom Drive Abgleich, z.B. wenn alle Videos fehlen und die Seite deshalb bleibt, wie sie ist
     var driveNote: String?
+    /// Pipeline oder Galerie (seit 10.12.2026), fehlt die Art, ist es eine Galerie
+    var kind: LinkKind = .gallery
 
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
         case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, gruppen, dreh, angelegt, stand, letzte, videos, wartend, kommentare
-        case drive_weg, drive_hinweis
+        case drive_weg, drive_hinweis, art
     }
 
     private struct Gone: Decodable { var titel: String? }
 
     init(key: String, code: String?, title: String, customer: String, company: String = "", videos: [Video], openComments: [OpenComment] = [],
-         lastActivity: String? = nil, created: String? = nil, waiting: Int = 0) {
+         lastActivity: String? = nil, created: String? = nil, waiting: Int = 0, kind: LinkKind = .gallery) {
         self.key = key; self.code = code; self.link = code.flatMap { URL(string: "https://videos.stagecraft.media/\($0)") }
         self.title = title; self.customer = customer; self.customerFolder = ""; self.company = company; self.note = ""
         self.shootDate = nil; self.created = created; self.updated = nil; self.lastActivity = lastActivity
-        self.videos = videos; self.waiting = waiting; self.openComments = openComments
+        self.videos = videos; self.waiting = waiting; self.openComments = openComments; self.kind = kind
     }
 
     init(from decoder: Decoder) throws {
@@ -311,32 +411,46 @@ struct Project: Decodable, Identifiable, Hashable {
         openComments = c.lenient(.kommentare, [Lenient<OpenComment>]()).compactMap(\.value)
         driveGone = c.lenient(.drive_weg, [Lenient<Gone>]()).compactMap { $0.value?.titel }.filter { !$0.isEmpty }
         driveNote = c.lenient(.drive_hinweis)
+        kind = (c.lenient(.art) as String?) == "pipeline" ? .pipeline : .gallery
     }
 
     var customerName: String { customer.isEmpty ? "Ohne Kunde" : customer }
-    var approved: Int { videos.filter { $0.status == .approved }.count }
-    var changes: Int { videos.filter { $0.status == .changes }.count }
+    var isPipeline: Bool { kind == .pipeline }
+    /// Was auf der Seite steht: im Pipeline Link alles, in der Galerie nur fertige Videos (Platzhalter bleiben gespeichert)
+    var shownVideos: [Video] { isPipeline ? videos : videos.filter { !$0.placeholder } }
+    /// Was sich abspielen lässt (Player, Wischen, „Mehr aus“)
+    var playableVideos: [Video] { videos.filter(\.playable) }
+    var placeholders: Int { videos.filter(\.placeholder).count }
     var openCount: Int { videos.reduce(0) { $0 + $1.open } }
-    var allApproved: Bool { !videos.isEmpty && approved == videos.count }
-    var allLandscape: Bool { !videos.isEmpty && videos.allSatisfy { !$0.portrait } }
+    var allLandscape: Bool { !shownVideos.isEmpty && shownVideos.allSatisfy { !$0.placeholder && !$0.portrait } }
     /// Querformat und Hochformat gemischt: dann YouTube Video groß, Shorts daneben (automatisch seit 01.12.2026)
-    var mixedFormats: Bool { videos.contains { $0.portrait } && videos.contains { !$0.portrait } }
+    var mixedFormats: Bool {
+        let real = shownVideos.filter { !$0.placeholder }
+        return real.contains { $0.portrait } && real.contains { !$0.portrait }
+    }
     /// Kategorien, die gerade Videos haben, in ihrer Reihenfolge
-    var usedGroups: [String] { groups.filter { g in videos.contains { $0.group == g } } }
+    var usedGroups: [String] { groups.filter { g in shownVideos.contains { $0.group == g } } }
     func videoLink(_ video: Video) -> URL? { link.map { $0.appendingPathComponent("\(video.nr)") } }
     var shortLink: String { code.map { "videos.stagecraft.media/\($0)" } ?? "Noch kein Link" }
 
+    /// Stand eines Pipeline Links (Ole, 10.12.2026): alle unbearbeitet, alles online, sonst In Bearbeitung oder Bearbeitet
+    func stage(_ status: (Video) -> ReviewStatus = { $0.status }) -> LinkStage {
+        guard isPipeline else { return .gallery }
+        let all = videos.map(status)
+        if all.isEmpty || all.allSatisfy({ $0 == .unedited }) { return .untouched }
+        if all.allSatisfy({ $0 == .online }) { return .online }
+        if all.contains(where: { $0 == .unedited || $0 == .editing }) { return .editing }
+        return .edited
+    }
+    var stage: LinkStage { stage() }
+
     /// Zeile unter dem Titel: Kunde · Firma · 5 Videos
     var detail: String {
-        [customerName, company, videos.isEmpty ? (waiting > 0 ? "\(waiting) bei Mux" : "") : Plural.count(videos.count, "Video", "Videos")]
-            .filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    var approvalSummary: String {
-        guard !videos.isEmpty else { return waiting > 0 ? "Mux bereitet die Videos vor" : "Noch keine Videos" }
-        var parts = [allApproved ? "Alles freigegeben" : "\(approved) von \(videos.count) freigegeben"]
-        if changes > 0 { parts.append(Plural.count(changes, "Änderung", "Änderungen")) }
-        return parts.joined(separator: " · ")
+        let real = videos.filter { !$0.placeholder }.count, ph = isPipeline ? placeholders : 0
+        let count = real == 0 && ph == 0 ? (waiting > 0 ? "\(waiting) bei Mux" : "")
+            : [real > 0 ? Plural.count(real, "Video", "Videos") : "", ph > 0 ? Plural.count(ph, "Platzhalter", "Platzhalter") : ""]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+        return [customerName, company, count].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -420,6 +534,7 @@ struct Job: Decodable, Identifiable, Hashable {
         case "dazu": "Videos dazu"
         case "vorbereiten": "Vorbereiten"
         case "drive": "Drive abgleichen"
+        case "version": "Neue Version"
         default: "Auftrag"
         }
     }
@@ -491,9 +606,11 @@ struct Comment: Decodable, Identifiable, Hashable {
     var edited: String?
     var canDelete: Bool
     var canEdit: Bool
+    /// Version des Videos, an der kommentiert wurde (seit 10.12.2026), nil = ältere Kommentare, gelten für jede Version
+    var version: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, video, zeit, text, name, rolle, antwort_auf, erledigt, erledigt_von, erstellt, bearbeitet, darf_loeschen, darf_bearbeiten
+        case id, video, zeit, text, name, rolle, antwort_auf, erledigt, erledigt_von, erstellt, bearbeitet, darf_loeschen, darf_bearbeiten, version
     }
 
     init(id: Int, video: String, time: Double?, text: String, name: String, team: Bool, replyTo: Int? = nil, done: Bool = false,
@@ -517,6 +634,7 @@ struct Comment: Decodable, Identifiable, Hashable {
         edited = c.lenient(.bearbeitet)
         canDelete = (c.number(.darf_loeschen) ?? 0) > 0
         canEdit = (c.number(.darf_bearbeiten) ?? 0) > 0
+        version = c.number(.version).map { Int($0) }
     }
 }
 

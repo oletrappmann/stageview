@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Vorführung ohne Anmeldung und ohne Server (nur Testbuilds). Daten aus SV_DEMO_DATEI (scripts/demo_daten.py, echter Stand der
 /// öffentlichen Videoseiten), sonst ein kleines Beispiel. SV_DEMO wählt den Startpunkt:
-///   liste, anmeldung, kunde:<id>, filter:<kommentare|aenderung|fertig>, suche:<text>, projekt:<code>, bearbeiten:<code>,
+///   liste, anmeldung, kunde:<id>, filter:<pipeline|galerie|kommentare|arbeit|bearbeitet|online>, suche:<text>, projekt:<code>, bearbeiten:<code>,
 ///   player:<code>:<nr>[:<sekunde>], kundenansicht:<code>, neu, neu-lauf, kunden, meldungen
 /// Schreiben bleibt lokal, nichts geht an den Server.
 enum Demo {
@@ -103,14 +103,17 @@ enum Demo {
     private static let sample: Overview = {
         let videos = [
             Video(nr: 1, id: "19V2PLvG2fJaEkMqAula-Ph1Rxmo17Yd0", title: "Kanal Trailer (9:16)", playbackID: "fm8tS01lgF6ZXYhMQsMLuR1FQrtDmKrXiavF00axWo8Hk",
-                  duration: 90, aspect: 0.5625, status: .approved),
+                  duration: 90, aspect: 0.5625, posting: "2026-12-14T17:00", status: .online, version: 2),
             Video(nr: 3, id: "1RA1JY-u7Z41w17g2BDKNXwMYz0G2RZ9B", title: "Web Exposé (9:16)", playbackID: "WDibrsH5M475E8VDyLIxttNsR1izt3wHPWBz7KunwuQ",
-                  duration: 27, aspect: 0.5625, status: .changes, open: 1, comments: 1),
+                  duration: 27, aspect: 0.5625, status: .editing, open: 1, comments: 1),
             Video(nr: 2, id: "1w1r59QGcO5Uy1ce3FOW7AcbNfX46LK2h", title: "Babyboomer (16:9)", playbackID: "rt7v3eUfSXUFx9fNuOBKxbfGKNMDuAndfDEVj8kCB02Y",
                   duration: 614, aspect: 16 / 9),
+            Video(nr: 4, id: "demo-platzhalter-4", title: "Warum Makler zu teuer sind", playbackID: nil, duration: 0, aspect: 0.5625,
+                  status: .unedited, placeholder: true),
         ]
         let project = Project(key: "stagecraft-test-gemischt", code: "uuwvte", title: "Formate Test", customer: "Stagecraft", company: "Testprojekt",
-                              videos: videos, lastActivity: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-3600)), created: "2026-11-13")
+                              videos: videos, lastActivity: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-3600)), created: "2026-11-13",
+                              kind: .pipeline)
         return Overview(projects: [project], customers: [Customer(id: "stagecraft", name: "Stagecraft", links: 1)], jobs: [],
                         me: Me(zugang: "tess", name: "Ole"))
     }()

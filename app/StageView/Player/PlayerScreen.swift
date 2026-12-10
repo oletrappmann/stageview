@@ -70,6 +70,11 @@ struct PlayerScreen: View {
     /// Kommentarliste ganz oben: dann zieht ein Wisch nach unten das Blatt zu (wie bei iOS Blättern)
     @State private var listAtTop = true
     @AppStorage(Timecode.key) private var timecode = false
+    /// Versionen (seit 10.12.2026, Ole: „oben die Version auswählen … standardmäßig die neueste“): gewählte frühere Version pro
+    /// Video (fehlt = neueste), die Liste kommt aus der öffentlichen projekt.json
+    @State private var layouts = ClientLayouts.shared
+    @State private var versionChoice: [String: Int] = [:]
+    @State private var versionUpload: VideoRef?
     @FocusState private var composing: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -81,12 +86,34 @@ struct PlayerScreen: View {
     private static let sheetSpring = Animation.spring(response: 0.5, dampingFraction: 0.88)
 
     private var project: Project? { store.project(request.projectKey) }
-    private var videos: [Video] { project?.videos ?? [] }
+    /// Nur was sich abspielen lässt (Platzhalter haben keinen Player), jedes in der gewählten Version
+    private var videos: [Video] { (project?.playableVideos ?? []).map { $0.showing(versionChoice[$0.id], of: versions($0)) } }
     private var current: Video? { videos.first { $0.id == currentID } ?? videos.first }
     private var index: Int { videos.firstIndex { $0.id == current?.id } ?? 0 }
     private var review: ReviewStore? { project?.code.map(ReviewStore.of) }
 
     enum CommentFilter: String, CaseIterable { case all = "Alle", open = "Offen", done = "Erledigt" }
+
+    // MARK: Versionen
+
+    private func versions(_ video: Video) -> VideoVersions? {
+        guard let code = project?.code, let v = layouts.layout(code)?.versions[video.id], v.numbers.count > 1 else { return nil }
+        return v
+    }
+    /// Laufende Nummer des Videos (aus der Übersicht, sonst aus projekt.json)
+    private func newest(_ video: Video) -> Int { versions(video)?.current ?? video.version ?? 1 }
+    /// Version, die man gerade sieht
+    private func viewed(_ video: Video) -> Int { versionChoice[video.id] ?? newest(video) }
+    private func isOlder(_ video: Video) -> Bool { versions(video) != nil && viewed(video) != newest(video) }
+
+    private func chooseVersion(_ n: Int, for video: Video) {
+        guard n != viewed(video) else { return }
+        Haptics.select()
+        let wasPlaying = pool.playing
+        if n == newest(video) { versionChoice[video.id] = nil } else { versionChoice[video.id] = n }
+        guard let base = project?.videos.first(where: { $0.id == video.id }) else { return }
+        pool.reload(base.showing(versionChoice[video.id], of: versions(video)), autoplay: wasPlaying)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -232,6 +259,7 @@ struct PlayerScreen: View {
             DispatchQueue.main.async { currentID = first.id }
         }
         review?.watch()
+        if let code = project?.code { Task { await layouts.load(code) } }
     }
 
     /// Aktuelles Video spielen, Nachbarn vorladen, alles andere freigeben
@@ -261,6 +289,7 @@ struct PlayerScreen: View {
                 .accessibilityLabel("Schließen")
                 .accessibilityIdentifier("player-schliessen")
             Spacer(minLength: 0)
+            if let video = current, versions(video) != nil { versionMenu(video) }
             linkMenu
             moreMenu
         }
@@ -272,14 +301,18 @@ struct PlayerScreen: View {
                     .lineLimit(1)
                     .contentTransition(.opacity)
                 if let video = current {
-                    // „2 von 14 · Zur Freigabe · 3 offen“: Stand des Videos auch bei zugeklapptem Blatt (Review 22.11.2026)
+                    // „2 von 14 · Zur Freigabe · 3 offen“: Stand des Videos auch bei zugeklapptem Blatt (Review 22.11.2026). Status nur
+                    // im Pipeline Link (die Galerie zeigt keinen), mit Versionen die gerade gezeigte
                     let status = review?.status(of: video) ?? video.status
                     let open = review.map { r in r.threads(for: video.id).filter { !$0.root.done }.count } ?? video.open
                     HStack(spacing: 5) {
-                        if videos.count > 1 { Text("\(index + 1) von \(videos.count) ·") }
-                        Circle().fill(dot(status)).frame(width: 6, height: 6)
-                        Text(status.title)
-                        if open > 0 { Text("· \(open) offen") }
+                        if videos.count > 1 { Text("\(index + 1) von \(videos.count)") }
+                        if project?.isPipeline == true {
+                            if videos.count > 1 { Text("·") }
+                            Circle().fill(status.color).frame(width: 6, height: 6)
+                            Text(status.title)
+                        }
+                        if open > 0 { Text((videos.count > 1 || project?.isPipeline == true ? "· " : "") + "\(open) offen") }
                     }
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(Color.white.opacity(0.55))
@@ -287,12 +320,44 @@ struct PlayerScreen: View {
                 }
             }
             .padding(.horizontal, 62)
-            .padding(.trailing, 50)
+            .padding(.trailing, current.map { versions($0) != nil } == true ? 112 : 50)
             .animation(.easeOut(duration: 0.2), value: currentID)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player-titel")
         }
         .padding(.horizontal, 14)
+    }
+
+    /// Version wählen (seit 10.12.2026, wie #vf im Web): Glaskapsel „V3“, Menü mit allen Versionen, neueste zuerst
+    private func versionMenu(_ video: Video) -> some View {
+        let all = versions(video)?.numbers ?? []
+        let now = viewed(video), top = newest(video)
+        return Menu {
+            Section("Version") {
+                ForEach(all, id: \.self) { n in
+                    Button { chooseVersion(n, for: video) } label: {
+                        // Datum gleich im Titel: Untertitel zeigt iOS in diesem Menü nicht
+                        let when = versions(video)?.updated(n).flatMap { PostingDay.text($0) }
+                        let title = "V\(n) · " + (n == top ? "Neueste" : "Frühere Version") + (when.map { " · " + $0 } ?? "")
+                        if n == now { Label(title, systemImage: "checkmark") } else { Text(title) }
+                    }
+                    .accessibilityIdentifier("version-\(n)")
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text("V\(now)").font(.system(size: 15, weight: .semibold).monospacedDigit())
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.7)
+            }
+            .foregroundStyle(now == top ? Color.white : Palette.pending)
+            .padding(.horizontal, 13)
+            .frame(height: 42)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .menuOrder(.fixed)
+        .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+        .accessibilityLabel("Version \(now) von \(all.count), wählen")
+        .accessibilityIdentifier("player-version")
     }
 
     /// Link Knopf wie auf der Videoseite (Ole, 22.11.2026: „wie im Web das Popup“): öffnet das Teilen Fenster mit dem Link zum
@@ -334,6 +399,15 @@ struct PlayerScreen: View {
                     }
                 }
                 Section {
+                    // Neue Version auf denselben Platz (10.12.2026), herunterladen immer die gerade gezeigte Version
+                    if let project {
+                        Button { versionUpload = store.ref(project, video) } label: { Label("Neue Version hochladen", systemImage: "square.stack.3d.up") }
+                    }
+                    if let download = versions(video)?.download(viewed(video)) ?? layouts.layout(project?.code ?? "")?.versions[video.id]?.download {
+                        Link(destination: download) {
+                            Label { Text("Herunterladen"); Text(versions(video) != nil ? "V\(viewed(video))" : "Original aus dem Drive") } icon: { Image(systemName: "arrow.down.circle") }
+                        }
+                    }
                     if let drive = video.driveURL { Link(destination: drive) { Label("Im Drive öffnen", systemImage: "folder") } }
                     Button {
                         renameText = video.title
@@ -375,6 +449,27 @@ struct PlayerScreen: View {
         // Senkrecht auf dem Video wischen zieht das Blatt (nur App, Ole 23.11.2026: „nicht nur am kleinen Balken, auch am Video“),
         // seitlich wechselt weiter das Video
         .simultaneousGesture(sheetDrag(stops))
+        // Ältere Version: oben ein Hinweis, Tipp springt zur neuesten (wie #alt-hinweis im Web)
+        .overlay(alignment: .top) {
+            if let video = current, isOlder(video) {
+                Button { chooseVersion(newest(video), for: video) } label: {
+                    HStack(spacing: 8) {
+                        Text("Ältere Version V\(viewed(video))").foregroundStyle(Color.white.opacity(0.75))
+                        Text("Zur neuesten (V\(newest(video)))").fontWeight(.semibold).foregroundStyle(.white)
+                    }
+                    .font(.system(size: 13.5))
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.top, 12)
+                .transition(.opacity.combined(with: .offset(y: -6)))
+                .accessibilityIdentifier("alt-hinweis")
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: current.map { isOlder($0) } ?? false)
+        .sheet(item: $versionUpload) { VersionSheet(ref: $0).presentationDetents([.medium, .large]) }
         .accessibilityIdentifier("player-seiten")
     }
 
@@ -576,7 +671,9 @@ struct PlayerScreen: View {
         let duration = pool.duration > 0 ? pool.duration : video.duration
         return VStack(spacing: 0) {
             Scrubber(time: pool.time, duration: duration,
-                     markers: threads.compactMap { t in t.root.time.map { ($0, !t.root.done) } },
+                     // Marker nur der gesehenen Version (ältere Kommentare ohne Angabe überall, wie im Web)
+                     markers: threads.filter { t in versions(video) == nil || t.root.version == nil || t.root.version == viewed(video) }
+                         .compactMap { t in t.root.time.map { ($0, !t.root.done) } },
                      video: video,
                      seek: { t, exact in pool.seek(to: t, exact: exact) },
                      scrubbing: $scrubbing,
@@ -855,7 +952,8 @@ struct PlayerScreen: View {
             return
         }
         Task {
-            let ok = await review.add(video: video.id, text: text, time: attachTime ? pool.time : nil, replyTo: replyTo?.id, fps: video.fps)
+            let ok = await review.add(video: video.id, text: text, time: attachTime ? pool.time : nil, replyTo: replyTo?.id, fps: video.fps,
+                                      version: video.version == nil && versions(video) == nil ? nil : viewed(video))
             sending = false
             if ok {
                 Haptics.sent()
@@ -883,22 +981,24 @@ struct PlayerScreen: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Freigabe als Zeile mit dem Stand als Pille
-                    HStack {
-                        Text("Freigabe").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                        Spacer()
-                        if let review {
-                            StatusMenu(status: review.status(of: video), entry: review.statusEntry(of: video)) { status in
-                                status == .approved ? Haptics.check() : Haptics.select()
-                                Task { await review.setStatus(status, for: video) }
+                    // Status als Zeile mit dem Stand als Pille, nur im Pipeline Link (die Galerie zeigt keinen Status)
+                    if project?.isPipeline == true {
+                        HStack {
+                            Text("Status").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            Spacer()
+                            if let review {
+                                StatusMenu(status: review.status(of: video), entry: review.statusEntry(of: video)) { status in
+                                    status == .online ? Haptics.check() : Haptics.select()
+                                    Task { await review.setStatus(status, for: video) }
+                                }
                             }
                         }
+                        .padding(.vertical, 8)
+                        .overlay(alignment: .top) { line }
+                        .overlay(alignment: .bottom) { line }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
                     }
-                    .padding(.vertical, 8)
-                    .overlay(alignment: .top) { line }
-                    .overlay(alignment: .bottom) { line }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
 
                     // Kommentare mit Filter Alle, Offen, Erledigt
                     HStack {
@@ -1019,7 +1119,9 @@ struct PlayerScreen: View {
                                         }
                                     }
                                 HStack(alignment: .top, spacing: 5) {
-                                    Circle().fill(dot(other.status)).frame(width: 7, height: 7).padding(.top, 5)
+                                    if project.isPipeline {
+                                        Circle().fill((review?.status(of: other) ?? other.status).color).frame(width: 7, height: 7).padding(.top, 5)
+                                    }
                                     Text(other.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.white.opacity(0.85))
                                         .lineLimit(2).multilineTextAlignment(.leading)
                                 }
@@ -1035,13 +1137,6 @@ struct PlayerScreen: View {
         }
     }
 
-    private func dot(_ status: ReviewStatus) -> Color {
-        switch status {
-        case .pending: Palette.pending
-        case .changes: Palette.changes
-        case .approved: Palette.approved
-        }
-    }
 
     /// Faden des angetippten Kommentars (er kann auch eine Antwort sein)
     private func focusThread(in threads: [CommentThread]) -> Int? {
@@ -1078,7 +1173,8 @@ struct PlayerScreen: View {
                        draft = comment.text
                        composing = true
                    },
-                   delete: { comment in deleting = comment })
+                   delete: { comment in deleting = comment },
+                   showsVersion: current.map { versions($0) != nil } ?? false)
     }
 
     private var empty: some View {

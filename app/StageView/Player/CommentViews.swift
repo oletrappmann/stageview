@@ -11,6 +11,8 @@ struct ThreadView: View {
     let toggleDone: (Comment) -> Void
     let edit: (Comment) -> Void
     let delete: (Comment) -> Void
+    /// Videos mit mehreren Versionen: Version am Kommentar zeigen (seit 10.12.2026, wie .ver im Web)
+    var showsVersion = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Zählt jedes Antippen, löst den kurzen Leuchtrand aus
@@ -28,7 +30,8 @@ struct ThreadView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CommentRow(comment: thread.root, reply: false, highlighted: highlighted, fps: fps, jump: tapped, toggleDone: toggleDone)
+            CommentRow(comment: thread.root, reply: false, highlighted: highlighted, fps: fps, jump: tapped, toggleDone: toggleDone,
+                       version: showsVersion ? thread.root.version : nil)
             ForEach(thread.replies) { answer in
                 CommentRow(comment: answer, reply: true, highlighted: false, fps: fps, jump: tapped, toggleDone: toggleDone)
                     .padding(.leading, 38)
@@ -162,6 +165,7 @@ private struct CommentRow: View {
     var fps: Double?
     let jump: (Double) -> Void
     let toggleDone: (Comment) -> Void
+    var version: Int?
     @AppStorage(Timecode.key) private var timecode = false
 
     var body: some View {
@@ -180,6 +184,15 @@ private struct CommentRow: View {
                             .padding(.horizontal, 6)
                             .frame(height: 18)
                             .background(Palette.approved.opacity(0.16), in: Capsule())
+                    }
+                    if let version {
+                        Text("V\(version)")
+                            .font(.system(size: 11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(Color.white.opacity(0.7))
+                            .padding(.horizontal, 6)
+                            .frame(height: 18)
+                            .background(Color.white.opacity(0.1), in: Capsule())
+                            .accessibilityLabel("an Version \(version)")
                     }
                     if let time = comment.time {
                         Button {
@@ -264,7 +277,7 @@ private struct CommentRow: View {
     }
 }
 
-/// Freigabe eines Videos als Glaskapsel mit Menü (Zur Freigabe, Änderung gewünscht, Freigegeben)
+/// Status eines Videos als Glaskapsel mit Menü (seit 10.12.2026: Unbearbeitet, In Bearbeitung, Zur Freigabe, Online)
 struct StatusMenu: View {
     let status: ReviewStatus
     let entry: StatusEntry?
@@ -272,7 +285,7 @@ struct StatusMenu: View {
 
     var body: some View {
         Menu {
-            Section(entry?.by.map { "\(status.title) von \($0)" + (entry?.at.map { ", " + When.ago($0) } ?? "") } ?? "Freigabe") {
+            Section(entry?.by.map { "\(status.title) von \($0)" + (entry?.at.map { ", " + When.ago($0) } ?? "") } ?? "Status") {
                 ForEach(ReviewStatus.allCases) { option in
                     Button {
                         choose(option)
@@ -301,13 +314,7 @@ struct StatusMenu: View {
         .accessibilityIdentifier("freigabe")
     }
 
-    private var dot: Color {
-        switch status {
-        case .pending: Palette.pending
-        case .changes: Palette.changes
-        case .approved: Palette.approved
-        }
-    }
+    private var dot: Color { status.color }
 }
 
 /// Links in Kommentaren antippbar wie auf der Videoseite (http, https, www.), Satzzeichen am Ende gehören nicht dazu

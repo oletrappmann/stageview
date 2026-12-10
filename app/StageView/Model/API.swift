@@ -55,12 +55,15 @@ enum APIError: LocalizedError {
     case signedOut
     case offline
     case server(Int, String)
+    /// Wartungsarbeiten (seit 10.12.2026, `stageview wartung an`): nur Ole kommt rein, alle anderen sehen die Wartungsseite
+    case maintenance(String)
 
     var errorDescription: String? {
         switch self {
         case .signedOut: "Bitte neu anmelden."
         case .offline: "Keine Verbindung, bitte gleich nochmal."
         case .server(_, let text): text
+        case .maintenance(let text): text
         }
     }
 }
@@ -143,7 +146,9 @@ enum API {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 && path.hasPrefix("admin/") { throw APIError.signedOut }
         guard (200..<300).contains(status) else {
-            let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["fehler"] as? String
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let text = json?["fehler"] as? String
+            if status == 503, json?["wartung"] as? Bool == true { throw APIError.maintenance(text ?? "StageView wird gerade überarbeitet.") }
             throw APIError.server(status, text ?? "Das hat nicht geklappt (Fehler \(status)).")
         }
         if T.self == Empty.self { return Empty() as! T }
@@ -170,6 +175,9 @@ enum API {
         let status = http?.statusCode ?? 0
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         if status == 401 { throw APIError.server(401, "Passwort falsch.") }
+        if status == 503, json?["wartung"] as? Bool == true {
+            throw APIError.server(503, "Gerade laufen Wartungsarbeiten an StageView. Gleich geht es weiter.")
+        }
         guard status == 200 else { throw APIError.server(status, json?["fehler"] as? String ?? "Das hat nicht geklappt (Fehler \(status)).") }
         let cookie = (http?.value(forHTTPHeaderField: "Set-Cookie") ?? "")
         guard let match = cookie.firstMatch(of: /sv_sitzung=([^;]+)/) else {
