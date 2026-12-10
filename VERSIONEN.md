@@ -61,3 +61,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-10_1340 | Daten, Code |
 | 2026-12-10_1446 | Daten, Code |
 | 2026-12-10_1515 | App (Pipeline Link, Galerie Link und Versionen wie im Web: Platzhalter, vier Status, ) |
+| 2026-12-10_1529 | Daten, Code, App (Blatt im Player als festes Stück mit Fingertempo, Galerie Link als Standard lin) |

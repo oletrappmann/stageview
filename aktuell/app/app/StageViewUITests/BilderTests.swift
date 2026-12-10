@@ -512,13 +512,24 @@ final class BilderTests: XCTestCase {
         a.terminate()
 
         a = app("neu")
-        bild("p14-neu-pipeline", warten: 2)
-        a.buttons["art-wahl-galerie"].firstMatch.tap()
-        bild("p15-neu-galerie", warten: 1.2)
+        bild("p14-neu-galerie", warten: 2)
+        a.buttons["art-wahl-pipeline"].firstMatch.tap()
+        bild("p15-neu-pipeline", warten: 1.2)
         a.terminate()
 
         a = app("liste")
         bild("p16-start", warten: 3.5)
+        a.terminate()
+    }
+
+    /// Blatt im Player als festes Stück (10.12.2026): mitte, offen, zu
+    func testBlattFest() {
+        let a = app("player:zskz92:2")
+        bild("b1-mitte", warten: 4)
+        a.descendants(matching: .any)["griff"].firstMatch.tap()
+        bild("b2-offen", warten: 1.2)
+        a.swipeDown(velocity: .fast)
+        bild("b3-nach-schwung", warten: 1.2)
         a.terminate()
     }
 

@@ -735,7 +735,7 @@
         <p class="hilfe" id="neu-art-hilfe"></p></div>
 
       <!-- Pipeline Link: Titel aus der Rohschnitt Timeline als Platzhalter -->
-      <div id="neu-pipeline">
+      <div id="neu-pipeline" hidden>
         <div class="lauf" id="pipe-lauf" hidden>
           <div class="lauf-kopf"><span class="lauf-text" id="pipe-lauf-text" aria-live="polite"></span></div>
           <div class="lauf-balken unbestimmt"><span></span></div>
@@ -756,7 +756,7 @@
       </div>
 
       <!-- Galerie Link: der bisherige Ablauf (erst der Drive Link, Videos gehen sofort zu Mux) -->
-      <div id="neu-galerie" hidden>
+      <div id="neu-galerie">
         <form class="quelle-form" id="quelle-form" novalidate>
           <div class="quelle-zeile">
             <input class="feld-e" name="quelle" id="neu-quelle" placeholder="Drive Link einfügen" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Drive Link zum Ordner oder Video">
@@ -904,9 +904,10 @@
   const ALT_STATUS = { 'zur-freigabe': 'freigabe', freigegeben: 'freigabe', aenderung: 'bearbeitung' };  // rechnet eigentlich der Server um
   const statusVon = v => STATUS[v.status] ? v.status : ALT_STATUS[v.status] || (v.platzhalter ? 'unbearbeitet' : 'freigabe');
   // Zwei Arten von Links: Pipeline (Platzhalter, Status, Posting) und Galerie (nur fertige Videos). Fehlt die Art, ist es eine Galerie
+  // Galerie zuerst: Standard und links, Pipeline rechts (Ole, 10.12.2026: „immer Galerie Link ausgewählt, Pipeline Link rechts“)
   const ARTEN = {
-    pipeline: { t: 'Pipeline Link', i: 'pipe', erkl: 'Platzhalter, Status und Posting Datum' },
     galerie: { t: 'Galerie Link', i: 'film', erkl: 'Nur fertige Videos, ohne Pipeline' },
+    pipeline: { t: 'Pipeline Link', i: 'pipe', erkl: 'Platzhalter, Status und Posting Datum' },
   };
   const artVon = p => p.art === 'pipeline' ? 'pipeline' : 'galerie';
   const istPipe = p => artVon(p) === 'pipeline';
@@ -1846,7 +1847,7 @@
   const QUELLE_HILFE = 'Export Ordner oder einzelnes Video aus dem Drive. Die Videos gehen sofort zu Mux, Titel und Kunde trägst du währenddessen ein.';
   const ART_HILFE = { pipeline: 'Für einen Drehtag im Schnitt: jede Zeile aus der Timeline wird ein Platzhalter, fertige Videos ersetzen ihn.',
     galerie: 'Fertige Videos aus dem Drive, ohne Status und Posting Datum. Die Art lässt sich später jederzeit ändern.' };
-  let NEU = null, NEU_ART = 'pipeline', PIPE = null;
+  let NEU = null, NEU_ART = 'galerie', PIPE = null;
   const neuDialog = $('neu-dialog'), neuFenster = $('neu-fenster');
   neuFenster.addEventListener('transitionend', e => { if (e.target === neuFenster) daumen(); });
   const kundenOptionen = () => '<option value="" disabled selected>Kunde wählen …</option>'
@@ -1862,11 +1863,11 @@
     $('neu-kunde-felder').hidden = true; $('neu-unterordner').hidden = true; $('neu-kategorien').hidden = true;
     $('pipe-form').reset(); $('pipe-form').hidden = false; $('pipe-lauf').hidden = true; $('pipe-lauf').classList.remove('fehler'); $('pipe-kunde-felder').hidden = true;
     $('pipe-knopf').disabled = false; pipeZahl();
-    $('neu-art-block').hidden = false; NEU_ART = 'pipeline';
+    $('neu-art-block').hidden = false; NEU_ART = 'galerie';
     $('neu-art').innerHTML = artSchalter(NEU_ART, 'n').replace(/^<div[^>]*>|<\/div>$/g, '');
     neuArtZeigen();
     fensterAuf(neuDialog);
-    if (matchMedia('(hover: hover)').matches) setTimeout(() => $('pipe-form').titel.focus(), 60);
+    if (matchMedia('(hover: hover)').matches) setTimeout(() => $('neu-quelle').focus(), 60);
   }
   // Gemeinsame Felder beim Umschalten mitnehmen, wenn sie drüben noch leer sind
   function neuMitnehmen(von, nach) {
