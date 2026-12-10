@@ -11,18 +11,25 @@
 <script src="https://cdn.jsdelivr.net/npm/media-chrome@4.19.4/dist/iife/all.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mux/mux-video@0.31.6/dist/mux-video.js"></script>
 <style>
+  /* Inter vom eigenen Server (seit 10.12.2026, Glas Look), stageview bauen legt sie nach /schrift/ */
+  @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/schrift/inter-400.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/schrift/inter-500.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/schrift/inter-600.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(/schrift/inter-700.woff2) format("woff2")}
   /* Projektseite (Content Day) wie ein Pixieset Link, seit 12.11.2026.
      Oben Titel des Content Days, darunter alle Videos als Kacheln. Tippen öffnet die Videoseite
      (Steuerung unter dem Video, Kommentare rechts bzw. darunter, darunter die weiteren Videos).
      Daten: projekt.json im selben Ordner (gebaut von portal/daten.py), Kommentare und Status: /api/<ordner>/ (server/videos_api.py).
      Quelle: STAGECRAFT_VIDEOPLAYER/portal/projekt.html */
-  :root { --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  /* Glas Look (10.12.2026): Inter wie StageHub, sonst die Systemschrift. Glas Flächen mit feiner Lichtkante */
+  :root { --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --kurve: cubic-bezier(.22,1,.36,1);
+    --glas-flaeche: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05));
+    --glas-schatten: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 .5px rgba(246,246,243,.09), 0 1px 1px rgba(0,0,0,.35), 0 12px 28px -8px rgba(0,0,0,.6); }
   :root[data-farbe="dunkel"] {
     --bg: #121211; --viewer: #050505; --panel: #1E1E1C; --panel-2: #2A2A27; --panel-3: #34342F; --linie: rgba(255,255,255,.08);
     --text: #F3F2EE; --muted: rgba(243,242,238,.56); --leise: rgba(243,242,238,.36);
     --akzent: #93AA98; --knopf: #48514A; --knopf-text: #fff; --spur: rgba(255,255,255,.14); --glas: rgba(38,38,36,.55); --logo: invert(1); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; letter-spacing: -.006em; }
+  img, svg { -webkit-user-drag: none; }
+  button, [role="button"], [role="group"], [role="tab"] { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   /* Die Seite verschiebt sich nie seitlich (Ole, 13.11.2026). Seitlich wischen auf dem Video wechselt seit 17.11.2026 das Video (JS) */
   html, body { overflow-x: clip; }
   .app { touch-action: pan-y pinch-zoom; }
@@ -30,33 +37,55 @@
   a { color: inherit; }
   svg.i { width: var(--s, 24px); height: var(--s, 24px); display: block; flex: none; }
   [hidden] { display: none !important; }
-  .app { --app-h: 100svh; container: app / inline-size; min-height: 100svh; position: relative; overflow-x: clip; }
+  .app { --app-h: 100svh; container: app / inline-size; min-height: 100svh; position: relative; overflow-x: clip; isolation: isolate; }
   .label { font-weight: 500; font-size: 14px; letter-spacing: -.1px; color: var(--muted); }
-  .rund { width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); display: inline-flex; align-items: center; justify-content: center;
-    color: var(--text); --s: 24px; transition: background .15s; text-decoration: none; flex: none; }
-  .rund:hover { background: var(--panel-3); }
+  .rund { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--text); --s: 24px; transition: background .15s, transform .35s var(--kurve); text-decoration: none; flex: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3); }
+  .rund:hover { background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07)); }
+  .rund:active { transform: scale(.95); }
 
-  /* ================= Übersicht (wie Pixieset) */
+  /* ================= Übersicht im Glas Look (seit 10.12.2026, Ole hat den Entwurf „pipeline-liste-glas“ abgenommen).
+     Leichtes Liquid Glass wie StageHub, StageView bleibt dunkel. Zwei Arten von Links: Pipeline (Platzhalter, 4 Stufen Status,
+     Posting Datum, Kalender) und Galerie (nur fertige Videos). Kopf nur Kunde und Headline, Ansichten Raster, Liste, Kalender */
+  .lichter { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .lichter i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .28; animation: schweben 14s ease-in-out infinite alternate; }
+  .lichter i:nth-child(1) { width: 520px; height: 520px; left: -160px; top: 38%; background: #7D8B80; }
+  .lichter i:nth-child(2) { width: 460px; height: 460px; right: -140px; top: 62%; background: #48604E; animation-duration: 18s; }
+  .lichter i:nth-child(3) { width: 380px; height: 380px; left: 42%; top: 92%; background: #93AA98; opacity: .18; animation-duration: 22s; }
+  @keyframes schweben { to { transform: translate(40px, -30px) scale(1.08); } }
+  .app.auf-video .lichter { display: none; }
+  /* Kopfleiste als durchgehender Glas Balken (Verlauf .5 bis .3, blur 22, Haarlinie unten) */
   .leiste { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: color-mix(in srgb, var(--bg) 84%, transparent);
-    backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+    padding: 10px 24px; padding-top: max(10px, env(safe-area-inset-top));
+    background: linear-gradient(180deg, rgba(30,30,28,.5), rgba(20,20,19,.3));
+    box-shadow: inset 0 -.5px 0 rgba(255,255,255,.1), 0 12px 30px -20px rgba(0,0,0,.8);
+    backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); }
   .logo { display: block; line-height: 0; }
-  /* Seitenlogo StageView (seit 13.11.2026, Ole): weiß, darum ohne Umkehr Filter. Als Symbol fest in der Seite, eingesetzt von logo_symbol() in daten.py */
+  /* Seitenlogo StageView (seit 13.11.2026, Ole): weiß, darum ohne Umkehr Filter. Als Symbol fest in der Seite, eingesetzt von logo_symbol() */
   .logo-bild { display: block; aspect-ratio: 341 / 42; width: auto; fill: #fff; }
   .logo .logo-bild { height: 13px; width: 106px; }  /* Ole: kleiner (20, dann 15 px) */
+  @container app (min-width: 640px) { .logo .logo-bild { height: 15px; width: 122px; } }
   .leiste .mitte-titel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-weight: 600; font-size: 15px; opacity: 0;
     transition: opacity .2s; white-space: nowrap; pointer-events: none; max-width: 46cqw; overflow: hidden; text-overflow: ellipsis; }
   .leiste.mit-titel .mitte-titel { opacity: 1; }
   .knoepfe { display: flex; gap: 8px; align-items: center; }
   .leiste .rund { width: 40px; height: 40px; --s: 22px; }
-  /* Teilen oben in der Übersicht ausgeschrieben (Ole, 13.11.), auf der Videoseite bleibt der kleine runde Knopf */
-  .pille { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 12px; border-radius: 999px; background: var(--panel-2);
-    color: var(--text); font-size: 15px; font-weight: 600; --s: 20px; transition: background .15s; white-space: nowrap; }
-  .pille:hover { background: var(--panel-3); }
+  /* Glas Pillen 40 px (Teilen, Verwalten, Sortierung) */
+  .pille { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 13px; border-radius: 999px; color: var(--text);
+    font-size: 14.5px; font-weight: 600; --s: 18px; white-space: nowrap; text-decoration: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.045));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 .5px rgba(255,255,255,.09), 0 1px 2px rgba(0,0,0,.3);
+    transition: transform .35s var(--kurve), background .2s; }
+  .pille:hover { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.07)); }
+  .pille:active { transform: scale(.97); }
+  @media (hover: hover) { .pille:hover { transform: scale(1.03); } }
+  @container app (max-width: 759px) { .leiste { padding: 8px 12px 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); } .leiste .pille { height: 38px; padding: 0 13px 0 11px; font-size: 14px; } }
   /* Am Handy ist neben dem großen Logo kein Platz für den Titel in der Mitte */
   @container app (max-width: 639px) { .leiste .mitte-titel { display: none; } }
-  .held { position: relative; padding: 36px 16px 30px; text-align: center; }
-  /* Verlauf oben (Ole, 13.11.2026): überall derselbe im Stagecraft Grün (forest #48514A, Salbei #93AA98), nicht mehr aus dem ersten Video */
+  .held { position: relative; padding: 34px 16px 34px; text-align: center; }
+  /* Verlauf oben (Ole, 13.11.2026): überall derselbe im Stagecraft Grün (forest #48514A, Salbei #93AA98) */
   .held .ambient { position: absolute; left: 0; right: 0; top: -80px; height: calc(100% + 80px);
     background: radial-gradient(42% 60% at 34% 42%, rgba(147,170,152,.95), transparent 72%),
                 radial-gradient(46% 64% at 68% 36%, rgba(72,96,78,1), transparent 74%),
@@ -64,55 +93,67 @@
     filter: blur(50px) saturate(2.2); opacity: .85; z-index: 0; pointer-events: none;
     -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent); mask-image: linear-gradient(to bottom, #000 30%, transparent); }
   .held > :not(.ambient) { position: relative; }
-  .held h1 { font-size: clamp(36px, 8cqw, 68px); letter-spacing: -.035em; line-height: 1.02; font-weight: 650; margin: 12px 0 14px; text-wrap: balance; }
-  .fortschritt { display: flex; gap: 3px; width: min(320px, 80%); margin: 24px auto 0; }
-  .fortschritt span { flex: 1; height: 4px; border-radius: 2px; background: var(--c, var(--spur)); transition: background .3s; }
-  .fortschritt-text { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); margin-top: 9px; }
-  .hinweis { margin: 18px auto 0; max-width: 440px; color: var(--leise); font-size: 13.5px; text-wrap: balance; }
-  /* Sortierung über den Videos (Ole, 13.11.2026): Posting Datum, zuletzt hinzugefügt, Name, Freigabe. Wahl merkt sich das Gerät */
-  .sortier-leiste { display: flex; justify-content: flex-end; max-width: 1360px; margin: 0 auto; padding: 0 16px 10px; }
-  @container app (min-width: 640px) { .sortier-leiste { padding: 0 24px 12px; } }
-  .sortier-knopf { height: 38px; padding: 0 10px 0 14px; gap: 4px; font-size: 14px; font-weight: 500; --s: 18px; }
+  .held h1 { font-size: clamp(34px, 8cqw, 64px); letter-spacing: -.035em; line-height: 1.02; font-weight: 650; margin: 12px 0 0; text-wrap: balance; }
+  /* Kein Text im Kopf (Ole, 10.12.2026). Nur ein eigener Hinweis des Links (Feld hinweis) steht noch darunter */
+  .hinweis { margin: 16px auto 0; max-width: 440px; color: var(--leise); font-size: 13.5px; text-wrap: balance; }
+  /* Werkzeugleiste: Ansicht als Glas Umschalter mit gleitendem Daumen, rechts die Sortierung (Wahl merkt sich das Gerät) */
+  .wz { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto; padding: 0 16px 14px; }
+  .seg { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--glas-flaeche); box-shadow: var(--glas-schatten);
+    backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); }
+  .seg button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px 0 12px; border-radius: 999px;
+    color: var(--muted); font-size: 14px; font-weight: 600; transition: color .2s; }
+  .seg button svg { width: 18px; height: 18px; flex: none; }
+  .seg button[aria-pressed="true"] { color: var(--text); }
+  .seg .daumen { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 .5px rgba(255,255,255,.12), 0 3px 10px rgba(0,0,0,.35);
+    transition: left .5s cubic-bezier(.34,1.25,.5,1), width .5s cubic-bezier(.34,1.25,.5,1); }
+  .sortier-knopf { height: 38px; padding: 0 10px 0 14px; gap: 4px; font-size: 14px; font-weight: 500; --s: 18px;
+    background: var(--glas-flaeche); box-shadow: var(--glas-schatten); backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); }
   .sortier-knopf .leise { color: var(--muted); }
   .sortier-knopf svg { color: var(--muted); }
   .sortier-menue { width: 290px; }
+  .wz .sortier-wahl { margin-left: auto; }
   .sortier-menue button svg { color: var(--akzent); }
+  @container app (max-width: 420px) { .seg button { padding: 0 12px 0 10px; gap: 6px; } .sortier-knopf .leise { display: none; } }
+  /* Inhalt: Abschnitte pro Kategorie (seit 17.11.2026), im Raster mit Überschrift und Linie, in der Liste als Karten mit Tiefe */
+  .ue-inhalt { max-width: 1200px; margin: 0 auto; padding: 4px 16px 40px; display: flex; flex-direction: column; gap: 22px; }
+  .ue-leer { margin: 30px auto; color: var(--muted); font-size: 15px; text-align: center; }
+  .k-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
+  @container app (min-width: 640px) { .k-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 16px; } }
+  @container app (min-width: 980px) { .k-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container app (min-width: 1240px) { .k-raster { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  /* Weitere Videos unter dem Player (Videoseite) */
   .raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; padding: 8px 16px 40px; max-width: 1360px; margin: 0 auto; }
   @container app (min-width: 640px) { .raster { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 16px; padding: 12px 24px 56px; } }
   @container app (min-width: 980px) { .raster { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @container app (min-width: 1300px) { .raster { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-  .kachel { display: block; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-  .kachel .bild { position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: var(--panel-2); isolation: isolate; }
+  .kachel { display: block; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .kachel .k-link { display: block; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; border-radius: 16px; }
+  .kachel .bild { position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: var(--panel-2); isolation: isolate;
+    box-shadow: 0 0 0 .5px rgba(255,255,255,.06), 0 18px 36px -18px rgba(0,0,0,.8); transition: transform .5s var(--kurve); }
+  @media (hover: hover) { .kachel .k-link:hover .bild { transform: translateY(-4px); } }
   .kachel .bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .25s; }
-  .kachel:hover .bild img { transform: scale(1.035); }
+  .kachel .k-link:hover .bild img { transform: scale(1.035); }
   .kachel .bewegt { opacity: 0; }
   /* Querformat in der 3:4 Kachel: das ganze Bild, dahinter dasselbe Bild groß und weich (13.11.2026) */
   .kachel .bild.quer img.still, .kachel .bild.quer img.bewegt { object-fit: contain; }
   .kachel .bild.quer img.hinten { object-fit: cover; filter: blur(22px) saturate(1.3) brightness(.55); transform: scale(1.25); }
-  .kachel:hover .bild.quer img.hinten { transform: scale(1.25); }
+  .kachel .k-link:hover .bild.quer img.hinten { transform: scale(1.25); }
   .kachel.vorschau .bewegt { opacity: 1; }
   /* Nur Querformat Videos im Projekt (z.B. ein YouTube Video, Ole 13.11.2026): Vorschau im klassischen 16:9 ohne Rand,
      am Handy ein Video pro Reihe über die ganze Breite, am Rechner zwei bis drei nebeneinander. Gemischte Projekte bleiben 3:4 */
   .app.alles-quer .kachel .bild { aspect-ratio: 16 / 9; }
   .app.alles-quer .kachel .bild.quer img.still, .app.alles-quer .kachel .bild.quer img.bewegt { object-fit: cover; }
   .app.alles-quer .kachel .bild.quer img.hinten { display: none; }
-  .app.alles-quer .raster { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  @container app (min-width: 640px) { .app.alles-quer .raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 18px; } }
-  @container app (min-width: 1100px) { .app.alles-quer .raster { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  /* Kategorien (seit 17.11.2026, Ole: Videos in Kategorien oder Unterordnern): Entwurf 1 „Abschnitte“, pro Kategorie eine Überschrift
-     mit Zahl und eigenem Freigabe Balken, darunter das gewohnte Raster. Nur, wenn das Projekt Kategorien hat (projekt.json gruppen) */
-  .app .raster.mit-gruppen { display: flex; flex-direction: column; gap: 38px; }
-  .raster.innen { padding: 0; margin: 0; max-width: none; }
+  .app.alles-quer .k-raster, .app.alles-quer .raster { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  @container app (min-width: 640px) { .app.alles-quer .k-raster, .app.alles-quer .raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 18px; } }
+  @container app (min-width: 1100px) { .app.alles-quer .k-raster, .app.alles-quer .raster { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .gruppe { display: flex; flex-direction: column; gap: 14px; min-width: 0; scroll-margin-top: 80px; }
-  .gruppe-kopf { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linie); }
+  .gruppe-kopf { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); }
   .gruppe-kopf h2 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; min-width: 0; }
-  .gruppe-kopf .zahl, .gruppe-kopf .frei { font-size: 13.5px; color: var(--muted); padding-bottom: 2px; white-space: nowrap; }
-  .gruppe-kopf .platz { flex: 1; }
-  .gruppe-kopf .mini { display: flex; gap: 3px; width: 120px; padding-bottom: 8px; flex: none; }
-  .gruppe-kopf .mini span { flex: 1; height: 4px; border-radius: 2px; background: var(--c, var(--spur)); }
-  @container app (max-width: 639px) { .gruppe-kopf .zahl, .gruppe-kopf .mini { display: none; } .gruppe-kopf h2 { font-size: 19px; } .app .raster.mit-gruppen { gap: 30px; } }
-  /* Einklappen (Ole, 17.11.2026): Tipp auf die Überschrift klappt eine Kategorie zu und wieder auf. Beim Laden ist immer alles offen,
-     gemerkt wird nur, solange die Seite offen ist (z.B. beim Umsortieren) */
+  .gruppe-kopf .zahl { font-size: 13.5px; color: var(--muted); padding-bottom: 2px; white-space: nowrap; }
+  @container app (max-width: 639px) { .gruppe-kopf h2 { font-size: 19px; } .ue-inhalt { gap: 18px; } }
+  /* Einklappen (Ole, 17.11.2026): Tipp auf die Überschrift klappt eine Kategorie zu und wieder auf. Beim Laden ist immer alles offen */
   .gruppe-kopf[data-klapp] { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .gruppe-kopf h2 button { all: unset; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
   .gruppe-kopf h2 button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 4px; border-radius: 6px; }
@@ -125,10 +166,117 @@
   .gruppe.zu .gruppe-inhalt > div, .gruppe.klappt .gruppe-inhalt > div { overflow: hidden; }
   .gruppe.zu { gap: 0; }
   @media (prefers-reduced-motion: reduce) { .gruppe-inhalt, .gruppe-pfeil { transition: none; } }
-  /* Darstellung „YouTube Video und Shorts“ (Entwurf 2, Ole 17.11.2026: für Sonder Fälle, wenn ein YouTube Video mit Shorts der Output ist).
-     Pro Abschnitt mit Querformat Video: das Langvideo groß mit Marke „YouTube Video“, daneben die Shorts in 9:16. Am Handy das Langvideo
-     über die ganze Breite, die Shorts als Reihe zum Wischen. Abschnitte ohne Querformat Video bleiben wie Entwurf 1 */
-  /* Ole, 17.11.2026: Langvideo am Rechner etwas kleiner, Shorts dafür größer. Ab mehr als vier Shorts stehen sie immer unter dem Langvideo */
+  /* Liste: Kategorien als massive Karten mit Tiefe */
+  .ist-liste .gruppe { gap: 0; background: linear-gradient(180deg, #232321, #1D1D1B); border-radius: 24px; padding: 6px 10px 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
+  .ist-liste .gruppe-kopf { padding: 14px 8px 8px; border-bottom: 0; }
+  .ist-liste .gruppe.ohne-kopf { padding-top: 8px; }
+  .z-liste { --sp: 42px minmax(0, 1fr) 220px 130px; }
+  .spalten, .zeile { display: grid; grid-template-columns: var(--sp); gap: 16px; align-items: center; }
+  .spalten { font-size: 12.5px; color: var(--muted); padding: 6px 10px; }
+  .spalten span:first-child { grid-column: 1 / 3; }
+  .spalten .re { text-align: right; }
+  .zeile { position: relative; padding: 9px 10px; border-radius: 14px; cursor: pointer; transition: background .2s;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .zeile + .zeile::before { content: ""; position: absolute; left: 64px; right: 10px; top: 0; height: 1px; background: rgba(255,255,255,.055); }
+  @media (hover: hover) { .zeile:hover { background: rgba(255,255,255,.04); } .zeile:hover::before, .zeile:hover + .zeile::before { opacity: 0; } }
+  .daum { position: relative; display: block; width: 42px; height: 54px; border-radius: 11px; overflow: hidden; background: var(--panel-2);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1), 0 4px 10px -4px rgba(0,0,0,.6); }
+  .daum img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .z-titel { min-width: 0; }
+  .z-t { font-weight: 600; letter-spacing: -.1px; color: inherit; text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .z-meta { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .post { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .post small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .post.offen { font-weight: 400; color: var(--leise); }
+  .vers { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; white-space: nowrap; }
+  .akt { font-size: 13.5px; color: var(--muted); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .post-klein { display: none; font-size: 12.5px; color: var(--muted); }
+  /* Status Pille in vier Stufen (Ole, 10.12.2026). Team: Knopf mit Menü, Kunden sehen ihn nur */
+  .st { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 11px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--c) 20%, var(--panel-2)); --s: 16px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 .5px rgba(255,255,255,.07); transition: transform .35s var(--kurve), background .15s;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  button.st:hover { background: color-mix(in srgb, var(--c) 30%, var(--panel-2)); }
+  button.st:active { transform: scale(.97); }
+  button.st svg { color: var(--muted); margin-right: -4px; }
+  .kachel .unter { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 2px; }
+  .kachel .st { height: 28px; font-size: 12.5px; padding: 0 10px 0 9px; }
+  .kachel .k-post { font-size: 12.5px; color: var(--muted); padding-left: 3px; }
+  @container app (max-width: 759px) {
+    .spalten { display: none; }
+    .ist-liste .gruppe { padding: 4px 12px 6px; border-radius: 20px; }
+    .zeile { grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-areas: "d t v" "d s s"; gap: 4px 12px; padding: 12px 2px; }
+    .zeile + .zeile::before { left: 56px; right: 2px; }
+    .zeile .daum { grid-area: d; align-self: start; } .zeile .z-titel { grid-area: t; } .zeile .vers { grid-area: v; align-self: start; }
+    .zeile .stz { grid-area: s; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .zeile .postz { display: none; }
+    .zeile .post-klein { display: inline; }
+    .z-liste.cd .zeile { grid-template-columns: 42px minmax(0, 1fr) auto auto; grid-template-areas: none; gap: 12px; }
+    .z-liste.cd .zeile > * { grid-area: auto; align-self: center; }
+    .z-liste.cd .akt { font-size: 12.5px; }
+  }
+  /* Platzhalter: StageView Zeichen (Play Pfeil auf Waldgrün), ohne Nummer und Titel im Bild, überall gleich */
+  .sv-zeichen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 90% at 20% 0%, #7D8B80, #4D574F 55%, #2B322D); }
+  .sv-zeichen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 .5px rgba(255,255,255,.12); }
+  .sv-zeichen svg { width: 40%; height: 40%; filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+  .daum .sv-zeichen svg { width: 62%; height: 62%; }
+  /* Kalender (nur Pipeline): Monat mit den Videos am Posting Tag, darunter „Noch ohne Posting Datum“, am Handy eine Tagesliste */
+  .kal { background: linear-gradient(180deg, #232321, #1D1D1B); border-radius: 24px; padding: 8px 14px 16px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
+  .kal-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px 14px; }
+  .kal-kopf h2 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.02em; display: inline; }
+  .kal-kopf .zahl { font-size: 13.5px; color: var(--muted); margin-left: 12px; }
+  .kal-pfeile { display: flex; gap: 6px; }
+  .kal-pfeile button { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; --s: 18px;
+    background: var(--glas-flaeche); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08); transition: transform .35s var(--kurve); }
+  .kal-pfeile button:active { transform: scale(.94); }
+  .kal-raster { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .kal-wt { font-size: 12px; color: var(--muted); padding: 0 8px 2px; }
+  .kal-tag { min-height: 118px; border-radius: 14px; padding: 7px; display: flex; flex-direction: column; gap: 5px; background: rgba(255,255,255,.028);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.045); }
+  .kal-tag.we { background: rgba(255,255,255,.014); }
+  .kal-tag.aussen { opacity: .32; }
+  .kal-tag .n { font-size: 12.5px; font-weight: 600; color: var(--muted); height: 22px; min-width: 22px; display: inline-flex; align-items: center;
+    justify-content: center; align-self: flex-start; padding: 0 4px; }
+  .kal-tag.heute { box-shadow: inset 0 0 0 1px rgba(147,170,152,.45); }
+  .kal-tag.heute .n { color: #1E1E1C; background: var(--akzent); border-radius: 999px; }
+  .termin { display: flex; align-items: center; gap: 7px; padding: 4px 7px 4px 4px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.25;
+    color: var(--text); text-decoration: none; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 .5px rgba(255,255,255,.06);
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .3s var(--kurve), background .2s; }
+  @media (hover: hover) { .termin:hover { background: linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.06)); } }
+  .termin .mini { position: relative; width: 20px; height: 27px; border-radius: 5px; overflow: hidden; flex: none; background: var(--panel-2); }
+  .termin .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .termin .mini .sv-zeichen svg { width: 70%; height: 70%; }
+  .termin .tt { min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .termin .punkt { width: 7px; height: 7px; }
+  .agenda { display: none; }
+  .ohne-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .ohne-liste .termin { padding: 6px 10px 6px 6px; font-size: 13px; }
+  .ohne-liste .termin .mini { width: 26px; height: 34px; border-radius: 6px; }
+  @container app (max-width: 759px) {
+    .kal { padding: 4px 12px 12px; border-radius: 20px; }
+    .kal-raster { display: none; }
+    .agenda { display: block; }
+    .ag-tag { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 12px 2px; border-top: 1px solid rgba(255,255,255,.06); }
+    .ag-tag:first-child { border-top: 0; }
+    .ag-datum { text-align: center; line-height: 1.1; }
+    .ag-datum span { display: block; font-size: 12px; color: var(--muted); }
+    .ag-datum b { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+    .ag-tag.heute .ag-datum b { color: var(--akzent); }
+    .ag-liste { display: flex; flex-direction: column; gap: 6px; }
+    .ag-liste .termin, .ohne-liste .termin { font-size: 13.5px; padding: 6px 10px 6px 6px; }
+    .ag-liste .termin .mini { width: 26px; height: 34px; border-radius: 6px; }
+    .ohne-liste { grid-template-columns: minmax(0, 1fr); }
+    .kal-leer { color: var(--muted); font-size: 14px; margin: 8px 4px; }
+    .kal-kopf .zahl { display: block; margin: 2px 0 0; }
+  }
+  /* Darstellung „YouTube Video und Shorts“ (Entwurf 2, Ole 17.11.2026, seit 01.12.2026 automatisch): pro Abschnitt mit Querformat Video
+     das Langvideo groß, daneben die Shorts in 9:16. Am Handy das Langvideo über die ganze Breite, die Shorts als Reihe zum Wischen.
+     Ole, 17.11.2026: Langvideo am Rechner etwas kleiner, Shorts dafür größer. Ab mehr als vier Shorts stehen sie immer unter dem Langvideo */
   .yt-reihe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
   @container app (min-width: 980px) {
     .yt-reihe { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; align-items: start; }
@@ -136,7 +284,6 @@
     .gruppe.viele .yt-raster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .gruppe.viele .yt-lang-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  /* Mehrere YouTube Videos oder mehr als vier Shorts: Langvideos oben (am Rechner zwei nebeneinander), die Shorts darunter */
   .yt-lang-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 18px; }
   .kachel.haupt .bild { aspect-ratio: 16 / 9; }
   .kachel.haupt .bild.quer img.still, .kachel.haupt .bild.quer img.bewegt { object-fit: cover; }
@@ -164,13 +311,29 @@
   .kachel .dauer { right: 8px; bottom: 8px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px; padding: 3px 8px; }
   .kachel .kz { right: 8px; top: 8px; display: inline-flex; gap: 4px; align-items: center; padding: 3px 9px 3px 7px; --s: 14px; }
   .kachel .naechstes { left: 8px; top: 8px; padding: 4px 10px; background: var(--knopf); font-size: 11.5px; }
-  .kachel h3 { font-size: 14.5px; font-weight: 600; margin: 10px 2px 2px; line-height: 1.3; letter-spacing: -.1px;
+  .kachel h3 { font-size: 14.5px; font-weight: 600; margin: 10px 2px 6px; line-height: 1.3; letter-spacing: -.1px;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .kachel .meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: 0 2px; white-space: nowrap; overflow: hidden; }
-  .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+  .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+  .st .punkt { width: 8px; height: 8px; }
+  /* Status Menü an einer Kachel oder Zeile (fest auf dem Bildschirm, damit es nicht abgeschnitten wird) */
+  .status-menue.st-menue { position: fixed; top: 0; left: 0; right: auto; width: 290px; z-index: 60; }
+  .status-menue .m-kopf { font-size: 12px; font-weight: 600; color: var(--leise); padding: 6px 12px 4px; }
+  /* Platzhalter Seite /<code>/<nr>: kein Player, großes StageView Zeichen, Titel, Status, Hinweis */
+  .p-buehne { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 560px; margin: 0 auto; padding: 26px 20px 30px; }
+  .p-zeichen { position: relative; width: min(232px, 54vw); aspect-ratio: 3 / 4; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 30px 60px -24px rgba(0,0,0,.85); }
+  .p-zeichen .sv-zeichen svg { width: 36%; height: 36%; }
+  .p-buehne h2 { margin: 26px 0 14px; font-size: clamp(24px, 5.4cqw, 34px); line-height: 1.12; letter-spacing: -.03em; font-weight: 650; text-wrap: balance; }
+  .p-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
+  .p-post { font-size: 14px; color: var(--muted); }
+  .p-hinweis { margin: 22px 0 22px; color: var(--muted); font-size: 15px; line-height: 1.5; text-wrap: balance; }
+  #platzseite .kopf { background: linear-gradient(180deg, rgba(30,30,28,.5), rgba(20,20,19,.3)); box-shadow: inset 0 -.5px 0 rgba(255,255,255,.1);
+    backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); }
   .fuss { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 16px 56px; color: var(--leise); font-size: 12.5px; }
   /* Fußzeile "Made by Stagecraft" als Schriftzug (Oles Datei, 13.11.2026), fest in der Seite wie das StageView Logo */
-  .fuss .made-bild { display: block; width: 110px; height: 25px; color: #fff; opacity: .5; }  /* "Made by" + Stagecraft Logo (Ole, 13.11.2026), oben StageView */  /* unten bleibt das Stagecraft Logo (Ole, 13.11.2026), oben StageView */
+  .fuss .made-bild { display: block; width: 110px; height: 25px; color: #fff; opacity: .5; }
+  @media (prefers-reduced-motion: reduce) { .lichter i { animation: none; } .seg .daumen { transition: none; } }
 
   /* ================= Videoseite (Entwurf vom 12.11., abgenommen) */
   .kopf { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; align-items: center; gap: 8px;
@@ -188,9 +351,10 @@
   .status-wahl.oben { display: none; }
   /* Video wechseln am Rechner (Ole, 20.11.2026, Entwurf B von vier): oben rechts „‹ 2 von 5 ›“, nur am Desktop mit Maus
      (Regel im Desktop Teil unten). Am Handy wischt man seitlich. Beim Drüberfahren zeigt eine Karte das Video, das als Nächstes kommt */
-  .vw { display: none; position: relative; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-radius: 22px; background: var(--panel-2); }
+  .vw { display: none; position: relative; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.045)); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08); }
   .vw-knopf { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; --s: 20px; }
-  .vw-knopf:hover, .vw-knopf:focus-visible { background: var(--panel-3); outline: 0; }
+  .vw-knopf:hover, .vw-knopf:focus-visible { background: rgba(255,255,255,.08); outline: 0; }
   .vw-zahl { font-size: 13.5px; font-weight: 600; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .vw-zahl i { font-style: normal; font-weight: 500; color: var(--muted); }
   .vw-tipp { position: absolute; top: calc(100% + 10px); left: 0; z-index: 30; display: flex; align-items: center; gap: 12px; width: max-content; max-width: 340px;
@@ -208,14 +372,20 @@
   .k-knopf .zahl { position: absolute; top: 7px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--akzent);
     color: var(--panel); font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
   .status-knopf { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px 0 16px; border-radius: 999px; white-space: nowrap;
-    background: color-mix(in srgb, var(--c, #D9C3A5) 22%, var(--panel-2)); font-size: 14.5px; font-weight: 600; --s: 18px; transition: background .2s; }
+    background: color-mix(in srgb, var(--c, #D9C3A5) 22%, var(--panel-2)); font-size: 14.5px; font-weight: 600; --s: 18px; transition: background .2s;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 .5px rgba(255,255,255,.08); }
+  /* Kunden sehen den Status nur (seit 10.12.2026), ändern kann ihn nur das angemeldete Team */
+  .status-knopf.nur-lesen { cursor: default; }
+  .status-knopf.nur-lesen .st-pfeil, .status-knopf.nur-lesen .aendern { display: none !important; }
+  .app.art-galerie .st-wahl { display: none !important; }
+  .app.blatt-modus.art-galerie .status-zeile { display: none; }
   .status-knopf:hover { background: color-mix(in srgb, var(--c, #D9C3A5) 32%, var(--panel-2)); }
   .status-knopf .punkt { width: 10px; height: 10px; }
   /* Feste Breiten oben auf der Videoseite (Ole, 01.12.2026: „Verwalten und Freigeben gleich groß, auch mit anderen Stadien, damit die
-     Pfeile zum Durchklicken immer an derselben Stelle sind“): Status so breit wie „Änderung gewünscht“, Größe im Download so breit wie
+     Pfeile zum Durchklicken immer an derselben Stelle sind“): Status so breit wie „In Bearbeitung“, Größe im Download so breit wie
      „999 MB“, Zähler so breit wie „12 von 12“, fehlt der Download, bleibt sein Platz frei. Unsichtbarer längster Text in einer zweiten Zeile */
   .status-wahl.oben [data-status-text], #dl-groesse, .vw-zahl { display: inline-grid; justify-items: start; }
-  .status-wahl.oben [data-status-text]::after { content: 'Änderung gewünscht'; }
+  .status-wahl.oben [data-status-text]::after { content: 'In Bearbeitung'; }
   #dl-groesse::after { content: '999 MB'; }
   .vw-zahl { justify-items: center; }
   .vw-zahl::after { content: attr(data-breit); font-style: normal; }
@@ -225,10 +395,11 @@
   .status-wahl.unten .status-knopf { width: 100%; height: 54px; border-radius: 16px; padding: 0 14px 0 18px; font-size: 16px; }
   .status-wahl.unten .status-knopf .aendern { display: inline; }
   .status-menue { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 310px; max-width: calc(100vw - 32px);
-    background: var(--panel-3); border-radius: 18px; padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,.32); }
+    background: linear-gradient(180deg, #37372F, #30302B); border-radius: 18px; padding: 6px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 .5px rgba(255,255,255,.08), 0 18px 44px rgba(0,0,0,.45); }
   .status-wahl.unten .status-menue { left: 0; right: -62px; top: calc(100% + 6px); width: auto; max-width: none; }
   .status-menue button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 12px; border-radius: 12px; text-align: left; --s: 20px; }
-  .status-menue button:hover { background: var(--panel-2); }
+  .status-menue button:hover { background: rgba(255,255,255,.07); }
   .status-menue button.an { background: color-mix(in srgb, var(--c) 16%, transparent); }
   .status-menue button .punkt { width: 12px; height: 12px; }
   .status-menue button b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -557,9 +728,6 @@
 
   /* Desktop: Kommentare rechts, darunter die weiteren Videos */
   @container app (min-width: 900px) {
-    .leiste { padding: 14px 24px; }
-    .logo .logo-bild { height: 15px; width: 122px; }
-    .held { padding: 64px 24px 44px; }
     .kopf { padding: 14px 24px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; }
     .kopf .rund { width: 44px; height: 44px; }
     .dl-pill { display: inline-flex; }
@@ -708,8 +876,8 @@
 
   .licht { display: none; }
   /* Etwas helleres Grau, damit nichts mehr schwarz wirkt */
-  .app[data-layout] { --bg: #191918; --panel: #232321; --panel-2: #2D2D2A; --panel-3: #373733; }
-  html:has(.app[data-layout]), html:has(.app[data-layout]) body { background: #191918; }
+  .app[data-layout].auf-video { --bg: #191918; --panel: #232321; --panel-2: #2D2D2A; --panel-3: #373733; }
+  html:has(.app[data-layout].auf-video), html:has(.app[data-layout].auf-video) body { background: #191918; }
   .app[data-layout] .inhalt, .app[data-layout] .viewer { background: var(--bg); }
   .app[data-layout] .video-box { border-radius: 18px; overflow: hidden; z-index: 1; }
   .app[data-layout] .video-box media-controller { --media-background-color: var(--panel); }
@@ -783,8 +951,9 @@
 
   /* Verwalten fürs Team (seit 26.11.2026, Ole wählte Entwurf B): neben Teilen und genauso hoch (Übersicht 40 px wie die Teilen Pille,
      Videoseite am Rechner 44 px wie der runde Teilen Knopf). Nur mit Anmeldung im Admin Dashboard, Kunden sehen nichts davon */
-  .verwalten-knopf { gap: 4px; padding: 0 10px 0 16px; background: #3E4A41; box-shadow: inset 0 0 0 1px rgba(147,170,152,.45); --s: 18px; }
-  .verwalten-knopf:hover, .verwalten-knopf[aria-expanded="true"] { background: #46544A; }
+  .verwalten-knopf { gap: 4px; padding: 0 11px 0 16px; --s: 18px; background: linear-gradient(180deg, rgba(147,170,152,.36), rgba(147,170,152,.16));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 .5px rgba(147,170,152,.35), 0 1px 2px rgba(0,0,0,.3); }
+  .verwalten-knopf:hover, .verwalten-knopf[aria-expanded="true"] { background: linear-gradient(180deg, rgba(147,170,152,.44), rgba(147,170,152,.22)); }
   .verwalten-knopf > span { display: inline-flex; transition: transform .2s; }
   .verwalten-knopf[aria-expanded="true"] > span { transform: rotate(180deg); }
   .verwalten-knopf.laeuft::before { content: ""; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--akzent); animation: v-puls .9s ease-in-out infinite alternate; }
@@ -793,7 +962,7 @@
   .verwalten-menue { width: 320px; }
   .verwalten-menue button, .verwalten-menue a { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 12px; text-align: left;
     color: var(--text); text-decoration: none; --s: 20px; box-sizing: border-box; }
-  .verwalten-menue a:hover, .verwalten-menue button:hover:not(:disabled) { background: var(--panel-2); }
+  .verwalten-menue a:hover, .verwalten-menue button:hover:not(:disabled) { background: rgba(255,255,255,.07); }
   .verwalten-menue button svg, .verwalten-menue a svg { margin-left: 0; color: var(--text); }
   .verwalten-menue button:disabled { opacity: .45; cursor: default; }
   .verwalten-menue .gefahr, .verwalten-menue .gefahr svg { color: #E3A27C; }
@@ -805,8 +974,8 @@
   /* Kategorien ordnen (Ole, 01.12.2026: „Kategorien anlegen und die Videos reinziehen, über die UI und nicht nur Claude“, Entwurf A der
      Design Fläche „StageView Kategorien per Ziehen“): die Übersicht schaltet um, Kacheln ziehen oder antippen und verschieben, Namen direkt
      ändern, unten eine schwebende Leiste mit Abbrechen und Fertig. Erst Fertig speichert, nur mit Anmeldung */
-  #uebersicht.ordnen .sortier-leiste, #uebersicht.ordnen .held .hinweis { display: none; }
-  #uebersicht.ordnen .raster { display: flex; flex-direction: column; gap: 14px; padding-bottom: 140px; }
+  #uebersicht.ordnen .wz, #uebersicht.ordnen .held .hinweis { display: none; }
+  #uebersicht.ordnen .ue-inhalt { gap: 14px; padding-bottom: 140px; }
   .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .o-gruppe { padding: 14px 16px 16px; border-radius: 18px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--linie);
     transition: background .15s, box-shadow .15s; }
@@ -826,9 +995,10 @@
   .o-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-top: 10px; min-height: 40px; }
   .o-kachel { position: relative; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; border-radius: 12px; outline: 0; }
   .o-kachel:active { cursor: grabbing; }
-  .o-kachel .o-bild { aspect-ratio: 3 / 4; border-radius: 12px; background: var(--panel-2) center / cover no-repeat; position: relative; transition: transform .15s, box-shadow .15s; }
-  .o-kachel .o-format { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; padding: 2px 6px; }
-  .o-kachel .o-haken { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(18,18,17,.55);
+  .o-kachel .o-bild { aspect-ratio: 3 / 4; border-radius: 12px; background: var(--panel-2) center / cover no-repeat; position: relative; transition: transform .15s, box-shadow .15s; overflow: hidden; }
+  .o-kachel .o-bild .sv-zeichen svg { width: 44%; height: 44%; }
+  .o-kachel .o-format { position: absolute; z-index: 1; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; padding: 2px 6px; }
+  .o-kachel .o-haken { position: absolute; z-index: 1; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(18,18,17,.55);
     box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); display: flex; align-items: center; justify-content: center; color: transparent; --s: 15px; }
   .o-kachel.gewaehlt .o-bild { box-shadow: 0 0 0 2.5px var(--bg, #121211), 0 0 0 4.5px #93AA98; transform: scale(.97); }
   .o-kachel.gewaehlt .o-haken { background: #93AA98; box-shadow: none; color: #121211; }
@@ -910,29 +1080,59 @@
 <!--LOGO-->
 <div class="app" id="app">
 
-  <!-- ================= Übersicht -->
+  <div class="lichter" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <!-- ================= Übersicht (Glas Look seit 10.12.2026) -->
   <div id="uebersicht" hidden>
     <header class="leiste" id="leiste">
       <a class="logo" href="./" aria-label="StageView"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a>
       <div class="mitte-titel" id="leiste-titel"></div>
       <div class="knoepfe">
-        <button class="pille" data-teilen title="Link teilen" data-i="link">Teilen</button>
         <div class="status-wahl verwalten-wahl" data-verwalten hidden><button type="button" class="pille verwalten-knopf" aria-haspopup="menu" aria-expanded="false">Verwalten<span data-i="chevron-down"></span></button><div class="status-menue verwalten-menue" role="menu" hidden></div></div>
+        <button type="button" class="pille" data-teilen title="Link teilen" data-i="link">Teilen</button>
       </div>
     </header>
     <section class="held">
       <div class="ambient" id="ambient"></div>
       <div class="label" id="h-kunde"></div>
       <h1 id="h-titel"></h1>
-      <div class="fortschritt" id="fortschritt"></div>
-      <div class="fortschritt-text" id="fortschritt-text"></div>
-      <p class="hinweis">Tippe auf ein Video, um es anzusehen. Was geändert werden soll, schreibst du direkt an die Stelle im Video.</p>
+      <p class="hinweis" id="h-hinweis" hidden></p>
     </section>
-    <div class="sortier-leiste">
-      <div class="status-wahl sortier-wahl"><button class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
+    <div class="wz">
+      <div class="seg" role="group" aria-label="Ansicht" id="ansicht-seg"><span class="daumen" aria-hidden="true"></span>
+        <button type="button" data-ansicht="raster" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="9" rx="2"/><rect x="3" y="15" width="7" height="6" rx="2"/><rect x="14" y="15" width="7" height="6" rx="2"/></svg>Raster</button>
+        <button type="button" data-ansicht="liste" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Liste</button>
+        <button type="button" data-ansicht="kalender" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Kalender</button>
+      </div>
+      <div class="status-wahl sortier-wahl" id="sortier-wahl"><button type="button" class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
     </div>
-    <section class="raster" id="raster"></section>
+    <main class="ue-inhalt" id="raster"></main>
     <div class="o-leiste" id="o-leiste" hidden><span class="o-text" id="o-text">Kategorien ordnen <i>· Videos ziehen oder antippen</i></span><select id="o-ziel" aria-label="Ausgewählte Videos verschieben nach" hidden></select><button type="button" class="o-ab" id="o-abbrechen">Abbrechen</button><button type="button" class="o-fertig" id="o-fertig">Fertig</button></div>
+    <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
+  </div>
+
+  <!-- ================= Platzhalter (Pipeline Link, seit 10.12.2026): eigene Nummer wie ein Video, aber ohne Player -->
+  <div id="platzseite" hidden>
+    <header class="kopf">
+      <div class="links">
+        <a class="rund" href="./" data-zur-uebersicht title="Alle Videos" aria-label="Alle Videos" data-i="chevron-left"></a>
+      </div>
+      <div class="titel">
+        <a class="projekt-name" href="./" data-zur-uebersicht id="p-projekt"></a>
+        <h1 id="p-kopf-titel"></h1>
+      </div>
+      <div class="rechts">
+        <button type="button" class="rund" data-teilen title="Link teilen" aria-label="Link teilen" data-i="link"></button>
+        <div class="status-wahl verwalten-wahl oben" data-verwalten hidden><button type="button" class="pille verwalten-knopf" aria-haspopup="menu" aria-expanded="false">Verwalten<span data-i="chevron-down"></span></button><div class="status-menue verwalten-menue" role="menu" hidden></div></div>
+      </div>
+    </header>
+    <main class="p-buehne">
+      <div class="p-zeichen" id="p-zeichen"></div>
+      <h2 id="p-titel"></h2>
+      <div class="p-zeile"><span id="p-status"></span><span class="p-post" id="p-post"></span></div>
+      <p class="p-hinweis" id="p-hinweis">Noch in Bearbeitung. Sobald das Video fertig ist, kannst du es hier ansehen.</p>
+      <a class="pille" href="./" data-zur-uebersicht>Alle Videos</a>
+    </main>
     <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
   </div>
 
@@ -955,7 +1155,7 @@
         </div>
         <button class="rund" data-teilen title="Link teilen" aria-label="Link teilen" data-i="link"></button>
         <div class="status-wahl verwalten-wahl oben" data-verwalten hidden><button type="button" class="pille verwalten-knopf" aria-haspopup="menu" aria-expanded="false">Verwalten<span data-i="chevron-down"></span></button><div class="status-menue verwalten-menue" role="menu" hidden></div></div>
-        <div class="status-wahl oben"><button class="status-knopf" data-status-knopf aria-haspopup="menu"><span class="punkt"></span><span data-status-text>Zur Freigabe</span><span data-i="chevron-down"></span></button><div class="status-menue" role="menu" hidden></div></div>
+        <div class="status-wahl st-wahl oben"><button type="button" class="status-knopf" data-status-knopf aria-haspopup="menu"><span class="punkt"></span><span data-status-text>Zur Freigabe</span><span class="st-pfeil" data-i="chevron-down"></span></button><div class="status-menue" role="menu" hidden></div></div>
         <a class="dl-pill" id="dl" href="#" rel="noopener"><span data-i="download"></span>Download <span id="dl-groesse"></span></a>
         <a class="rund nur-handy" id="dl-rund" href="#" rel="noopener" title="Download" aria-label="Download" data-i="download"></a>
       </div>
@@ -1003,8 +1203,8 @@
         <div class="blatt-kopf" id="blatt-kopf">
           <div class="griff-zone" id="griff-zone" role="button" tabindex="0" aria-label="Kommentare auf oder zu klappen"><div class="griff"></div></div>
           <div class="status-zeile" id="status-zeile">
-            <span class="freigabe-titel">Freigabe</span>
-            <div class="status-wahl unten"><button class="status-knopf" data-status-knopf aria-haspopup="menu"><span class="punkt"></span><span data-status-text>Zur Freigabe</span><span class="aendern">Status ändern</span><span data-i="chevron-down"></span></button><div class="status-menue" role="menu" hidden></div></div>
+            <span class="freigabe-titel">Status</span>
+            <div class="status-wahl st-wahl unten"><button type="button" class="status-knopf" data-status-knopf aria-haspopup="menu"><span class="punkt"></span><span data-status-text>Zur Freigabe</span><span class="aendern">Status ändern</span><span class="st-pfeil" data-i="chevron-down"></span></button><div class="status-menue" role="menu" hidden></div></div>
             <button class="k-knopf" id="k-knopf" title="Kommentare" aria-label="Kommentare"><span data-i="comment"></span><span class="zahl" id="k-zahl" hidden></span></button>
           </div>
         </div>
@@ -1056,6 +1256,7 @@
 <dialog id="verwalten-dialog" class="teilen-dialog verwalten-dialog" aria-label="Verwalten" tabindex="-1"></dialog>
 <div class="kopier-tip" id="kopier-tip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="status-menue st-menue" id="st-menue" role="menu" hidden></div>
 
 <script>
   const ICONS = /*ICONS*/{};
@@ -1178,52 +1379,157 @@
     return d;
   }
 
+  // ---------- Status in vier Stufen (Ole, 10.12.2026: das alte Freigabe Konzept mit „Änderung gewünscht“ und „Freigegeben“ ist weg).
+  // Lesen alle, ändern nur das angemeldete Team. Fehlt ein Eintrag: Platzhalter unbearbeitet, fertiges Video zur Freigabe
   const STATUS = {
-    'zur-freigabe': { t: 'Zur Freigabe', c: '#D9C3A5', h: 'Noch nicht entschieden' },
-    'aenderung': { t: 'Änderung gewünscht', c: '#C4855A', h: 'Wir passen das Video nach euren Kommentaren an' },
-    'freigegeben': { t: 'Freigegeben', c: '#93AA98', h: 'Passt so, kann gepostet werden' },
+    unbearbeitet: { t: 'Unbearbeitet', c: '#8A8A83', h: 'Noch nicht angefangen' },
+    bearbeitung: { t: 'In Bearbeitung', c: '#8FA6BF', h: 'Wird gerade geschnitten' },
+    freigabe: { t: 'Zur Freigabe', c: '#D9C3A5', h: 'Fertig, wartet aufs Okay' },
+    online: { t: 'Online', c: '#93AA98', h: 'Ist veröffentlicht' },
   };
-  let P = null, AKT = null, mv = null, gelaufen = null, blitzBis = 0, blitzUhr = 0, filter = 'alle', K = { kommentare: [], status: {}, team: false }, KOK = true;
-  const statusVon = id => (K.status[id] && K.status[id].wert) || 'zur-freigabe';
+  const STATUS_REIHE = Object.keys(STATUS);
+  const ALT_STATUS = { 'zur-freigabe': 'freigabe', 'freigegeben': 'freigabe', 'aenderung': 'bearbeitung' };  // rechnet auch der Server um
+  let P = null, AKT = null, PH = null, mv = null, gelaufen = null, blitzBis = 0, blitzUhr = 0, filter = 'alle', K = { kommentare: [], status: {}, team: false }, KOK = true;
+  const statusVon = v => { const w = (K.status[v.id] || {}).wert, n = ALT_STATUS[w] || w; return STATUS[n] ? n : (v.platzhalter ? 'unbearbeitet' : 'freigabe'); };
   const istTeam = () => !!K.team;
+  // Art des Links: Pipeline (Platzhalter, Status, Posting, Kalender) oder Galerie (nur fertige Videos). Ohne Angabe Galerie.
+  // Art wechseln löscht nie etwas (Ole): die Galerie blendet Platzhalter, Status und Posting nur aus
+  const istPipeline = () => !!P && P.art === 'pipeline';
+  const sichtbar = () => P.videos.filter(v => istPipeline() || !v.platzhalter);
+  const fertige = () => P.videos.filter(v => !v.platzhalter);  // nur die lassen sich abspielen
+  const pad = n => String(n).padStart(2, '0');
+  // Posting Datum: "YYYY-MM-DDTHH:MM" (00:00 heißt nur Datum) oder nur "YYYY-MM-DD"
+  function postingTeile(p) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(p || ''); if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]); if (isNaN(d)) return null;
+    return { d, tag: `${m[1]}-${m[2]}-${m[3]}`, uhr: m[4] && !(m[4] === '00' && m[5] === '00') ? `${m[4]}:${m[5]}` : '' };
+  }
+  const tagText = d => `${TAGE[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
+  const postingText = p => { const t = postingTeile(p); return t ? tagText(t.d) + (t.uhr ? ' · ' + t.uhr : '') : ''; };
+  const offeneVon = v => K.kommentare.filter(k => k.video === v.id && !k.antwort_auf && !k.erledigt).length;
+  // Version und zuletzt aktualisiert nur, wenn es sie wirklich gibt (Feld version/aktualisiert, sonst ".v2" oder "V2" im Titel)
+  const versionVon = v => { if (v.platzhalter) return ''; if (v.version != null && v.version !== '') return 'V' + String(v.version).replace(/^v/i, '');
+    const m = /(?:^|[\s._-])v(\d{1,2})$/i.exec(String(v.titel || '').trim()); return m ? 'V' + m[1] : ''; };
+  const aktualisiertVon = v => { const d = v.aktualisiert ? new Date(v.aktualisiert) : null; return d && !isNaN(d) ? tagText(d) : ''; };
+  // StageView Zeichen für Platzhalter (Play Pfeil auf Waldgrün), ohne Nummer und Titel, überall gleich
+  const zeichen = () => '<div class="sv-zeichen"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M20 15L49.5 32L20 49L20 27" stroke="#F3F2EE" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
 
   // ---------- Übersicht
-  const querVideo = v => (v.seitenverhaeltnis || .5625) > 1;
-  function kachel(v, extra = '', art = '') {
-    const st = STATUS[statusVon(v.id)];
-    const offen = K.kommentare.filter(k => k.video === v.id && !k.antwort_auf && !k.erledigt).length;
-    return `<a class="kachel${art ? ' ' + art : ''}" href="${videoLink(v)}">
-      <div class="bild${querVideo(v) ? ' quer' : ''}">${querVideo(v) ? `<img class="hinten" src="${bild(v, 160)}" alt="" loading="lazy" decoding="async">` : ''}<img class="still" src="${bild(v, 480)}" alt="" loading="lazy" decoding="async"><img class="bewegt" alt="" data-src="${bewegt(v)}">
-        ${extra}<span class="dauer">${zeit(v.dauer)}</span>${offen ? `<span class="kz">${icon('comment')}${offen}</span>` : ''}</div>
-      <h3>${esc(v.titel)}</h3>
-      <div class="meta"><span class="punkt" style="--c:${st.c}"></span>${st.t}${v.posting ? ` · ${tag(v.posting)}` : ''}</div></a>`;
+  const querVideo = v => !v.platzhalter && (v.seitenverhaeltnis || .5625) > 1;
+  function statusHtml(v) {
+    const s = STATUS[statusVon(v)];
+    if (istTeam()) return `<button type="button" class="st" style="--c:${s.c}" data-st="${v.nr}" aria-haspopup="menu" aria-label="Status: ${s.t}. Ändern">
+      <span class="punkt"></span>${s.t}${icon('chevron-down')}</button>`;
+    return `<span class="st" style="--c:${s.c}"><span class="punkt"></span>${s.t}</span>`;
   }
-  const SORTIERUNG = {
+  // Kachel im Raster. weitere = unter dem Player (nur Anzeige, ohne Status Knopf)
+  function kachel(v, extra = '', art = '', weitere = false) {
+    const ph = !!v.platzhalter, quer = querVideo(v), offen = ph ? 0 : offeneVon(v);
+    const innen = ph ? zeichen()
+      : `${quer ? `<img class="hinten" src="${bild(v, 160)}" alt="" loading="lazy" decoding="async">` : ''}<img class="still" src="${bild(v, 480)}" alt="" loading="lazy" decoding="async"><img class="bewegt" alt="" data-src="${bewegt(v)}">
+        ${extra}<span class="dauer">${zeit(v.dauer)}</span>${offen ? `<span class="kz">${icon('comment')}${offen}</span>` : ''}`;
+    let unter = '';
+    if (istPipeline()) {
+      const s = STATUS[statusVon(v)];
+      unter = weitere ? `<div class="meta"><span class="punkt" style="--c:${s.c}"></span>${s.t}${v.posting ? ` · ${postingText(v.posting)}` : ''}</div>`
+        : `<div class="unter">${statusHtml(v)}<span class="k-post">${v.posting ? 'Posting ' + postingText(v.posting) : 'Posting noch offen'}</span></div>`;
+    }
+    return `<div class="kachel${art ? ' ' + art : ''}${ph ? ' platz' : ''}"><a class="k-link" href="${videoLink(v)}"${ph ? ' data-platz' : ''}>
+      <div class="bild${quer ? ' quer' : ''}">${innen}</div><h3>${esc(v.titel)}</h3></a>${unter}</div>`;
+  }
+  // Zeile in der Liste. Pipeline: Status, Posting, Version. Galerie: Titel allein, rechts Version und zuletzt aktualisiert
+  function daum(v) { return `<a class="daum k-link" href="${videoLink(v)}" tabindex="-1" aria-hidden="true"${v.platzhalter ? ' data-platz' : ''}>${v.platzhalter ? zeichen() : `<img src="${bild(v, 120)}" alt="" loading="lazy" decoding="async">`}</a>`; }
+  function zeile(v, sp) {
+    const ph = !!v.platzhalter, offen = ph ? 0 : offeneVon(v);
+    // Galerie: Titel allein (die Länge steht rechts, falls es weder Version noch Datum gibt), nur offene Kommentare darunter
+    const meta = ph ? 'Platzhalter' : [istPipeline() ? zeit(v.dauer) : '', offen ? (offen === 1 ? '1 Kommentar offen' : offen + ' Kommentare offen') : ''].filter(Boolean).join(' · ');
+    const titel = `<div class="z-titel"><a class="z-t k-link" href="${videoLink(v)}"${ph ? ' data-platz' : ''}>${esc(v.titel)}</a>${meta ? `<div class="z-meta">${meta}</div>` : ''}</div>`;
+    if (!istPipeline()) return `<div class="zeile" data-href="${videoLink(v)}">${daum(v)}${titel}${sp.vers ? `<div class="vers">${versionVon(v)}</div>` : ''}${sp.akt ? `<div class="akt">${aktualisiertVon(v)}</div>` : ''}${sp.laenge ? `<div class="akt">${zeit(v.dauer)}</div>` : ''}</div>`;
+    const t = postingTeile(v.posting);
+    const post = t ? `<span class="post">${tagText(t.d)}${t.uhr ? `<small>${t.uhr} Uhr</small>` : ''}</span>` : '<span class="post offen">noch offen</span>';
+    return `<div class="zeile" data-href="${videoLink(v)}"${ph ? ' data-platz' : ''}>${daum(v)}${titel}
+      <div class="stz">${statusHtml(v)}<span class="post-klein">${v.posting ? 'Posting ' + postingText(v.posting) : 'Posting noch offen'}</span></div>
+      <div class="postz">${post}</div>${sp.vers ? `<div class="vers">${versionVon(v)}</div>` : ''}</div>`;
+  }
+  function listeHtml(vs, alle) {
+    const sp = { vers: alle.some(versionVon) };
+    if (istPipeline()) {
+      const spalten = `42px minmax(0, 1fr) 220px 130px${sp.vers ? ' 52px' : ''}`;
+      return `<div class="z-liste" style="--sp:${spalten}"><div class="spalten"><span>Video</span><span>Status</span><span>Posting</span>${sp.vers ? '<span class="re">Version</span>' : ''}</div>${vs.map(v => zeile(v, sp)).join('')}</div>`;
+    }
+    sp.akt = alle.some(aktualisiertVon); sp.laenge = !sp.vers && !sp.akt;  // ohne Version und Datum steht rechts die Länge
+    const spalten = '42px minmax(0, 1fr)' + (sp.vers ? ' 70px' : '') + (sp.akt ? ' 110px' : '') + (sp.laenge ? ' 70px' : '');
+    return `<div class="z-liste cd" style="--sp:${spalten}"><div class="spalten"><span>Video</span>${sp.vers ? '<span class="re">Version</span>' : ''}${sp.akt ? '<span class="re">Aktualisiert</span>' : ''}${sp.laenge ? '<span class="re">Länge</span>' : ''}</div>${vs.map(v => zeile(v, sp)).join('')}</div>`;
+  }
+  // Sortierung über den Videos (Ole, 13.11.2026), Wahl merkt sich das Gerät. Galerie ohne Posting und Status
+  const SORT_PIPELINE = {
     posting: { t: 'Posting Datum', h: 'So, wie die Videos rausgehen' },
     neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst' },
     name: { t: 'Name', h: 'Von A bis Z' },
-    freigabe: { t: 'Freigabe', h: 'Offene zuerst, Freigegebene am Ende' },
+    status: { t: 'Status', h: 'Online zuerst, Unbearbeitet am Ende' },
   };
-  let sortierung = SORTIERUNG[lies('sc-sortierung')] ? lies('sc-sortierung') : 'posting';
-  const FREIGABE_REIHE = { 'zur-freigabe': 0, 'aenderung': 1, 'freigegeben': 2 };
-  function sortiert() {
-    const liste = [...P.videos];  // P.videos ist nach Posting Datum sortiert, das bleibt bei Gleichstand die zweite Regel
-    if (sortierung === 'neu') liste.sort((a, b) => (b.nr || 0) - (a.nr || 0));  // Nummern werden beim Hinzufügen fortlaufend vergeben
-    if (sortierung === 'name') liste.sort((a, b) => a.titel.localeCompare(b.titel, 'de', { sensitivity: 'base' }));
-    if (sortierung === 'freigabe') liste.sort((a, b) => FREIGABE_REIHE[statusVon(a.id)] - FREIGABE_REIHE[statusVon(b.id)]);
+  const SORT_GALERIE = {
+    reihe: { t: 'Reihenfolge', h: 'So, wie die Videos im Link stehen' },
+    neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst' },
+    name: { t: 'Name', h: 'Von A bis Z' },
+  };
+  const sortArten = () => istPipeline() ? SORT_PIPELINE : SORT_GALERIE;
+  let sortWahl = lies('sc-sortierung');
+  const sortierung = () => sortArten()[sortWahl] ? sortWahl : (istPipeline() ? 'posting' : 'reihe');
+  function sortiert(vs = sichtbar()) {
+    const reihe = new Map(P.videos.map((v, i) => [v, i])), liste = [...vs], s = sortierung();  // P.videos: Reihenfolge im Link
+    const nachReihe = (a, b) => reihe.get(a) - reihe.get(b);
+    if (s === 'neu') liste.sort((a, b) => (b.nr || 0) - (a.nr || 0));  // Nummern werden beim Hinzufügen fortlaufend vergeben
+    else if (s === 'name') liste.sort((a, b) => a.titel.localeCompare(b.titel, 'de', { sensitivity: 'base', numeric: true }));
+    else if (s === 'status') liste.sort((a, b) => STATUS_REIHE.indexOf(statusVon(b)) - STATUS_REIHE.indexOf(statusVon(a)) || nachReihe(a, b));
+    else if (s === 'posting') liste.sort((a, b) => (a.posting || '9999').localeCompare(b.posting || '9999') || nachReihe(a, b));
+    else liste.sort(nachReihe);
     return liste;
   }
   $('sortier-knopf').addEventListener('click', e => {
     e.stopPropagation(); const m = $('sortier-menue');
     if (!m.hidden) return menueZu();
-    menueZu();
-    m.innerHTML = Object.entries(SORTIERUNG).map(([k, s]) => `<button role="menuitemradio" aria-checked="${k === sortierung}" data-sortierung="${k}" class="${k === sortierung ? 'an' : ''}" style="--c:var(--akzent)">
-        <span><b>${s.t}</b><small>${s.h}</small></span>${k === sortierung ? icon('check') : ''}</button>`).join('');
+    menueZu(); const jetzt = sortierung();
+    m.innerHTML = Object.entries(sortArten()).map(([k, s]) => `<button type="button" role="menuitemradio" aria-checked="${k === jetzt}" data-sortierung="${k}" class="${k === jetzt ? 'an' : ''}" style="--c:var(--akzent)">
+        <span><b>${s.t}</b><small>${s.h}</small></span>${k === jetzt ? icon('check') : ''}</button>`).join('');
     m.hidden = false;
   });
   $('sortier-menue').addEventListener('click', e => {
     const b = e.target.closest('[data-sortierung]'); if (!b) return; e.stopPropagation(); menueZu();
-    sortierung = b.dataset.sortierung; merke('sc-sortierung', sortierung === 'posting' ? null : sortierung); uebersichtZeichnen();
+    sortWahl = b.dataset.sortierung; merke('sc-sortierung', sortWahl === (istPipeline() ? 'posting' : 'reihe') ? null : sortWahl); uebersichtZeichnen();
+  });
+  // Ansichten (Ole, 10.12.2026): sobald ein fertiges Video im Link ist, ist Raster Standard und steht links. Nur Platzhalter: Liste.
+  // Springt von selbst um, die Wahl wird nicht gemerkt. Kalender nur im Pipeline Link
+  let ansicht = null, letzterStandard = null, MONAT = null;
+  const standardAnsicht = () => istPipeline() && !sichtbar().some(v => !v.platzhalter) && sichtbar().length ? 'liste' : 'raster';
+  function ansichtPruefen() {
+    const st = standardAnsicht();
+    if (st !== letzterStandard) { ansicht = st; letzterStandard = st; }
+    if (ansicht === 'kalender' && !istPipeline()) ansicht = 'raster';
+    const seg = $('ansicht-seg');
+    (st === 'raster' ? ['raster', 'liste', 'kalender'] : ['liste', 'raster', 'kalender']).forEach(k => seg.appendChild(seg.querySelector(`[data-ansicht=${k}]`)));
+    seg.querySelector('[data-ansicht=kalender]').hidden = !istPipeline();
+    seg.querySelectorAll('[data-ansicht]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ansicht === ansicht)));
+    $('sortier-wahl').hidden = ansicht === 'kalender';
+    $('sortier-text').textContent = sortArten()[sortierung()].t;
+    daumen();
+  }
+  // Gleitender Daumen im Umschalter: beim ersten Mal ohne Bewegung an seinen Platz
+  function daumen() {
+    document.querySelectorAll('.seg').forEach(g => {
+      const b = g.querySelector('button[aria-pressed="true"]:not([hidden])'), d = g.querySelector('.daumen');
+      if (!b || !d || !b.offsetWidth) return;
+      const erst = !d.dataset.bereit;
+      if (erst) d.style.transition = 'none';
+      d.style.left = b.offsetLeft + 'px'; d.style.width = b.offsetWidth + 'px';
+      if (erst) { d.offsetWidth; d.style.transition = ''; d.dataset.bereit = '1'; }
+    });
+  }
+  addEventListener('resize', daumen);
+  if (document.fonts) document.fonts.ready.then(daumen);
+  $('ansicht-seg').addEventListener('click', e => {
+    const b = e.target.closest('[data-ansicht]'); if (!b || b.dataset.ansicht === ansicht) return;
+    ansicht = b.dataset.ansicht; menueZu(); uebersichtZeichnen();
   });
   // Eingeklappte Kategorien, nur solange die Seite offen ist (Ole: „standardmäßig immer ausgeklappt“)
   const GRUPPE_ZU = new Set();
@@ -1235,49 +1541,159 @@
     g.classList.toggle('zu', zu); kopf.querySelector('button').setAttribute('aria-expanded', String(!zu));
     g.querySelector('.gruppe-inhalt').inert = zu;
   });
+  // Ganze Zeile der Liste öffnet das Video (Knöpfe darin bleiben eigene Tippflächen)
+  $('raster').addEventListener('click', e => {
+    if (ORDNEN || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    const z = e.target.closest('.zeile[data-href]'); if (!z || e.target.closest('button, a, input')) return;
+    autoStart = !z.hasAttribute('data-platz'); gehe(z.dataset.href);
+  });
   function uebersichtZeichnen() {
     if (ORDNEN) return;  // Kategorien ordnen läuft: die Ansicht gehört ordnenZeichnen
-    $('sortier-text').textContent = SORTIERUNG[sortierung].t;
-    const gruppen = (P.gruppen || []).filter(g => P.videos.some(v => v.gruppe === g));
-    // YouTube Darstellung seit 01.12.2026 immer automatisch (Ole: „keine extra Einstellung, die ein extra Step ist“): hat ein Abschnitt
-    // Querformat und Hochformat, steht das YouTube Video groß links und die Shorts daneben. Kein Umschalter mehr, das Feld darstellung zählt nicht mehr
-    const yt = true, gemischt = P.videos.some(querVideo) && P.videos.some(v => !querVideo(v));
-    $('raster').classList.toggle('mit-gruppen', gruppen.length > 0 || gemischt);
-    if (gruppen.length || gemischt) {  // Kategorien als Abschnitte, die Sortierung gilt in jedem Abschnitt
-      const liste = sortiert(), abschnitt = (name, vs) => {
-        const frei = vs.filter(v => statusVon(v.id) === 'freigegeben').length;
-        const balken = vs.map(v => { const s = statusVon(v.id); return `<span style="${s !== 'zur-freigabe' ? `--c:${STATUS[s].c}` : ''}"></span>`; }).join('');
-        // YouTube Darstellung: alle Querformat Videos links (Überschrift „YouTube Video“ bzw. „2 YouTube Videos“ klein über dem Video, Ole 17.11.2026),
-        // die Shorts rechts bzw. darunter. Ohne Shorts oder ohne Querformat Video bleibt der Abschnitt wie Entwurf 1
-        const lang = yt ? vs.filter(querVideo) : [], rest = lang.length ? vs.filter(v => !querVideo(v)) : vs, ytAn = lang.length > 0 && rest.length > 0;
-        const shorts = rest.length === 1 ? '1 Short' : rest.length + ' Shorts', langText = lang.length === 1 ? 'YouTube Video' : lang.length + ' YouTube Videos';
-        const zahl = ytAn ? `${langText} und ${shorts}` : (vs.length === 1 ? '1 Video' : vs.length + ' Videos');
-        const zu = name && GRUPPE_ZU.has(name), id = 'g' + (++abschnittNr);
-        const kopf = name ? `<div class="gruppe-kopf" data-klapp><h2><button type="button" aria-expanded="${!zu}" aria-controls="${id}"><span class="gruppe-pfeil">${icon('chevron-down')}</span>${esc(name)}</button></h2><span class="zahl">${zahl}</span>
-          <span class="platz"></span><div class="mini" aria-hidden="true">${balken}</div><span class="frei">${frei} von ${vs.length} freigegeben</span></div>` : '';
-        const inhalt = ytAn ? `<div class="yt-reihe">
+    ansichtPruefen();
+    const r = $('raster'), vs = sichtbar();
+    r.classList.toggle('ist-liste', ansicht === 'liste'); r.classList.toggle('ist-kalender', ansicht === 'kalender');
+    $('app').classList.toggle('alles-quer', vs.length > 0 && vs.every(querVideo));
+    if (!vs.length) { r.innerHTML = '<p class="ue-leer">Hier sind noch keine Videos.</p>'; return; }
+    if (ansicht === 'kalender') { r.innerHTML = kalenderHtml(vs); return; }
+    const gruppen = (P.gruppen || []).filter(g => vs.some(v => v.gruppe === g));
+    const liste = sortiert(vs);
+    let abschnittNr = 0;
+    // Kategorien als Abschnitte, die Sortierung gilt in jedem Abschnitt
+    const abschnitt = (name, gvs) => {
+      // YouTube Darstellung seit 01.12.2026 automatisch: hat ein Abschnitt Querformat und Hochformat, steht das YouTube Video groß links
+      // und die Shorts daneben (nur im Raster). Ohne Shorts oder ohne Querformat Video ein normales Raster
+      const lang = ansicht === 'raster' ? gvs.filter(querVideo) : [], rest = gvs.filter(v => !lang.includes(v)), ytAn = lang.length > 0 && rest.length > 0;
+      const shorts = rest.every(v => !v.platzhalter) ? (rest.length === 1 ? '1 Short' : rest.length + ' Shorts') : (rest.length === 1 ? '1 weiteres Video' : rest.length + ' weitere Videos');
+      const langText = lang.length === 1 ? 'YouTube Video' : lang.length + ' YouTube Videos';
+      const zahl = ytAn ? `${langText} und ${shorts}` : (gvs.length === 1 ? '1 Video' : gvs.length + ' Videos');
+      const zu = name && GRUPPE_ZU.has(name), id = 'g' + (++abschnittNr);
+      const kopf = name ? `<div class="gruppe-kopf" data-klapp><h2><button type="button" aria-expanded="${!zu}" aria-controls="${id}"><span class="gruppe-pfeil">${icon('chevron-down')}</span>${esc(name)}</button></h2><span class="zahl">${zahl}</span></div>` : '';
+      const inhalt = ansicht === 'liste' ? listeHtml(gvs, vs)
+        : ytAn ? `<div class="yt-reihe">
             <div class="yt-lang"><div class="yt-label">${langText}</div><div class="yt-lang-raster">${lang.map(v => kachel(v, `<span class="yt-play">${icon('play')}</span>`, 'haupt')).join('')}</div></div>
             <div class="yt-shorts"><div class="yt-label">${shorts}</div><div class="yt-raster">${rest.map(v => kachel(v, '', 'short')).join('')}</div></div>
-          </div>` : `<div class="raster innen">${vs.map(v => kachel(v)).join('')}</div>`;
-        return `<section class="gruppe${ytAn ? ' yt' : ''}${ytAn && (rest.length > 4 || lang.length > 1) ? ' viele' : ''}${zu ? ' zu' : ''}" data-gruppe="${esc(name)}">${kopf}
+          </div>` : `<div class="k-raster">${gvs.map(v => kachel(v)).join('')}</div>`;
+      return `<section class="gruppe${name ? '' : ' ohne-kopf'}${ytAn ? ' yt' : ''}${ytAn && (rest.length > 4 || lang.length > 1) ? ' viele' : ''}${zu ? ' zu' : ''}" data-gruppe="${esc(name)}">${kopf}
           <div class="gruppe-inhalt" id="${id}"${zu ? ' inert' : ''}><div>${inhalt}</div></div></section>`;
-      };
-      let abschnittNr = 0;
-      const ohne = liste.filter(v => !gruppen.includes(v.gruppe));
-      $('raster').innerHTML = (ohne.length ? abschnitt('', ohne) : '') + gruppen.map(g => abschnitt(g, liste.filter(v => v.gruppe === g))).join('');
-    } else $('raster').innerHTML = sortiert().map(v => kachel(v)).join('');
-    const frei = P.videos.filter(v => statusVon(v.id) === 'freigegeben').length;
-    const aend = P.videos.filter(v => statusVon(v.id) === 'aenderung').length;
-    $('fortschritt').innerHTML = P.videos.map(v => { const s = statusVon(v.id); return `<span style="${s !== 'zur-freigabe' ? `--c:${STATUS[s].c}` : ''}" title="${esc(v.titel)}"></span>`; }).join('');
-    $('fortschritt-text').textContent = `${frei} von ${P.videos.length} freigegeben` + (aend ? ` · ${aend} mit Änderung` : '');
+    };
+    const ohne = liste.filter(v => !gruppen.includes(v.gruppe));
+    r.innerHTML = (ohne.length ? abschnitt('', ohne) : '') + gruppen.map(g => abschnitt(g, liste.filter(v => v.gruppe === g))).join('');
   }
+  // ---------- Kalender (nur Pipeline): Monat, Videos am Posting Tag, darunter „Noch ohne Posting Datum“, am Handy Tagesliste
+  const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const isoTag = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function termin(v) {
+    const s = STATUS[statusVon(v)], p = postingText(v.posting);
+    return `<a class="termin k-link" href="${videoLink(v)}"${v.platzhalter ? ' data-platz' : ''} title="${esc(v.titel)} · ${s.t}${p ? ' · ' + p : ''}"><span class="mini">${v.platzhalter ? zeichen() : `<img src="${bild(v, 80)}" alt="" loading="lazy" decoding="async">`}</span><span class="tt">${esc(v.titel)}</span><span class="punkt" style="--c:${s.c}"></span></a>`;
+  }
+  function kalenderHtml(vs) {
+    const proTag = {};
+    vs.forEach(v => { const t = postingTeile(v.posting); if (t) (proTag[t.tag] = proTag[t.tag] || []).push(v); });
+    Object.values(proTag).forEach(l => l.sort((a, b) => (a.posting || '').localeCompare(b.posting || '') || a.nr - b.nr));
+    if (!MONAT) {  // Start: dieser Monat, wenn dort etwas geplant ist, sonst der nächste geplante, sonst der erste
+      const heute = isoTag(new Date()), tage = Object.keys(proTag).sort(), mo = heute.slice(0, 7);
+      const ziel = tage.find(t => t.startsWith(mo)) || tage.find(t => t >= heute) || tage[0] || heute;
+      MONAT = { y: +ziel.slice(0, 4), m: +ziel.slice(5, 7) - 1 };
+    }
+    const heute = isoTag(new Date()), erster = new Date(MONAT.y, MONAT.m, 1);
+    const start = new Date(MONAT.y, MONAT.m, 1 - ((erster.getDay() + 6) % 7));
+    let zellen = '', agenda = '', imMonat = 0;
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== MONAT.m) break;
+      const k = isoTag(d), tvs = proTag[k] || [], drin = d.getMonth() === MONAT.m, we = d.getDay() === 0 || d.getDay() === 6;
+      if (drin) imMonat += tvs.length;
+      zellen += `<div class="kal-tag${drin ? '' : ' aussen'}${we ? ' we' : ''}${k === heute ? ' heute' : ''}"><span class="n">${d.getDate()}</span>${tvs.map(termin).join('')}</div>`;
+      if (drin && tvs.length) agenda += `<div class="ag-tag${k === heute ? ' heute' : ''}"><div class="ag-datum"><span>${TAGE[d.getDay()]}</span><b>${d.getDate()}</b></div><div class="ag-liste">${tvs.map(termin).join('')}</div></div>`;
+    }
+    const ohne = sortiert(vs.filter(v => !postingTeile(v.posting)));
+    const pfeil = (r, n, t) => `<button type="button" data-monat="${r}" aria-label="${t}">${icon(n)}</button>`;
+    return `<section class="kal">
+      <div class="kal-kopf"><div><h2>${MONATE[MONAT.m]} ${MONAT.y}</h2><span class="zahl">${imMonat} ${imMonat === 1 ? 'Video' : 'Videos'} geplant</span></div>
+        <div class="kal-pfeile">${pfeil(-1, 'chevron-left', 'Voriger Monat')}${pfeil(1, 'chevron-right', 'Nächster Monat')}</div></div>
+      <div class="kal-raster">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<div class="kal-wt">${t}</div>`).join('')}${zellen}</div>
+      <div class="agenda">${agenda || '<p class="kal-leer">In diesem Monat ist noch nichts geplant.</p>'}</div>
+    </section>
+    ${ohne.length ? `<section class="kal ohne"><div class="kal-kopf"><div><h2>Noch ohne Posting Datum</h2><span class="zahl">${ohne.length === 1 ? '1 Video' : ohne.length + ' Videos'}</span></div></div><div class="ohne-liste">${ohne.map(termin).join('')}</div></section>` : ''}`;
+  }
+  $('raster').addEventListener('click', e => {
+    const b = e.target.closest('[data-monat]'); if (!b || !MONAT) return;
+    const d = new Date(MONAT.y, MONAT.m + +b.dataset.monat, 1); MONAT = { y: d.getFullYear(), m: d.getMonth() }; uebersichtZeichnen();
+  });
+
+  // ---------- Status ändern (nur Team): Menü an der Pille, sofort sichtbar, kurz gesammelt, eine Anfrage für alles,
+  // bei Fehlern von selbst nochmal (1, 2, 4 … höchstens 20 s), 400 wird nicht wiederholt. Wie im Admin Dashboard
+  function statusMenueHtml(v) {
+    const jetzt = statusVon(v), info = K.status[v.id];
+    const von = info && info.von && info.am ? `<div class="von">${esc((STATUS[ALT_STATUS[info.wert] || info.wert] || STATUS[jetzt]).t)} von ${esc(info.von)}, ${wann(info.am)}</div>` : '';
+    return `<div class="m-kopf">Status</div>` + Object.entries(STATUS).map(([k, s]) => `<button type="button" role="menuitemradio" aria-checked="${k === jetzt}" data-status="${k}" class="${k === jetzt ? 'an' : ''}" style="--c:${s.c}">
+        <span class="punkt" style="--c:${s.c}"></span><span><b>${s.t}</b><small>${s.h}</small></span>${k === jetzt ? icon('check') : ''}</button>`).join('') + von;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-st]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const v = P && P.videos.find(x => String(x.nr) === b.dataset.st), m = $('st-menue'); if (!v || !istTeam()) return;
+    if (!m.hidden && m.dataset.fuer === String(v.nr)) return menueZu();
+    menueZu(); m.innerHTML = statusMenueHtml(v); m.dataset.fuer = v.nr; m.hidden = false;
+    const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    let y = r.bottom + 8; if (y + h > innerHeight - 12) y = Math.max(12, r.top - h - 8);
+    m.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + 'px'; m.style.top = y + 'px';
+    m.querySelector('button.an')?.focus({ preventScroll: true });
+  });
+  addEventListener('scroll', () => { if (!$('st-menue').hidden) menueZu(); }, { passive: true });
+  const ST_Q = { wartet: {}, unterwegs: {}, laeuft: false, fehler: 0, uhr: 0 };
+  const statusName = () => (ICH && ICH.name) || lies('sc-name') || 'Stagecraft';
+  function statusSetzen(v, wert) {
+    if (!istTeam() || !STATUS[wert] || statusVon(v) === wert) return;
+    K.status[v.id] = { wert, von: statusName(), am: new Date().toISOString() };
+    ST_Q.wartet[v.id] = wert;
+    statusUeberall(); toast('Status: ' + STATUS[wert].t);
+    if (!ST_Q.laeuft && !ST_Q.uhr) ST_Q.uhr = setTimeout(statusSenden, 350);
+  }
+  async function statusSenden() {
+    ST_Q.uhr = 0; ST_Q.laeuft = true; let neuLaden = false;
+    while (Object.keys(ST_Q.wartet).length) {
+      const stapel = ST_Q.wartet; ST_Q.wartet = {}; ST_Q.unterwegs = stapel;
+      try {
+        const kopf = { 'Content-Type': 'application/json', 'X-Autor': geraet() }, t = lies('sc-team'); if (t) kopf['X-Team'] = t;
+        const r = await fetch(API + 'status', { method: 'POST', headers: kopf, cache: 'no-store', credentials: 'same-origin',
+          body: JSON.stringify({ eintraege: Object.entries(stapel).map(([video, status]) => ({ video, status })), name: statusName() }) });
+        if ([400, 401, 403].includes(r.status)) {  // nicht wiederholen: passt nicht (mehr) oder keine Rechte
+          const d = await r.json().catch(() => ({})); toast(r.status === 400 ? 'Ein Status passte nicht mehr zu den Videos' : (d.fehler || 'Status ändern geht nur angemeldet'));
+          neuLaden = true;
+        } else if (!r.ok) throw new Error('nochmal');
+        else if (ST_Q.fehler >= 2) toast('Status gespeichert');
+        ST_Q.fehler = 0; ST_Q.unterwegs = {};
+      } catch {
+        ST_Q.unterwegs = {};
+        for (const [k, w] of Object.entries(stapel)) if (!(k in ST_Q.wartet)) ST_Q.wartet[k] = w;  // Neueres gewinnt
+        ST_Q.fehler++;
+        if (ST_Q.fehler === 2) toast('Status wird gespeichert, sobald es wieder geht');
+        await new Promise(f => setTimeout(f, Math.min(20000, 1000 * 2 ** (ST_Q.fehler - 1))));
+      }
+    }
+    ST_Q.laeuft = false;
+    if (neuLaden) laden(false);
+  }
+  // Was noch nicht beim Server ist, über frisch geladene Daten legen (laden alle 15 s)
+  function statusDrueber() {
+    const offen = { ...ST_Q.unterwegs, ...ST_Q.wartet }, name = statusName(), am = new Date().toISOString();
+    for (const [id, wert] of Object.entries(offen)) K.status[id] = { wert, von: name, am };
+  }
+  function statusUeberall() {
+    if (!$('uebersicht').hidden) uebersichtZeichnen();
+    if (!$('videoseite').hidden) { statusZeichnen(); weitereZeichnen(); }
+    if (!$('platzseite').hidden) platzZeichnen();
+  }
+
   function kopfFuellen() {
-    $('app').classList.toggle('alles-quer', P.videos.length > 0 && P.videos.every(querVideo));
+    P.art = P.art === 'pipeline' ? 'pipeline' : 'galerie';
+    $('app').classList.toggle('art-pipeline', istPipeline()); $('app').classList.toggle('art-galerie', !istPipeline());
     $('h-kunde').textContent = P.kunde + (P.firma ? ' · ' + P.firma : '');
     $('h-titel').textContent = P.titel; $('leiste-titel').textContent = P.titel;
-    // Zeile "Gedreht am … · 12 Videos · 10 Min" unter dem Titel seit 13.11.2026 weg (Ole)
-    if (P.hinweis) document.querySelector('.held .hinweis').textContent = P.hinweis;  // z.B. auf Vorschau Seiten
-    $('projekt-name').textContent = P.titel;
+    // Im Kopf nur Kunde und Headline (Ole, 10.12.2026). Ein eigener Hinweis des Links (z.B. auf Vorschau Seiten) steht weiter darunter
+    $('h-hinweis').textContent = P.hinweis || ''; $('h-hinweis').hidden = !P.hinweis;
+    $('projekt-name').textContent = P.titel; $('p-projekt').textContent = P.titel;
     $('weitere-titel').textContent = 'Mehr aus ' + P.titel;
   }
   new IntersectionObserver(([e]) => $('leiste').classList.toggle('mit-titel', !e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' }).observe($('h-titel'));
@@ -1286,7 +1702,8 @@
   const mitMaus = matchMedia('(hover: hover)');
   document.addEventListener('mouseover', e => {
     const k = e.target.closest('.kachel'); if (!k || !mitMaus.matches || k.classList.contains('vorschau')) return;
-    const img = k.querySelector('.bewegt'); if (!img.src) img.src = img.dataset.src;
+    const img = k.querySelector('.bewegt'); if (!img) return;
+    if (!img.src) img.src = img.dataset.src;
     k.classList.add('vorschau');
     k.addEventListener('mouseleave', () => k.classList.remove('vorschau'), { once: true });
   });
@@ -1298,29 +1715,29 @@
   function gehe(url) { history.pushState(null, '', url + (LAYOUT_URL ? '?layout=' + LAYOUT_URL : '')); route(); }
   function route() {
     const rest = location.pathname.split('/').filter(Boolean)[1] || '';
-    const v = P.videos.find(x => String(x.nr) === rest || x.slug === rest);
+    const v = sichtbar().find(x => String(x.nr) === rest || x.slug === rest);  // Galerie: Platzhalter gibt es dort nicht
     const kurz = v ? videoLink(v) : GALERIE;  // Adresse immer in der kurzen Form, auch nach alten Links
     if (location.pathname !== kurz) history.replaceState(history.state, '', kurz + location.search);
-    v ? zeigeVideo(v) : zeigeUebersicht();
+    !v ? zeigeUebersicht() : v.platzhalter ? zeigePlatzhalter(v) : zeigeVideo(v);
   }
   addEventListener('popstate', route);
   document.addEventListener('click', e => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    const k = e.target.closest('a.kachel');
-    if (k) { e.preventDefault(); autoStart = true; gehe(k.getAttribute('href')); return; }
+    const k = e.target.closest('a.k-link');
+    if (k) { e.preventDefault(); autoStart = !k.hasAttribute('data-platz'); gehe(k.getAttribute('href')); return; }
     if (e.target.closest('[data-zur-uebersicht]')) { e.preventDefault(); gehe(GALERIE); }
   });
   function zeigeUebersicht() {
     if (mv) mv.pause();
-    const war = !$('videoseite').hidden;
-    $('videoseite').hidden = true; $('uebersicht').hidden = false; modusPruefen();
+    const war = !$('videoseite').hidden || !$('platzseite').hidden;
+    $('videoseite').hidden = true; $('platzseite').hidden = true; $('uebersicht').hidden = false; app.classList.remove('auf-video'); modusPruefen();
     uebersichtZeichnen();
     document.title = `${P.titel} · ${P.kunde}`;
     scrollTo(0, war ? uebersichtScroll : 0);
   }
   function zeigeVideo(v) {
     if (!$('uebersicht').hidden) uebersichtScroll = scrollY;
-    $('uebersicht').hidden = true; $('videoseite').hidden = false;
+    $('uebersicht').hidden = true; $('platzseite').hidden = true; $('videoseite').hidden = false; app.classList.add('auf-video'); PH = null;
     if (AKT !== v) {
       AKT = v; playerLaden(v); videoKopf(v); weitereZeichnen(); antwortAuf = null;
       // Neues Video: Kommentarliste nach oben, offenes Blatt wieder auf die Mitte (zu bleibt zu, wie bei Reels)
@@ -1332,6 +1749,26 @@
     statusZeichnen(); zeichnen(); modusPruefen(); wischHinweis();
     document.title = `${v.titel} · ${P.titel}`;
     scrollTo(0, 0);
+  }
+  // Platzhalter Seite: kein Player, großes StageView Zeichen, Titel, Status (Team änderbar), Hinweis
+  function zeigePlatzhalter(v) {
+    if (mv) mv.pause();
+    autoStart = false; menueZu();
+    if (!$('uebersicht').hidden) uebersichtScroll = scrollY;
+    $('uebersicht').hidden = true; $('videoseite').hidden = true; $('platzseite').hidden = false; app.classList.remove('auf-video');
+    PH = v; modusPruefen(); platzZeichnen();
+    document.title = `${v.titel} · ${P.titel}`;
+    scrollTo(0, 0);
+  }
+  function platzZeichnen() {
+    const v = PH; if (!v) return;
+    if (!$('p-zeichen').firstChild) $('p-zeichen').innerHTML = zeichen();
+    $('p-titel').textContent = v.titel; $('p-kopf-titel').textContent = v.titel; $('p-kopf-titel').title = v.titel;
+    $('p-status').innerHTML = statusHtml(v);
+    $('p-post').textContent = v.posting ? 'Posting ' + postingText(v.posting) : 'Posting noch offen';
+    const weit = ['freigabe', 'online'].includes(statusVon(v));
+    $('p-hinweis').textContent = weit ? 'Das Video ist hier noch nicht hochgeladen. Sobald es da ist, kannst du es hier ansehen.'
+      : 'Noch in Bearbeitung. Sobald das Video fertig ist, kannst du es hier ansehen.';
   }
 
   // ---------- Videoseite
@@ -1433,11 +1870,12 @@
     ['dl', 'dl-rund', 'fehler-dl'].forEach(id => { $(id).href = v.download || '#'; $(id).hidden = !v.download; }); $('dl-groesse').textContent = mb(v.groesse);
   }
   $('nochmal').addEventListener('click', () => playerLaden(AKT, { weg: 'native', t: mv ? mv.currentTime : 0, auto: true }));
-  const naechstes = r => { const i = P.videos.indexOf(AKT); return P.videos[(i + r + P.videos.length) % P.videos.length]; };
+  // Weiter, zurück, „Mehr aus“ und Wischen gehen nur über fertige Videos, Platzhalter haben keinen Player (10.12.2026)
+  const naechstes = r => { const vs = fertige(), i = vs.indexOf(AKT); return vs[(i + r + vs.length) % vs.length]; };
   function weitereZeichnen() {
-    const i = P.videos.indexOf(AKT);
-    const reihe = [...P.videos.slice(i + 1), ...P.videos.slice(0, i)];
-    $('weitere-raster').innerHTML = reihe.map((v, n) => kachel(v, n === 0 ? '<span class="naechstes">Als Nächstes</span>' : '')).join('');
+    const vs = fertige(), i = vs.indexOf(AKT);
+    const reihe = [...vs.slice(i + 1), ...vs.slice(0, i)];
+    $('weitere-raster').innerHTML = reihe.map((v, n) => kachel(v, n === 0 ? '<span class="naechstes">Als Nächstes</span>' : '', '', true)).join('');
     $('weitere').hidden = !reihe.length;  // Projekt mit nur einem Video (z.B. ein YouTube Video): kein leeres "Mehr aus"
     wechslerZeichnen();
   }
@@ -1446,7 +1884,7 @@
   // Sichtbar nur am Desktop mit Maus (CSS), am Handy wischt man seitlich. Das Video gleitet seitlich raus wie beim Wischen,
   // das nächste läuft gleich los. Nach dem letzten kommt wieder das erste, wie beim Wischen
   function wechslerZeichnen() {
-    const n = P.videos.length, i = P.videos.indexOf(AKT);
+    const vs = fertige(), n = vs.length, i = vs.indexOf(AKT);
     $('vw').classList.toggle('da', n > 1);
     $('vw-zahl').innerHTML = `<span>${i + 1} <i>von ${n}</i></span>`; $('vw-zahl').dataset.breit = `${n} von ${n}`;
     const ueber = [['vw-vor', 1], ['vw-zurueck', -1]].find(([id]) => $(id).matches(':hover'));
@@ -1454,7 +1892,7 @@
   }
   function tippWeg() { $('vw-tipp').hidden = true; }
   function tippZeigen(r) {
-    if (!P || P.videos.length < 2 || !AKT) return;
+    if (!P || fertige().length < 2 || !AKT) return;
     const v = naechstes(r), t = $('vw-tipp');
     t.classList.toggle('quer', (v.seitenverhaeltnis || .5625) > 1);
     t.querySelector('img').src = bild(v, 240);
@@ -1464,7 +1902,7 @@
   }
   let wechselSperre = 0;
   function videoWechseln(r) {
-    if (!P || P.videos.length < 2 || !AKT || imVollbild() || geste || Date.now() < wechselSperre) return;
+    if (!P || fertige().length < 2 || !AKT || imVollbild() || geste || Date.now() < wechselSperre) return;
     wechselSperre = Date.now() + 450; tippWeg();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { autoStart = true; gehe(videoLink(naechstes(r))); return; }
     const d = r > 0 ? -30 : 30;  // wie ein kurzer Wisch, wischEnde schiebt den Rest und lädt das neue Video
@@ -1478,33 +1916,31 @@
   });
   $('weiter').addEventListener('click', () => { autoStart = true; gehe(videoLink(naechstes(1))); });
 
-  // Status oben (Zur Freigabe, Änderung gewünscht, Freigegeben)
+  // Status oben und im Blatt (seit 10.12.2026 vier Stufen, Kunden sehen ihn nur). Galerie Links zeigen keinen Status (CSS)
   const menueZu = () => { document.querySelectorAll('.status-menue').forEach(m => (m.hidden = true)); $('zahnrad').setAttribute('aria-expanded', 'false');
     document.querySelectorAll('.verwalten-knopf').forEach(k => k.setAttribute('aria-expanded', 'false')); };
   function statusZeichnen() {
-    if (!AKT) return; const s = STATUS[statusVon(AKT.id)];
-    document.querySelectorAll('[data-status-knopf]').forEach(b => { b.style.setProperty('--c', s.c); b.querySelector('[data-status-text]').textContent = s.t; });
+    if (!AKT) return; const s = STATUS[statusVon(AKT)], team = istTeam();
+    document.querySelectorAll('[data-status-knopf]').forEach(b => {
+      b.style.setProperty('--c', s.c); b.querySelector('[data-status-text]').textContent = s.t;
+      b.classList.toggle('nur-lesen', !team); team ? b.setAttribute('aria-haspopup', 'menu') : b.removeAttribute('aria-haspopup');
+      b.setAttribute('aria-label', team ? `Status: ${s.t}. Ändern` : `Status: ${s.t}`);
+    });
   }
   document.querySelectorAll('[data-status-knopf]').forEach(knopf => knopf.addEventListener('click', e => {
     e.stopPropagation(); const m = knopf.nextElementSibling;
     if (!m.hidden) return menueZu();
     menueZu();
-    const jetzt = statusVon(AKT.id), info = K.status[AKT.id];
-    m.innerHTML = Object.entries(STATUS).map(([k, s]) => `<button role="menuitemradio" aria-checked="${k === jetzt}" data-status="${k}" class="${k === jetzt ? 'an' : ''}" style="--c:${s.c}">
-        <span class="punkt" style="--c:${s.c}"></span><span><b>${s.t}</b><small>${s.h}</small></span>${k === jetzt ? icon('check') : ''}</button>`).join('')
-      + (info && info.von ? `<div class="von">${esc(STATUS[info.wert].t)} von ${esc(info.von)}, ${wann(info.am)}</div>` : '');
-    m.hidden = false;
+    if (!AKT || !istTeam()) return;
+    m.innerHTML = statusMenueHtml(AKT); m.dataset.fuer = AKT.nr; m.hidden = false;
   }));
-  document.querySelectorAll('.status-menue').forEach(menue => menue.addEventListener('click', async e => {
-    const b = e.target.closest('[data-status]'); if (!b) return; e.stopPropagation(); menueZu();
-    const wert = b.dataset.status; if (wert === statusVon(AKT.id)) return;
-    const name = await nameSicher(); if (!name) return;
-    const vorher = K.status[AKT.id]; K.status[AKT.id] = { wert, von: name, am: new Date().toISOString() }; statusZeichnen();
-    try { K.status[AKT.id] = await api('status', { method: 'POST', body: { video: AKT.id, status: wert, name } }); toast(wert === 'freigegeben' ? 'Freigegeben, danke!' : 'Status: ' + STATUS[wert].t); }
-    catch (err) { K.status[AKT.id] = vorher; statusZeichnen(); toast(err.message); }
-    weitereZeichnen();
+  // Wahl im Menü (Videoseite und Menü an Kachel oder Zeile): für welches Video steht am Menü
+  document.querySelectorAll('.status-menue').forEach(menue => menue.addEventListener('click', e => {
+    const b = e.target.closest('[data-status]'); if (!b) return; e.stopPropagation();
+    const v = P && P.videos.find(x => String(x.nr) === menue.dataset.fuer); menueZu();
+    if (v) statusSetzen(v, b.dataset.status);
   }));
-  document.addEventListener('click', e => { if (!e.target.closest('.status-wahl')) menueZu(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.status-wahl, .st-menue, [data-st]')) menueZu(); });
 
   // Teilen (seit 13.11.2026 ein eigenes Fenster, Ole): der Link steht sichtbar da, darunter ein großer Kopieren Knopf.
   // Auf der Videoseite wahlweise ab der aktuellen Stelle. Das Teilen Menü des Geräts gibt es bewusst nicht mehr (Ole)
@@ -1522,12 +1958,12 @@
   const linkZeigen = () => { $('teilen-link').textContent = teilenLink().replace(/^https?:\/\//, ''); };
   function kopiertZurueck() { clearTimeout(kopiertZurueck.u); kopierKnopf.classList.remove('fertig'); kopierKnopf.querySelector('.text').textContent = 'Link kopieren'; }
   document.querySelectorAll('[data-teilen]').forEach(b => b.addEventListener('click', () => {
-    const aufVideo = !$('videoseite').hidden;
+    const aufVideo = !$('videoseite').hidden, einzeln = aufVideo ? AKT : !$('platzseite').hidden ? PH : null;
     if (aufVideo && mv && !mv.paused) mv.pause();  // Beim Teilen hält das Video an (Ole, 13.11.2026), bleibt danach pausiert
     const t = aufVideo && mv ? Math.floor(mv.currentTime || 0) : 0;
-    teilenDaten = { url: location.origin + location.pathname, t, titel: aufVideo ? AKT.titel : P.titel };
-    $('teilen-titel').textContent = aufVideo ? 'Video teilen' : 'Alle Videos teilen';
-    $('teilen-wer').textContent = aufVideo ? AKT.titel : [P.titel, P.kunde].filter(Boolean).join(' · ');
+    teilenDaten = { url: location.origin + location.pathname, t, titel: einzeln ? einzeln.titel : P.titel };
+    $('teilen-titel').textContent = einzeln ? 'Video teilen' : 'Alle Videos teilen';
+    $('teilen-wer').textContent = einzeln ? einzeln.titel : [P.titel, P.kunde].filter(Boolean).join(' · ');
     $('teilen-ab').hidden = !(t > 1); $('teilen-ab-feld').checked = false; $('teilen-ab-zeit').textContent = zeit(t);
     kopiertZurueck(); linkZeigen();
     fensterAuf(teilenD); teilenD.focus();  // Fokus aufs Fenster, nicht auf einen Knopf (sonst Rahmen um Kopieren)
@@ -1684,11 +2120,13 @@
     try {
       const d = await api('');
       const vorher = JSON.stringify([K.kommentare, K.status, K.team]);
-      K = d; KOK = true; $('stoerung').hidden = true;
+      K = d; statusDrueber(); KOK = true; $('stoerung').hidden = true;
       if (JSON.stringify([K.kommentare, K.status, K.team]) === vorher && still) return;
     } catch { KOK = false; $('stoerung').hidden = false; if (still) return; }
     alsZeichnen();
-    if ($('videoseite').hidden) uebersichtZeichnen(); else { statusZeichnen(); zeichnen(still); weitereZeichnen(); }
+    if (!$('uebersicht').hidden) uebersichtZeichnen();
+    if (!$('videoseite').hidden) { statusZeichnen(); zeichnen(still); weitereZeichnen(); }
+    if (!$('platzseite').hidden) platzZeichnen();
     teamPruefen();
   }
   setInterval(() => { if (!document.hidden) laden(true); }, 15000);
@@ -1930,7 +2368,7 @@
   document.addEventListener('pointerdown', e => {
     menueSchluckt = false;
     const m = document.querySelector('.status-menue:not([hidden])'); if (!m) return;
-    if (m.contains(e.target) || e.target.closest('.status-wahl, #zahnrad')) return;  // im Menü selbst oder auf seinem Knopf
+    if (m.contains(e.target) || e.target.closest('.status-wahl, #zahnrad, [data-st]')) return;  // im Menü selbst oder auf seinem Knopf
     menueZu();
     if (e.target.closest('#flaeche')) { menueSchluckt = true; menueKlickWeg = performance.now() + 1500; }
   }, true);
@@ -1954,7 +2392,7 @@
     gesteStart(e, 'kopf');
   });
   $('flaeche').addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || !P || P.videos.length < 2 || imVollbild() || e.target.closest('.video-fehler, .weiter, .wischen')) return;
+    if (e.pointerType === 'mouse' || !e.isPrimary || !P || fertige().length < 2 || imVollbild() || e.target.closest('.video-fehler, .weiter, .wischen')) return;
     const hoch = WISCHEN_ZWISCHEN_VIDEOS && imBlatt(), seitlich = SEITLICH_WISCHEN && e.clientX > 20 && e.clientX < innerWidth - 20;
     if (!hoch && !seitlich) return;
     gesteStart(e, 'flaeche');
@@ -2310,7 +2748,7 @@
 
   // Hinweis nur für das Wischen hoch/runter (aus). Seitlich wischen ist seit 17.11.2026 wieder an, ohne Hinweis
   function wischHinweis() {
-    $('wischen').hidden = !(WISCHEN_ZWISCHEN_VIDEOS && imBlatt() && ohneMaus.matches && P && P.videos.length > 1 && !lies(WISCH_WEG));
+    $('wischen').hidden = !(WISCHEN_ZWISCHEN_VIDEOS && imBlatt() && ohneMaus.matches && P && fertige().length > 1 && !lies(WISCH_WEG));
   }
   $('wischen').querySelector('button').addEventListener('click', e => { e.stopPropagation(); $('wischen').hidden = true; merke(WISCH_WEG, '1'); });
 
@@ -2447,7 +2885,6 @@
   // Seite, Drive abgleichen ohne Fenster mit Meldung, alles Seltene (Kategorien, Darstellung, Link löschen) im Dashboard im neuen Tab.
   // Alles über dieselben Wege wie das Dashboard (/api/admin/projekt/<code>/…), danach lädt die Seite neu (nie mitten im Video)
   const CODE = ORDNER.split('-').pop();
-  const STANDARD_HINWEIS = 'Tippe auf ein Video, um es anzusehen. Was geändert werden soll, schreibst du direkt an die Stelle im Video.';
   let ICH = null, VJOB = null, DRIVE = null, DRIVE_LAEDT = null, ORDNEN = null;
   const vDialog = $('verwalten-dialog');
   async function adminApi(pfad, opt = {}) {
@@ -2490,13 +2927,13 @@
   }
   // ---------- Kategorien ordnen (01.12.2026)
   function ordnenStart() {
-    if (!P || !$('videoseite').hidden) return;
-    const reihe = sortiert(), nrVon = v => v.nr;
-    const namen = (P.gruppen || []).filter(g => P.videos.some(v => v.gruppe === g));
+    if (!P || $('uebersicht').hidden) return;
+    const reihe = sortiert(), nrVon = v => v.nr, vs = sichtbar();
+    const namen = (P.gruppen || []).filter(g => vs.some(v => v.gruppe === g));
     ORDNEN = { gruppen: namen.map(g => ({ name: g, nrs: reihe.filter(v => v.gruppe === g).map(nrVon) })),
                ohne: reihe.filter(v => !namen.includes(v.gruppe)).map(nrVon), gewaehlt: new Set(), zieht: [] };
     if (!ORDNEN.gruppen.length) ORDNEN.gruppen.push({ name: 'Neue Kategorie', nrs: [], neu: true });
-    $('uebersicht').classList.add('ordnen'); $('o-leiste').hidden = false;
+    $('uebersicht').classList.add('ordnen'); $('o-leiste').hidden = false; $('raster').classList.remove('ist-liste', 'ist-kalender');
     ordnenZeichnen();
     $('raster').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -2508,7 +2945,7 @@
     const O = ORDNEN, zahl = n => n === 1 ? '1 Video' : n + ' Videos';
     const kachel = nr => { const v = oVideo(nr); if (!v) return '';
       return `<div class="o-kachel${O.gewaehlt.has(nr) ? ' gewaehlt' : ''}" draggable="true" tabindex="0" role="button" aria-pressed="${O.gewaehlt.has(nr)}" data-nr="${nr}"
-        aria-label="${esc(v.titel)} auswählen"><div class="o-bild" style="background-image:url('${bild(v, 240)}')"><span class="o-format">${querVideo(v) ? '16:9' : '9:16'}</span>
+        aria-label="${esc(v.titel)} auswählen"><div class="o-bild"${v.platzhalter ? '' : ` style="background-image:url('${bild(v, 240)}')"`}>${v.platzhalter ? zeichen() : ''}<span class="o-format">${v.platzhalter ? 'Platzhalter' : querVideo(v) ? '16:9' : '9:16'}</span>
         <span class="o-haken">${icon('check')}</span></div><div class="o-titel">${esc(v.titel)}</div></div>`; };
     const kacheln = nrs => `<div class="o-kacheln">${nrs.length ? nrs.map(kachel).join('') : '<div class="o-leer">Videos hierher ziehen</div>'}</div>`;
     const n = O.gruppen.length;
@@ -2580,6 +3017,10 @@
     if (gruppen.some(g => !g.name)) return toast('Jede Kategorie mit Videos braucht einen Namen');
     const doppelt = gruppen.find((g, i) => gruppen.findIndex(x => x.name.toLowerCase() === g.name.toLowerCase()) !== i);
     if (doppelt) return toast(`„${doppelt.name}“ gibt es zweimal`);
+    // Galerie: ausgeblendete Platzhalter behalten ihre Kategorie (Art wechseln löscht nie etwas, Ole 10.12.2026)
+    const da = new Set(sichtbar());
+    P.videos.filter(v => !da.has(v) && v.gruppe).forEach(v => {
+      let g = gruppen.find(x => x.name === v.gruppe); if (!g) gruppen.push(g = { name: v.gruppe, videos: [] }); g.videos.push(v.nr); });
     P.gruppen = gruppen.map(g => g.name);
     P.videos.forEach(v => { const g = gruppen.find(x => x.videos.includes(v.nr)); if (g) v.gruppe = g.name; else delete v.gruppe; });
     ordnenEnde(); toast('Gespeichert');
@@ -2590,17 +3031,19 @@
     })();
   });
   function verwaltenMenue(w) {
-    const aufVideo = !$('videoseite').hidden && AKT;
+    const aufVideo = !$('videoseite').hidden && AKT, dieses = diesesVideo();
     const zeile = (aktion, ic, titel, text, extra = '') => `<button type="button" role="menuitem" data-verwalten-aktion="${aktion}"${extra}>${icon(ic)}<span><b>${titel}</b>${text ? `<small>${text}</small>` : ''}</span></button>`;
     const laeuft = !!VJOB;
     let html = '';
-    if (aufVideo) {
-      html += '<div class="abschnitt">Dieses Video</div>' + zeile('umbenennen', 'rename', 'Umbenennen', esc(AKT.titel))
-        + (/^https:\/\/drive\.google\.com\//.test(AKT.drive || '') ? `<a role="menuitem" href="${esc(AKT.drive)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>Die Datei dieses Videos</small></span></a>` : '')
+    if (dieses) {
+      html += `<div class="abschnitt">${dieses.platzhalter ? 'Dieser Platzhalter' : 'Dieses Video'}</div>` + zeile('umbenennen', 'rename', 'Umbenennen', esc(dieses.titel))
+        + (istPipeline() ? zeile('posting', 'timer', 'Posting Datum', dieses.posting ? postingText(dieses.posting) : 'Noch offen') : '')
+        + (aufVideo && /^https:\/\/drive\.google\.com\//.test(AKT.drive || '') ? `<a role="menuitem" href="${esc(AKT.drive)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>Die Datei dieses Videos</small></span></a>` : '')
         + zeile('entfernen', 'remove', 'Von der Seite nehmen', '', ' class="gefahr"') + '<hr><div class="abschnitt">Ganzer Link</div>';
     }
     html += zeile('bearbeiten', 'pencil', 'Bearbeiten', 'Titel, Kunde und Hinweis')
-      + (aufVideo ? '' : zeile('kategorien', 'folder', 'Kategorien ordnen', 'Videos in Kategorien ziehen'))
+      + (dieses ? '' : zeile('kategorien', 'folder', 'Kategorien ordnen', 'Videos in Kategorien ziehen'))
+      + (!dieses && istPipeline() ? zeile('platzhalter', 'plus', 'Platzhalter dazu', 'Videos aus der Timeline, eins pro Zeile') : '')
       + zeile('dazu', 'plus', 'Videos hinzufügen', laeuft && VJOB.art === 'dazu' ? 'Läuft gerade …' : 'Ordner oder Video aus dem Drive', laeuft ? ' disabled' : '')
       + zeile('drive', 'repeat', 'Drive abgleichen', laeuft && VJOB.art === 'drive' ? 'Läuft gerade …' : 'Neue Videos und Fassungen holen', laeuft ? ' disabled' : '')
       + (DRIVE && DRIVE.length === 1 ? `<a role="menuitem" href="${esc(DRIVE[0].url)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>${esc(DRIVE[0].name)}</small></span></a>`
@@ -2635,9 +3078,13 @@
     if (e.target !== vDialog) return; const r = vDialog.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) vDialog.close();  // Klick daneben schließt
   });
+  // Das Video oder der Platzhalter, dessen Seite gerade offen ist
+  const diesesVideo = () => !$('videoseite').hidden && AKT ? AKT : !$('platzseite').hidden && PH ? PH : null;
   async function verwaltenAktion(aktion) {
     if (aktion === 'drive-ordner') return driveFenster();
     if (aktion === 'kategorien') return ordnenStart();
+    if (aktion === 'posting' && diesesVideo()) return postingFenster(diesesVideo());
+    if (aktion === 'platzhalter') return platzhalterFenster();
     if (aktion === 'bearbeiten') {
       let D; try { D = await adminApi('uebersicht'); } catch (err) { return toast(err.message); }
       const p = D.projekte.find(x => x.code === CODE); if (!p) return toast('Diesen Link gibt es im Dashboard nicht');
@@ -2650,7 +3097,7 @@
             <label class="v-feld"><span>Kunde</span><select name="kunde_id">${kid ? '' : '<option value="" selected>Ohne Kunde</option>'}${D.kunden.map(x => `<option value="${esc(x.id)}"${x.id === kid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
             <label class="v-feld"><span>Firma oder Zusatz</span><input name="firma" maxlength="80" value="${esc(p.firma)}" autocomplete="off"></label>
           </div>
-          <label class="v-feld"><span>Hinweis oben auf der Seite (leer für den Standard)</span><textarea name="hinweis" rows="3" maxlength="400" placeholder="${esc(STANDARD_HINWEIS)}">${esc(p.hinweis)}</textarea></label>
+          <label class="v-feld"><span>Hinweis unter dem Titel (leer lassen für keinen)</span><textarea name="hinweis" rows="3" maxlength="400">${esc(p.hinweis)}</textarea></label>
           <p class="klein">Der Link bleibt gleich, auch wenn sich der Titel ändert.</p>
           <button type="submit" class="kopieren" disabled>Speichern</button>
         </form>`);
@@ -2698,8 +3145,8 @@
       try { const a = await adminApi(`projekt/${CODE}/drive`, { method: 'POST', body: {} }); toast('Drive wird abgeglichen …'); auftragFolgen(a.id, 'drive'); }
       catch (err) { toast(err.message); }
     }
-    if (aktion === 'umbenennen' && AKT) {
-      const v = AKT;
+    if (aktion === 'umbenennen' && diesesVideo()) {
+      const v = diesesVideo();
       vFenster(`<h3>Video umbenennen</h3><p class="wer">${esc(P.titel)} · Video ${v.nr}</p>
         <form id="v-umbenennen"><label class="v-feld"><span>Titel</span><input name="titel" maxlength="120" required value="${esc(v.titel)}" autocomplete="off"></label>
         <button type="submit" class="kopieren" disabled>Speichern</button></form>`);
@@ -2712,10 +3159,11 @@
       });
       setTimeout(() => { feld.focus(); feld.select(); }, 60);
     }
-    if (aktion === 'entfernen' && AKT) {
-      const v = AKT;
+    if (aktion === 'entfernen' && diesesVideo()) {
+      const v = diesesVideo();
       vFenster(`<h3>Von der Seite nehmen?</h3><p class="wer">${esc(v.titel)}</p>
-        <p>Das Video verschwindet für den Kunden. Drive, Mux und Kommentare bleiben. Zurück holt es „Videos hinzufügen“ mit demselben Drive Link.</p>
+        <p>${v.platzhalter ? 'Der Platzhalter verschwindet aus dem Link. Neu anlegen geht über „Platzhalter dazu“.'
+          : 'Das Video verschwindet für den Kunden. Drive, Mux und Kommentare bleiben. Zurück holt es „Videos hinzufügen“ mit demselben Drive Link.'}</p>
         <div class="knoepfe"><button type="button" data-zu>Abbrechen</button><button type="button" class="gefahr-knopf" data-v-entfernen>Von der Seite nehmen</button></div>`);
       vDialog.querySelector('[data-v-entfernen]').addEventListener('click', async e => {
         e.currentTarget.disabled = true;
@@ -2723,6 +3171,57 @@
         catch (err) { e.currentTarget.disabled = false; toast(err.message); }
       });
     }
+  }
+  // Posting Datum eines Videos oder Platzhalters (Pipeline): Tag und optional Uhrzeit, „Ohne Datum“ nimmt es weg
+  async function postingFenster(v) {
+    const t = postingTeile(v.posting);
+    vFenster(`<h3>Posting Datum</h3><p class="wer">${esc(v.titel)}</p>
+      <form id="v-posting"><div class="v-zwei">
+        <label class="v-feld"><span>Tag</span><input type="date" name="tag" value="${t ? t.tag : ''}"></label>
+        <label class="v-feld"><span>Uhrzeit (optional)</span><input type="time" name="uhr" step="900" value="${t && t.uhr ? t.uhr : ''}"></label></div>
+        <p class="klein">Ohne Uhrzeit steht nur der Tag auf der Seite.</p>
+        <button type="submit" class="kopieren" disabled>Speichern</button>
+        ${v.posting ? '<div class="knoepfe"><button type="button" data-posting-weg>Ohne Datum</button></div>' : ''}</form>`);
+    const f = $('v-posting'), wert = () => { const tag = f.elements.tag.value, uhr = f.elements.uhr.value; return tag ? (uhr ? `${tag}T${uhr}` : tag) : null; };
+    const knopf = f.querySelector('[type=submit]'), vorher = t ? (t.uhr ? `${t.tag}T${t.uhr}` : t.tag) : null;
+    f.addEventListener('input', () => { knopf.disabled = !f.elements.tag.value || wert() === vorher; });
+    const sichern = async posting => {
+      knopf.disabled = true; knopf.textContent = 'Speichert …';
+      try {
+        await adminApi(`projekt/${CODE}/video/${v.nr}`, { method: 'POST', body: { posting } });
+        v.posting = posting ? (posting.length === 10 ? posting + 'T00:00' : posting) : null;
+        vDialog.close(); toast(posting ? 'Posting ' + postingText(v.posting) : 'Posting Datum entfernt'); statusUeberall();
+      } catch (err) { knopf.disabled = false; knopf.textContent = 'Speichern'; toast(err.message); }
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); if (wert()) sichern(wert()); });
+    f.querySelector('[data-posting-weg]')?.addEventListener('click', () => sichern(null));
+    setTimeout(() => f.elements.tag.focus(), 60);
+  }
+  // Platzhalter dazu (Pipeline): eine Zeile pro Video, wahlweise gleich in eine Kategorie
+  function platzhalterFenster() {
+    const gruppen = (P.gruppen || []).filter(Boolean);
+    vFenster(`<h3>Platzhalter dazu</h3><p class="wer">${esc(P.titel)}</p>
+      <form id="v-platzhalter">
+        <label class="v-feld"><span>Videos aus der Timeline, eins pro Zeile</span><textarea name="titel" rows="6" maxlength="4000" required></textarea></label>
+        ${gruppen.length ? `<label class="v-feld"><span>Kategorie</span><select name="gruppe"><option value="">Ohne Kategorie</option>${gruppen.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label>` : ''}
+        <p class="klein">Platzhalter zeigen das StageView Zeichen, bis das fertige Video da ist.</p>
+        <button type="submit" class="kopieren" disabled>Dazu</button>
+      </form>`);
+    const f = $('v-platzhalter'), knopf = f.querySelector('[type=submit]');
+    const titel = () => f.elements.titel.value.split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 100);
+    f.addEventListener('input', () => { const n = titel().length; knopf.disabled = !n; knopf.textContent = n > 1 ? `${n} Platzhalter dazu` : 'Dazu'; });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const liste = titel(); if (!liste.length) return;
+      const gruppe = f.elements.gruppe ? f.elements.gruppe.value : '';
+      knopf.disabled = true; knopf.textContent = 'Legt an …';
+      try {
+        const d = await adminApi(`projekt/${CODE}/platzhalter`, { method: 'POST', body: { titel: liste, ...(gruppe ? { gruppe } : {}) } });
+        (d.videos || []).forEach(n => { if (!P.videos.some(v => v.nr === n.nr)) P.videos.push({ ...n, platzhalter: true, posting: n.posting || null }); });
+        if (gruppe && !(P.gruppen || []).includes(gruppe)) P.gruppen = [...(P.gruppen || []), gruppe];
+        vDialog.close(); toast(liste.length === 1 ? 'Platzhalter angelegt' : `${liste.length} Platzhalter angelegt`); uebersichtZeichnen();
+      } catch (err) { knopf.disabled = false; knopf.textContent = 'Dazu'; toast(err.message); }
+    });
+    setTimeout(() => f.elements.titel.focus(), 60);
   }
   // Auftrag (Videos hinzufügen, Drive abgleichen) verfolgen: Fortschritt im Fenster, Punkt am Knopf, am Ende Meldung und neu laden
   async function auftragFolgen(id, art) {

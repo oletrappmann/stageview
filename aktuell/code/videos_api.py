@@ -130,7 +130,17 @@ APNS_HOSTS = {"production": "https://api.push.apple.com", "sandbox": "https://ap
 CODE_RE = re.compile(r"^[a-z0-9]{6}$")
 DRIVE_RE = re.compile(r"^[A-Za-z0-9_-]{10,100}$")
 
-STATUS = ("zur-freigabe", "aenderung", "freigegeben")
+# Status pro Video (seit 10.12.2026, Ole: Freigabe Konzept „komplett entfernen“, nur noch 4 Stufen, setzen nur das Team).
+# Alte Werte aus der Datenbank und aus der älteren App werden beim Lesen und Schreiben umgerechnet, nichts wird umgeschrieben.
+STATUS = ("unbearbeitet", "bearbeitung", "freigabe", "online")
+STATUS_ALT = {"zur-freigabe": "freigabe", "freigegeben": "freigabe", "aenderung": "bearbeitung"}
+
+
+def status_neu(wert, platzhalter=False):
+    """Gespeicherter Wert → einer der 4 Stufen. Ohne Eintrag: Platzhalter unbearbeitet, Video zur Freigabe."""
+    if not wert:
+        return "unbearbeitet" if platzhalter else "freigabe"
+    return STATUS_ALT.get(wert, wert) if STATUS_ALT.get(wert, wert) in STATUS else "freigabe"
 PROJEKT_RE = re.compile(r"^(?:[a-z0-9-]+-)?[a-z0-9]{6}$")  # seit 13.11.2026 meist nur der Code
 MAX_TEXT, MAX_NAME, MAX_BODY = 2000, 60, 16_000
 SCHREIBEN_PRO_10_MIN = 60
@@ -479,12 +489,14 @@ def uebersicht():
         pj = lies_json(WEB / code / "projekt.json", None) if code and CODE_RE.match(code) else None
         videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "gruppe": v.get("gruppe"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
-                   "status": status.get((code, v["id"]), "zur-freigabe"), "offen": offen.get((code, v["id"]), 0),
-                   "kommentare": gesamt.get((code, v["id"]), 0)} for v in (pj or {}).get("videos", [])]
+                   "status": status_neu(status.get((code, v["id"])), v.get("platzhalter")), "offen": offen.get((code, v["id"]), 0),
+                   "kommentare": gesamt.get((code, v["id"]), 0), **({"platzhalter": True} if v.get("platzhalter") else {})}
+                  for v in (pj or {}).get("videos", [])]
         nr = {v["id"]: v["nr"] for v in videos}
         projekte.append({
             "schluessel": datei.stem, "code": code, "link": f"{BASIS_URL}/{code}" if pj else None,
-            "titel": d.get("titel") or datei.stem, "kunde": d.get("kunde", ""), "kunde_ordner": d.get("kunde_ordner") or "",
+            "titel": d.get("titel") or datei.stem, "art": "pipeline" if d.get("art") == "pipeline" else "galerie",
+            "kunde": d.get("kunde", ""), "kunde_ordner": d.get("kunde_ordner") or "",
             "firma": d.get("firma", ""), "hinweis": d.get("hinweis", ""), "darstellung": d.get("darstellung") or "abschnitte",
             "dreh": d.get("dreh"), "angelegt": d.get("angelegt"), "stand": (pj or {}).get("stand"), "letzte": letzte.get(code),
             "videos": videos, "gruppen": (pj or {}).get("gruppen") or [], "wartend": max(0, len(d.get("videos", [])) - len(videos)),
@@ -1106,7 +1118,12 @@ class Api(BaseHTTPRequestHandler):
             titel = sauber(d.get("titel"), 120)
             if not titel:
                 raise Fehler(400, "Titel fehlt")
-            args = ["neu", f"--titel={titel}", *quellen_args(d.get("quellen")), "--warten=45"]
+            platzhalter = [sauber(x, 120) for x in (d.get("platzhalter") or [])[:200] if isinstance(x, str) and sauber(x, 120)]
+            art = "pipeline" if d.get("art") == "pipeline" else "galerie"
+            quellen = quellen_args(d.get("quellen")) if d.get("quellen") else []
+            if not quellen and not (art == "pipeline" and platzhalter):
+                raise Fehler(400, "Drive Link fehlt" if art == "galerie" else "Mindestens ein Video aus der Timeline oder ein Drive Ordner")
+            args = ["neu", f"--titel={titel}", *quellen, "--warten=45", f"--art={art}", *(f"--platzhalter={x}" for x in platzhalter)]
             kunde = sauber(d.get("kunde"), 80)
             if kunde:
                 args.append(f"--kunde={kunde}")
@@ -1152,6 +1169,8 @@ class Api(BaseHTTPRequestHandler):
                 args.append(f"--kunde-id={d['kunde_id']}")
             if d.get("darstellung") in ("abschnitte", "youtube"):  # seit 17.11.2026
                 args.append(f"--darstellung={d['darstellung']}")
+            if d.get("art") in ("pipeline", "galerie"):  # seit 10.12.2026, löscht nie etwas
+                args.append(f"--art={d['art']}")
             for feld, laenge in (("titel", 120), ("kunde", 80), ("firma", 80), ("hinweis", 400)):
                 if feld in d:
                     wert = sauber(d.get(feld), laenge)
@@ -1200,12 +1219,34 @@ class Api(BaseHTTPRequestHandler):
             schluessel = next((s for s, c in lies_json(DATEN / "codes.json", {}).items() if c == code), "")
             projekt_titel = lies_json(DATEN / "projekte" / f"{schluessel}.json", {}).get("titel") or code
             return self.antwort(202, auftrag_starten("drive", projekt_titel, ["drive-abgleich", code, "--neue", "--warten=45"], code))
+        if rest[2:] == ["platzhalter"]:  # seit 10.12.2026: Platzhalter dazu (eine Zeile = ein Platzhalter)
+            titel = [sauber(x, 120) for x in (d.get("titel") or [])[:200] if isinstance(x, str) and sauber(x, 120)]
+            if not titel:
+                raise Fehler(400, "Titel fehlt")
+            args = ["platzhalter", code, "--json"]
+            gruppe = sauber(d.get("gruppe"), 60)
+            if gruppe:
+                args.append(f"--gruppe={gruppe}")
+            ausgabe = stageview(*args, "--", *titel, zeit=180)
+            try:
+                neu = json.loads(ausgabe.strip().splitlines()[-1])
+            except Exception:
+                neu = []
+            return self.antwort(200, {"ok": True, "videos": neu})
         if rest[2:3] == ["video"] and len(rest) >= 4 and rest[3].isdigit():
             if len(rest) == 4:
-                titel = sauber(d.get("titel"), 120)
-                if not titel:
-                    raise Fehler(400, "Titel darf nicht leer sein")
-                stageview("titel", code, rest[3], f"--titel={titel}")
+                if "titel" in d:
+                    titel = sauber(d.get("titel"), 120)
+                    if not titel:
+                        raise Fehler(400, "Titel darf nicht leer sein")
+                    stageview("titel", code, rest[3], f"--titel={titel}")
+                if "posting" in d:  # seit 10.12.2026: Posting Datum von Hand (null = weg)
+                    wert = str(d.get("posting") or "").strip()
+                    if wert and not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?", wert):
+                        raise Fehler(400, "Datum bitte als 2026-12-14")
+                    stageview("posting", code, rest[3], wert or "weg")
+                if "titel" not in d and "posting" not in d:
+                    raise Fehler(400, "Nichts zu ändern")
                 return self.antwort(200, {"ok": True})
             if rest[4:] == ["entfernen"]:
                 stageview("entfernen", code, rest[3])
@@ -1219,7 +1260,7 @@ class Api(BaseHTTPRequestHandler):
             st = con.execute("SELECT video, wert, von, am FROM status WHERE projekt=?", (projekt,)).fetchall()
         return {
             "kommentare": [als_dict(r, autor, team) for r in ks],
-            "status": {r["video"]: {"wert": r["wert"], "von": r["von"], "am": r["am"]} for r in st},
+            "status": {r["video"]: {"wert": status_neu(r["wert"]), "von": r["von"], "am": r["am"]} for r in st},
             "team": team,
             "jetzt": jetzt(),
         }
@@ -1331,13 +1372,16 @@ class Api(BaseHTTPRequestHandler):
             paare = [(str(e.get("video") or ""), e.get("status")) for e in mehrere]
         else:
             raise Fehler(400, "Liste der Freigaben ungültig")
+        if not team:  # seit 10.12.2026 setzen nur noch angemeldete Team Leute den Status, Kunden sehen ihn nur
+            raise Fehler(403, "Den Status ändert Stagecraft")
+        paare = [(video, STATUS_ALT.get(wert, wert)) for video, wert in paare]  # ältere App schickt noch die alten Werte
         if any(video not in ids or wert not in STATUS for video, wert in paare):
             raise Fehler(400, "Video oder Status unbekannt")
         am = jetzt()
         with db() as con:  # alles in einer Transaktion: ganz oder gar nicht
             alt = {r["video"]: r["wert"] for r in con.execute("SELECT video, wert FROM status WHERE projekt=?", (projekt,))}
             for video, wert in dict(paare).items():
-                if mehrere is not None and alt.get(video, "zur-freigabe") == wert:
+                if mehrere is not None and alt.get(video) and status_neu(alt.get(video)) == wert:
                     continue  # schon so, kein Eintrag im Verlauf
                 con.execute("INSERT INTO status (projekt, video, wert, von, am) VALUES (?,?,?,?,?) "
                             "ON CONFLICT(projekt, video) DO UPDATE SET wert=excluded.wert, von=excluded.von, am=excluded.am",

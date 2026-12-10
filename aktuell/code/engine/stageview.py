@@ -18,6 +18,12 @@ Daten (nur auf VPS 2, ~/.hermes/data/stageview/):
 Schlüssel: Mux in ~/.hermes/stageview.env (MUX_TOKEN_ID, MUX_TOKEN_SECRET), Team Schlüssel für Kommentare in
 ~/.hermes/videos-api.env. Google Drive über das Konto des Agents ($HERMES_HOME/google_token.json).
 
+Pipeline Link und Galerie Link (seit 10.12.2026): `art` am Projekt ("pipeline" oder "galerie", fehlt = galerie). Pipeline Links
+haben Platzhalter (Einträge in videos mit platzhalter: true und eigener id „p-…“, ohne Drive Datei), 4 Status pro Video und ein
+Posting Datum. Befehle `platzhalter`, `posting`, `projekt --art`, `neu --art pipeline --platzhalter …`. Kommt im Drive eine Datei mit
+demselben Namen wie ein Platzhalter (Version wie .v2 egal), nimmt sie beim Drive Abgleich dessen Platz ein (Nummer, Status, Posting,
+Kommentare). Die Art zu wechseln löscht nie etwas.
+
 Wartungsarbeiten (seit 10.12.2026): `stageview wartung an|aus|status` sperrt Admin Dashboard und StageView App für alle
 außer Ole (StageView sperren, Wartung, Wartungsmodus, Wartungsseite, gesperrt, nur Ole, wieder freigeben, entsperren).
 Kundenseiten laufen weiter. Datei ~/.hermes/data/stageview/wartung.json, gelesen vom Dienst videos-api.
@@ -696,6 +702,10 @@ def videos_aufnehmen(projekt, eintraege):
     da = {v.get("drive") for v in projekt["videos"]}
     neu = 0
     for e in eintraege:
+        if e.get("platzhalter") and e.get("id"):  # Platzhalter (seit 10.12.2026), ohne Drive Datei
+            projekt["videos"].append({k: v for k, v in e.items() if v not in (None, "")})
+            neu += 1
+            continue
         if e.get("drive") and e["drive"] not in da:
             projekt["videos"].append({k: v for k, v in e.items() if v not in (None, "")})
             da.add(e["drive"])
@@ -859,9 +869,20 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
                 except Exception:
                     pass
             schl = v["drive"]
-            daten = {"playback_id": pid, "dauer": round(a.get("duration") or 0, 1), "fps": bildrate(a),
+            # Version und zuletzt aktualisiert (seit 10.12.2026, Galerie Liste): Version aus dem Dateinamen („Reel.v2“), sonst
+            # Zahl der Fassungen; aktualisiert = wann die laufende Fassung zu Mux kam
+            vn = re.search(r"[\s._-]v(\d{1,3})$", re.sub(r"\.(mp4|mov|m4v|webm)$", "", (v.get("datei") or "").strip(), flags=re.I), re.I)
+            try:
+                akt = datetime.fromtimestamp(int(a.get("created_at")), timezone.utc).isoformat(timespec="seconds")
+            except (TypeError, ValueError):
+                akt = None
+            daten = {"version": int(vn.group(1)) if vn else len(v.get("vorher") or []) + 1, **({"aktualisiert": akt} if akt else {}),
+                     "playback_id": pid, "dauer": round(a.get("duration") or 0, 1), "fps": bildrate(a),
                      "seitenverhaeltnis": seitenverhaeltnis(a.get("aspect_ratio", "9:16")), "groesse": v.get("groesse"),
                      "download": DRIVE_DL.format(v["drive"]), "drive": f"https://drive.google.com/file/d/{v['drive']}/view"}
+        elif v.get("platzhalter"):  # Platzhalter eines Pipeline Links (seit 10.12.2026): eigene id, kein Video, kein Download
+            schl = v["id"]
+            daten = {"platzhalter": True}
         else:  # feste Videos ohne Drive (z.B. öffentliche Mux Beispielvideos auf Vorschau Seiten), eigene id hält Kommentare fest
             schl = v.get("id") or v["playback_id"]
             daten = {k: v.get(k) for k in ("playback_id", "dauer", "seitenverhaeltnis", "groesse", "download", "drive")}
@@ -878,7 +899,8 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
     if groessen_neu:
         schreiben_json(projekt_datei(schluessel), projekt)
     pj = {"stand": stand, "titel": projekt["titel"], "kunde": projekt.get("kunde", ""), "firma": projekt.get("firma", ""),
-          "dreh": projekt.get("dreh"), "videos": eintraege, "seite": version}
+          "dreh": projekt.get("dreh"), "art": "pipeline" if projekt.get("art") == "pipeline" else "galerie",
+          "videos": eintraege, "seite": version}
     if projekt.get("hinweis"):
         pj["hinweis"] = projekt["hinweis"]
     benutzt = [g for g in gruppen if any(e.get("gruppe") == g for e in eintraege)]
@@ -890,7 +912,8 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
     schreiben_json(ordner / "projekt.json", pj)
     wer = " · ".join(x for x in (pj["kunde"], pj["firma"]) if x)
     logo_v = hashlib.sha1((SEITE / LOGO_VORSCHAU).read_bytes()).hexdigest()[:8]
-    bild = vorschaubild(eintraege[0]) if len(eintraege) == 1 else (f"{BASIS_URL}/{LOGO_VORSCHAU}?v={logo_v}", 1200, 630)
+    logo_bild = (f"{BASIS_URL}/{LOGO_VORSCHAU}?v={logo_v}", 1200, 630)
+    bild = vorschaubild(eintraege[0]) if len(eintraege) == 1 and eintraege[0].get("playback_id") else logo_bild
     anzahl = "1 Video" if len(eintraege) == 1 else f"{len(eintraege)} Videos"
     schreiben(ordner / "index.html", seite.replace("<!--KOPF-->", kopf_html(pj["titel"], " · ".join(x for x in (wer, anzahl) if x),
                                                                           bild[0], f"{BASIS_URL}/{code}", *bild[1:])))
@@ -898,7 +921,7 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
         if alt.is_dir() and alt.name.isdigit():
             shutil.rmtree(alt)
     for v in eintraege:
-        url, b, h = vorschaubild(v)
+        url, b, h = vorschaubild(v) if v.get("playback_id") else logo_bild
         k = kopf_html(f"{v['titel']} · {pj['titel']}", " · ".join(x for x in (wer, dauer_text(v.get("dauer"))) if x),
                       url, f"{BASIS_URL}/{code}/{v['nr']}", b, h)
         schreiben(ordner / str(v["nr"]) / "index.html", seite.replace("<!--KOPF-->", k))
@@ -915,6 +938,10 @@ def bauen(nur=None, assets=None):
         ziel = WEB / datei
         if not ziel.exists() or ziel.read_bytes() != quelle:
             schreiben(ziel, quelle)
+    for f in sorted((SEITE / "schrift").glob("*.woff2")):  # Inter für den Glas Look (seit 10.12.2026), nginx liefert /schrift/*.woff2
+        ziel = WEB / "schrift" / f.name
+        if not ziel.exists() or ziel.read_bytes() != f.read_bytes():
+            schreiben(ziel, f.read_bytes())
     admin_bauen()
     raus = {}
     for s, p in alle_projekte().items():
@@ -949,7 +976,15 @@ def projekt_json(code):
     return lesen_json(WEB / code / "projekt.json", None) or fehler(f"keine Seite für {code}")
 
 
-STATUS = {"zur-freigabe": "Zur Freigabe", "aenderung": "Änderung gewünscht", "freigegeben": "Freigegeben"}
+STATUS = {"unbearbeitet": "Unbearbeitet", "bearbeitung": "In Bearbeitung", "freigabe": "Zur Freigabe", "online": "Online"}
+STATUS_ALT = {"zur-freigabe": "freigabe", "freigegeben": "freigabe", "aenderung": "bearbeitung"}
+
+
+def status_von(d, v):
+    """Status eines Videos aus der Antwort des Kommentar Dienstes (rechnet alte Werte um, Platzhalter ohne Eintrag: unbearbeitet)."""
+    w = ((d.get("status") or {}).get(v["id"]) or {}).get("wert")
+    w = STATUS_ALT.get(w, w)
+    return w if w in STATUS else ("unbearbeitet" if v.get("platzhalter") else "freigabe")
 
 
 # ---------------------------------------------------------------- Karten für die TESS App (seit 16.11.2026)
@@ -960,6 +995,8 @@ def karte_drucken(daten):
 
 
 def mux_bild(v, breite, hoehe):
+    if not v.get("playback_id"):  # Platzhalter: StageView Vorschaubild
+        return f"{BASIS_URL}/{LOGO_VORSCHAU}"
     t = min(2, float(v.get("dauer") or 4) / 2)
     return f"https://image.mux.com/{v['playback_id']}/thumbnail.jpg?width={breite}&height={hoehe}&fit_mode=smartcrop&time={t:g}"
 
@@ -988,12 +1025,12 @@ def link_karte(p, code, mit_videos):
     for k in d.get("kommentare") or []:
         if not k.get("antwort_auf") and not k.get("erledigt"):
             offen[k["video"]] = offen.get(k["video"], 0) + 1
-    werte = [((d.get("status") or {}).get(v["id"]) or {}).get("wert", "zur-freigabe") for v in vids]
+    werte = [status_von(d, v) for v in vids]
     hoch = sum(ist_hoch(v) for v in vids) * 2 > len(vids)
     bilder = [mux_bild(v, 180, 320) for v in vids[:4]] if hoch and len(vids) > 1 else [mux_bild(vids[0], 640, 360)] if vids else []
     eintrag = {"titel": p.get("titel") or "", "kunde": p.get("kunde") or "", "link": f"{BASIS_URL}/{code}", "bilder": bilder,
-               "format": "hoch" if hoch else "quer", "videos": len(vids), "freigegeben": werte.count("freigegeben"),
-               "aenderung": werte.count("aenderung"), "offen": sum(offen.values()), "datum": kurzdatum(p.get("angelegt"))}
+               "format": "hoch" if hoch else "quer", "videos": len(vids), "freigegeben": werte.count("online"),
+               "aenderung": werte.count("bearbeitung"), "offen": sum(offen.values()), "datum": kurzdatum(p.get("angelegt"))}
     videos = [{"nr": v["nr"], "titel": v["titel"], "link": f"{BASIS_URL}/{code}/{v['nr']}",
                "bild": mux_bild(v, 90, 160) if ist_hoch(v) else mux_bild(v, 160, 90), "format": "hoch" if ist_hoch(v) else "quer",
                "status": w, "offen": offen.get(v["id"], 0)} for v, w in zip(vids, werte)] if mit_videos and len(vids) > 1 else []
@@ -1412,16 +1449,25 @@ def eintraege_aus(args):
     return eintraege
 
 
+def platzhalter_eintraege(titel, gruppe=None):
+    """Neue Platzhalter (seit 10.12.2026): eigene feste id, ohne Drive Datei. Leere Zeilen fallen weg."""
+    return [{"id": "p-" + secrets.token_hex(5), "titel": x.strip()[:120], "platzhalter": True, **({"gruppe": gruppe} if gruppe else {})}
+            for x in titel or [] if x and x.strip()]
+
+
 def b_neu(a):
-    eintraege = eintraege_aus(a)
-    if not eintraege:
-        fehler("keine Videos gefunden (--ordner oder --video angeben)")
+    platzhalter = platzhalter_eintraege(getattr(a, "platzhalter", None))
+    eintraege = eintraege_aus(a) if (a.ordner or a.video or getattr(a, "quelle", None)) else []
+    if not eintraege and not platzhalter:
+        fehler("keine Videos gefunden (--ordner oder --video angeben, beim Pipeline Link geht auch nur --platzhalter)")
+    eintraege += platzhalter
     k = kunde_finden(a.kunde) if a.kunde else {"name": "Stagecraft", "firma": "", "ordner": "stagecraft"}
     titel = a.titel
     schluessel = a.schluessel or f"{k['ordner']}-{slug(titel)}"
     projekt_anlegen(schluessel, {"titel": titel, "kunde": a.anzeige or k["name"], "firma": a.firma if a.firma is not None else k.get("firma", ""),
                                  "kunde_ordner": k["ordner"], "dreh": a.dreh, "hinweis": a.hinweis,
                                  "darstellung": "youtube" if a.darstellung == "youtube" else None,
+                                 "art": "pipeline" if getattr(a, "art", None) == "pipeline" or (platzhalter and not getattr(a, "art", None)) else None,
                                  "quellen": quellen_aus(a)}, eintraege, a.warten)
 
 
@@ -1584,6 +1630,33 @@ def zeitpunkt(iso):
         return None
 
 
+def kern_ohne_version(name):
+    """Wie name_kern, dazu ohne Versionsangabe am Ende („Reel 3.v2“, „Reel 3 V2“, „Reel 3_v10“ = „reel 3“), für Platzhalter."""
+    return re.sub(r"[\s._-]*v\d{1,3}$", "", name_kern(name)).strip(" ._-")
+
+
+def platzhalter_paare(p, kandidaten):
+    """Neue Drive Videos, die zu einem Platzhalter passen (gleicher Name ohne Version, Ole 10.12.2026: „eine Fassung mit gleichem
+    Namen ersetzt den Platzhalter“). Nur eindeutige Paare, sonst bleibt alles, wie es ist."""
+    plz = [v for v in p.get("videos", []) if v.get("platzhalter") and v.get("id")]
+    if not plz or not kandidaten:
+        return []
+    def kerne_p(v):
+        return {k for k in (kern_ohne_version(v.get("titel")), kern_ohne_version(v.get("datei"))) if k}
+    def kerne_k(k):
+        return {x for x in (kern_ohne_version(k.get("datei")), kern_ohne_version(k.get("titel"))) if x}
+    paare = []
+    for k in kandidaten:
+        treffer = [v for v in plz if kerne_p(v) & kerne_k(k)]
+        if len(treffer) != 1:
+            continue
+        v = treffer[0]
+        if sum(1 for k2 in kandidaten if kerne_p(v) & kerne_k(k2)) != 1 or any(v is pv for pv, _ in paare):
+            continue
+        paare.append((v, k))
+    return paare
+
+
 def name_kern(name):
     """Dateiname zum Vergleichen: ohne Video Endung, klein, Leerzeichen zusammengefasst („Reel 3.MOV“ = „reel 3“)."""
     n = unicodedata.normalize("NFC", str(name or "")).strip().lower()
@@ -1604,7 +1677,7 @@ def neue_fassung_melden(code, video, alt=None, still=False):
         return None
 
 
-def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
+def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_platzhalter=False):
     """Gleicht einen Link mit dem Drive ab. Gibt {weg, zurueck, neu, ersetzt, fertig, hinweis} mit Titeln zurück.
 
     Neue Fassung (seit 25.11.2026, Ole: „wenn das alte Video mit einem neuen Video mit dem selben Namen replaced wurde, erkennt das
@@ -1623,7 +1696,11 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
         return raus
     vids = [v for v in p.get("videos", []) if v.get("drive")]
     ausgeblendet = [w for w in p.get("drive_weg") or [] if w.get("drive")]
-    if not vids and not ausgeblendet and not neue:
+    # Cron (seit 10.12.2026): Pipeline Links mit offenen Platzhaltern schauen auch ohne --neue nach Dateien mit deren Namen, alles
+    # andere Neue bleibt wie bisher dem Knopf „Drive abgleichen“ vorbehalten
+    nur_platzhalter = nur_platzhalter and not neue and p.get("art") == "pipeline" and bool(p.get("quellen")) \
+        and any(v.get("platzhalter") for v in p.get("videos", []))
+    if not vids and not ausgeblendet and not neue and not nur_platzhalter:
         return raus
     bekannte_ordner = {v["ordner"] for v in vids + ausgeblendet if v.get("ordner")} | {q["ordner"] for q in p.get("quellen") or []}
 
@@ -1681,7 +1758,7 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
             nachtrag[v["drive"]] = werte
 
     kandidaten = []
-    if neue:
+    if neue or nur_platzhalter:
         if p.get("quellen"):  # gewählte Ordner: alles Neue darin, wie beim Anlegen (Unterordner, Kategorien)
             for q in p["quellen"]:
                 ns = argparse.Namespace(ordner=[q["ordner"]], video=None, quelle=None, unterordner=q.get("tief"),
@@ -1746,6 +1823,8 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
     ersetzt_ids = {v["drive"] for v, _, _ in paare}
     weg = [v for v in weg if v["drive"] not in ersetzt_ids]
     kandidaten = [k for k in kandidaten if k["drive"] not in {k2["drive"] for _, k2, _ in paare}]
+    platz = platzhalter_paare(p, kandidaten)  # seit 10.12.2026: neue Datei mit dem Namen eines Platzhalters nimmt dessen Platz ein
+    kandidaten = [k for k in kandidaten if k["drive"] not in {k2["drive"] for _, k2 in platz}] if neue else []
     if vids and weg and len(weg) == len(vids):
         raus["hinweis"] = (f"Alle {len(vids)} Videos fehlen im Drive (Papierkorb oder kein Zugriff). Die Seite bleibt, wie sie ist, "
                            "bitte prüfen, ob das so gewollt ist")
@@ -1767,11 +1846,11 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
 
     titel = lambda v: v.get("titel") or v["drive"]
     raus.update(weg=[titel(v) for v in weg], zurueck=[titel(w) for w in zurueck], neu=[k["titel"] for k in kandidaten],
-                ersetzt=[titel(v) for v in neu_inhalt] + [titel(v) for v, _, _ in paare],
+                ersetzt=[titel(v) for v in neu_inhalt] + [titel(v) for v, _, _ in paare] + [v.get("titel") or "" for v, _ in platz],
                 fertig=[titel(v) for v in vids if v["drive"] in fertig_ids])
     # Hinweis am Link merken (App und Dashboard zeigen ihn), ins Protokoll nur, wenn er neu ist
     raus["hinweis_neu"] = bool(raus["hinweis"]) and raus["hinweis"] != p.get("drive_hinweis")
-    etwas = weg or zurueck or kandidaten or ordner_neu or nachtrag or neu_inhalt or paare or fertig_ids or fehl_ids
+    etwas = weg or zurueck or kandidaten or ordner_neu or nachtrag or neu_inhalt or paare or fertig_ids or fehl_ids or platz
     if not trocken and raus["hinweis"] != p.get("drive_hinweis") and not etwas:
         with Sperre():
             p = lesen_json(projekt_datei(s), {})
@@ -1880,8 +1959,19 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
         else:
             p.pop("drive_weg", None)
         videos_aufnehmen(p, kandidaten)
+        platz_ok = []  # Platzhalter → Video an derselben Stelle, Nummer, Titel, Kategorie und Posting bleiben
+        for pv, k in platz:
+            i = next((j for j, v in enumerate(p["videos"]) if v.get("id") == pv["id"] and v.get("platzhalter")), None)
+            if i is None or k["drive"] in {v.get("drive") for v in p["videos"]}:
+                continue
+            alt = p["videos"][i]
+            p["videos"][i] = {**{x: k[x] for x in ("drive", "groesse", "ordner", "datei", "md5") if k.get(x)},
+                              **{x: alt[x] for x in ("titel", "gruppe", "posting", "slug") if alt.get(x)}}
+            if alt["id"] in feste and k["drive"] not in feste:
+                feste[k["drive"]] = feste.pop(alt["id"])
+            platz_ok.append((alt["id"], k["drive"], alt.get("titel") or ""))
         schreiben_json(projekt_datei(s), p)
-        if ersatz:
+        if ersatz or platz_ok:
             schreiben_json(DATEN / "nummern.json", alle_nr)
     for aid in doppelt:  # nur, was dieser Lauf eben selbst angelegt hat und nirgends steckt
         try:
@@ -1891,13 +1981,16 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
     raus["ersetzt"] = [titel(v) for v in neu_inhalt if v["drive"] in inhalt_ok] + [titel(v) for v, _, _ in paare if v["drive"] in ersatz]
     for did in inhalt_ok:
         neue_fassung_melden(code, did)
-    neu_bauen = weg_ids or zurueck or kandidaten or ersatz or inhalt_ok or fertig_ids
+    for alt_id, neu_id, _ in platz_ok:  # Kommentare, Status und Verlauf vom Platzhalter auf das Video
+        neue_fassung_melden(code, neu_id, alt=alt_id)
+    raus["ersetzt"] += [t for _, _, t in platz_ok]
+    neu_bauen = weg_ids or zurueck or kandidaten or ersatz or inhalt_ok or fertig_ids or platz_ok
     if ersatz:  # sofort bauen: die Kommentare hängen schon an der neuen Datei, die Seite spielt bis Mux fertig ist die alte
         with Sperre():
             bauen(s)
         for alt, neu in umgezogen:  # was in den Sekunden dazwischen noch an der alten Datei landete
             neue_fassung_melden(code, neu, alt=alt, still=True)
-    if kandidaten:
+    if kandidaten or platz_ok:
         nach_mux(p, warten)
     offen_ids = [a for d, a in hochgeladen.items() if a not in doppelt and (d in inhalt_ok or d in {k["drive"] for k in ersatz.values()})]
     if offen_ids and warten:
@@ -1916,6 +2009,11 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False):
             ergebnis = bauen(s)
         if not leise:
             melden(ergebnis)
+    for _, neu_id, t in platz_ok:  # das Video ist da: Zur Freigabe (Status setzt nur das Team, hier mit dem Team Schlüssel)
+        try:
+            api(code, "status", "POST", {"eintraege": [{"video": neu_id, "status": "freigabe"}], "name": "Stagecraft"})
+        except SystemExit:
+            print(f"  Hinweis: Status von {t} nicht gesetzt", flush=True)
     return raus
 
 
@@ -2006,7 +2104,7 @@ def b_drive_abgleich(a):
     summe = {"weg": 0, "zurueck": 0, "neu": 0, "ersetzt": 0}
     for s in liste:
         try:
-            r = drive_abgleich(s, neue=a.neue and not a.alle, trocken=a.trocken, warten=a.warten, leise=a.alle)
+            r = drive_abgleich(s, neue=a.neue and not a.alle, trocken=a.trocken, warten=a.warten, leise=a.alle, nur_platzhalter=a.alle)
         except (SystemExit, Exception) as e:  # ein Link mit Fehler hält die anderen nicht auf
             if not a.alle:
                 raise
@@ -2287,6 +2385,11 @@ def b_projekt_titel(a):
             wert = getattr(a, feld)
             if wert is not None:
                 p[feld] = wert
+        if getattr(a, "art", None):  # seit 10.12.2026: nur das Feld, Platzhalter, Status und Posting bleiben immer gespeichert
+            if a.art == "pipeline":
+                p["art"] = "pipeline"
+            else:
+                p.pop("art", None)
         if getattr(a, "darstellung", None):  # seit 17.11.2026: abschnitte (Standard) oder youtube (Langvideo groß, Shorts daneben)
             if a.darstellung == "youtube":
                 p["darstellung"] = "youtube"
@@ -2294,6 +2397,65 @@ def b_projekt_titel(a):
                 p.pop("darstellung", None)
         schreiben_json(projekt_datei(s), p)
         melden(bauen(s))
+
+
+def b_platzhalter(a):
+    """Platzhalter dazu (seit 10.12.2026, Ole: „Platzhalter dazu“ im Dashboard, eine Zeile pro Video aus der Timeline)."""
+    s = schluessel_fuer(a.projekt)
+    neu = platzhalter_eintraege(a.titel, (a.gruppe or "").strip() or None)
+    if not neu:
+        fehler("Titel fehlt")
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        if neu[0].get("gruppe") and neu[0]["gruppe"] not in (p.get("gruppen") or []):
+            p["gruppen"] = (p.get("gruppen") or []) + [neu[0]["gruppe"]]
+        videos_aufnehmen(p, neu)
+        schreiben_json(projekt_datei(s), p)
+        ergebnis = bauen(s)
+    code = code_fuer(s, False)
+    pj = lesen_json(WEB / code / "projekt.json", {})
+    ids = {e["id"] for e in neu}
+    eintraege = [{**v, "status": "unbearbeitet", "offen": 0, "kommentare": 0} for v in pj.get("videos", []) if v["id"] in ids]
+    if a.json:
+        print(json.dumps(eintraege, ensure_ascii=False))
+    else:
+        melden(ergebnis)
+        for v in eintraege:
+            print(f"  Platzhalter {v['nr']}: {v['titel']}  {BASIS_URL}/{code}/{v['nr']}")
+
+
+def b_posting(a):
+    """Posting Datum von Hand (seit 10.12.2026). Nur Datum = 00:00, gilt dann als Tag ohne Uhrzeit."""
+    s = schluessel_fuer(a.projekt)
+    code = code_fuer(s, False)
+    pj = projekt_json(code)
+    ziel = next((v for v in pj["videos"] if str(v["nr"]) == str(a.nr)), None) or fehler(f"Video {a.nr} nicht im Projekt")
+    wert = None
+    if a.datum not in ("weg", "-", ""):
+        m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?", a.datum.strip())
+        if not m:
+            m2 = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?", a.datum.strip())
+            if not m2:
+                fehler("Datum bitte als 2026-12-14, 2026-12-14T18:00 oder 14.12.2026")
+            t, mo, j, h, mi = m2.groups()
+            wert = f"{j}-{int(mo):02d}-{int(t):02d}T{int(h or 0):02d}:{mi or '00'}"
+        else:
+            wert = f"{m.group(1)}T{m.group(2) or '00'}:{m.group(3) or '00'}"
+        try:
+            datetime.strptime(wert, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            fehler("Dieses Datum gibt es nicht")
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        for v in p["videos"]:
+            if (v.get("drive") or v.get("id") or v.get("playback_id")) == ziel["id"]:
+                if wert:
+                    v["posting"] = wert
+                else:
+                    v.pop("posting", None)
+        schreiben_json(projekt_datei(s), p)
+        melden(bauen(s))
+    print(f"{ziel['titel']}: Posting {wert[8:10] + '.' + wert[5:7] + '.' + wert[:4] + ('' if wert.endswith('T00:00') else ' ' + wert[11:]) if wert else 'entfernt'}")
 
 
 def b_offline(a):
@@ -2532,13 +2694,13 @@ def b_status(a):
             offen[k["video"]] = offen.get(k["video"], 0) + 1
     zaehl = {}
     for v in pj["videos"]:
-        st = (d["status"].get(v["id"]) or {}).get("wert", "zur-freigabe")
+        st = status_von(d, v)
         zaehl[st] = zaehl.get(st, 0) + 1
         von = (d["status"].get(v["id"]) or {}).get("von")
         n_offen = offen.get(v["id"], 0)
         extra = (f"  ({von})" if von else "") + (f"  · {n_offen} offene Kommentare" if n_offen else "")
-        print(f"  {v['nr']:>3}  {STATUS[st]:<20} {v['titel']}{extra}")
-    print(f"\n{zaehl.get('freigegeben', 0)} von {len(pj['videos'])} freigegeben, {zaehl.get('aenderung', 0)} mit Änderung, {sum(offen.values())} offene Kommentare")
+        print(f"  {v['nr']:>3}  {STATUS[st]:<16} {v['titel']}{'  (Platzhalter)' if v.get('platzhalter') else ''}{extra}")
+    print("\n" + ", ".join(f"{zaehl[k]} {STATUS[k]}" for k in STATUS if zaehl.get(k)) + f", {sum(offen.values())} offene Kommentare")
 
 
 def b_freigabe(a):
@@ -2698,6 +2860,8 @@ def main():
     p.add_argument("--anzeige", help="Name oben auf der Seite, falls anders als im Kundenregister")
     p.add_argument("--firma"); p.add_argument("--dreh", help="Drehtag JJJJ-MM-TT"); p.add_argument("--hinweis")
     p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
+    p.add_argument("--art", choices=["pipeline", "galerie"], help="Pipeline Link (Platzhalter, Status, Posting) oder Galerie Link (Standard)")
+    p.add_argument("--platzhalter", action="append", help="ein Platzhalter pro Angabe (Titel aus der Timeline), mehrfach möglich")
     p.add_argument("--schluessel"); quellen(p); p.set_defaults(f=b_neu)
 
     p = sub.add_parser("content-day", help="Projekt für einen Content Day aus dem Content Brain (Standard: der letzte)")
@@ -2749,7 +2913,13 @@ def main():
         p.add_argument("--" + feld)
     p.add_argument("--kunde-id", dest="kunde_id", help="Kunde aus `stageview kunden` zuteilen")
     p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
+    p.add_argument("--art", choices=["pipeline", "galerie"], help="Pipeline Link oder Galerie Link (löscht nie etwas)")
     p.set_defaults(f=b_projekt_titel)
+    p = sub.add_parser("platzhalter", help="Platzhalter zu einem Link (Pipeline): ein Titel pro Angabe")
+    p.add_argument("projekt"); p.add_argument("titel", nargs="+"); p.add_argument("--gruppe", help="Kategorie")
+    p.add_argument("--json", action="store_true", help="neue Einträge als JSON (für das Dashboard)"); p.set_defaults(f=b_platzhalter)
+    p = sub.add_parser("posting", help="Posting Datum eines Videos setzen (2026-12-14 oder 2026-12-14T18:00) oder mit weg entfernen")
+    p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("datum"); p.set_defaults(f=b_posting)
     sub.add_parser("kunden", help="alle Kunden in StageView mit Zahl der Links").set_defaults(f=b_kunden)
     p = sub.add_parser("kunde-neu", help="neuen Kunden anlegen (nur in StageView, nicht im Content Brain)"); p.add_argument("name"); p.add_argument("--firma")
     p.set_defaults(f=b_kunde_neu)
@@ -2806,7 +2976,7 @@ def main():
     p.set_defaults(f=b_loeschen)
     p = sub.add_parser("status", help="Freigabe Stand aller Videos"); p.add_argument("projekt")
     p.add_argument("--karte", action="store_true", help="als Karte für die TESS App"); p.set_defaults(f=b_status)
-    p = sub.add_parser("freigabe", help="Status eines Videos setzen"); p.add_argument("projekt"); p.add_argument("nr")
+    p = sub.add_parser("freigabe", help="Status eines Videos setzen: unbearbeitet, bearbeitung, freigabe, online (seit 10.12.2026)"); p.add_argument("projekt"); p.add_argument("nr")
     p.add_argument("status", choices=list(STATUS)); p.add_argument("--als", default="Stagecraft"); p.set_defaults(f=b_freigabe)
 
     d = sub.add_parser("drive", help="Google Drive (auch geteilte Ablagen)").add_subparsers(dest="drive_befehl", required=True)
