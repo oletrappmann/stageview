@@ -62,13 +62,16 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if store.signedIn {
+            if store.signedIn, let text = store.maintenance {
+                MaintenanceView(text: text).transition(.opacity)
+            } else if store.signedIn {
                 MainView().transition(.opacity)
             } else {
                 LoginView().transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.35), value: store.signedIn)
+        .animation(.easeOut(duration: 0.35), value: store.maintenance)
         // Links von videos.stagecraft.media (Universal Link) und stageview:// öffnen in der App
         .onOpenURL { store.open($0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
@@ -108,6 +111,7 @@ struct MainView: View {
             path = route
             store.jump = nil
         }
+        .sheet(item: $store.placeholder) { PlaceholderSheet(ref: $0) }
         .sheet(item: $store.driveFolders) { request in DriveFoldersSheet(request: request).presentationDetents([.height(CGFloat(128 + 78 * request.folders.count)), .large]) }
         .fullScreenCover(item: $store.playing) { request in
             PlayerScreen(request: request)
@@ -135,6 +139,47 @@ struct MainView: View {
             Demo.start()
         }
         #endif
+    }
+}
+
+/// Wartungsarbeiten (seit 10.12.2026, `stageview wartung an`): wie die Karte im Dashboard. Die App fragt weiter alle 30 s nach und
+/// geht von selbst weiter, sobald Ole die Wartung ausschaltet
+struct MaintenanceView: View {
+    let text: String
+    @State private var store = Store.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            Image(systemName: "wrench.adjustable")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Color(UIColor(hex: 0xD9C3A5)))
+                .frame(width: 64, height: 64)
+                .background(Palette.surface, in: Circle())
+                .padding(.bottom, 22)
+            Text("Wartungsarbeiten").font(.system(size: 28, weight: .bold)).tracking(-0.6).foregroundStyle(Palette.text)
+                .padding(.bottom, 12)
+            Text(text.isEmpty ? "StageView wird gerade überarbeitet. Gleich geht es weiter." : text)
+                .font(.system(size: 16)).foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+                .padding(.bottom, 28)
+            Button {
+                Haptics.select()
+                Task { await store.signOut(); store.maintenance = nil }
+            } label: {
+                Text("Mit anderem Konto anmelden").font(.system(size: 14)).foregroundStyle(Palette.muted).underline()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("wartung-anders")
+            Spacer()
+            MadeByStagecraft().padding(.bottom, 20)
+        }
+        .padding(.horizontal, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(alignment: .top) { HeroGlow().frame(height: 440).offset(y: -150).opacity(0.6) }
+        .background(Palette.canvas.ignoresSafeArea())
+        .accessibilityIdentifier("wartung")
     }
 }
 
@@ -193,6 +238,8 @@ extension Store {
     /// Kommentar hervorgehoben, Video steht an der Stelle)
     func play(_ project: Project, _ video: Video, at time: Double? = nil, source: String?, comment: Int? = nil) {
         guard project.code != nil else { return }
+        // Platzhalter haben keinen Player (seit 10.12.2026), sie öffnen ihr eigenes Fenster
+        if !video.playable { placeholder = VideoRef(projectKey: project.key, videoID: video.id); return }
         playing = PlayerRequest(projectKey: project.key, videoID: video.id, time: time, sourceID: source, comment: comment)
     }
 }

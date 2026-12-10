@@ -1,32 +1,56 @@
 import SwiftUI
 
-/// Sortierung der Kundenansicht wie auf der Videoseite (projekt.html, SORTIERUNG), gemerkt pro Gerät
+/// Sortierung der Kundenansicht wie auf der Videoseite (projekt.html, SORT_PIPELINE und SORT_GALERIE), gemerkt pro Gerät.
+/// Galerie Links haben weder Posting noch Status
 enum ClientSort: String, CaseIterable {
-    case posting, neu, name, freigabe
+    case posting, reihe, neu, name, status
     var title: String {
         switch self {
         case .posting: "Posting Datum"
+        case .reihe: "Reihenfolge"
         case .neu: "Zuletzt hinzugefügt"
         case .name: "Name"
-        case .freigabe: "Freigabe"
+        case .status: "Status"
         }
     }
     var help: String {
         switch self {
         case .posting: "So, wie die Videos rausgehen"
+        case .reihe: "So, wie die Videos im Link stehen"
         case .neu: "Neue Videos zuerst"
         case .name: "Von A bis Z"
-        case .freigabe: "Offene zuerst, Freigegebene am Ende"
+        case .status: "Online zuerst, Unbearbeitet am Ende"
+        }
+    }
+    static func options(_ kind: LinkKind) -> [ClientSort] { kind == .pipeline ? [.posting, .neu, .name, .status] : [.reihe, .neu, .name] }
+}
+
+/// Ansichten der Übersicht (Ole, 10.12.2026): Raster und Liste, im Pipeline Link dazu der Kalender
+enum ClientView: String, CaseIterable {
+    case raster, liste, kalender
+    var title: String {
+        switch self {
+        case .raster: "Raster"
+        case .liste: "Liste"
+        case .kalender: "Kalender"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .raster: "square.grid.2x2"
+        case .liste: "list.bullet"
+        case .kalender: "calendar"
         }
     }
 }
 
 /// Kundenansicht eines Links, so wie der Kunde videos.stagecraft.media/<code> sieht (Ole, 22.11.2026: „Projektlinks mit mehreren
-/// Videos in der App in der Client View öffnen, nicht nur in der Admin View, auch wenn man den Link aus dem Web öffnet“).
-/// Aufbau wie die Übersicht im Web (projekt.html, uebersichtZeichnen, references/seite.md): grüner Verlauf, Kunde · Firma, Titel
-/// groß, Freigabe als Striche, Hinweis, Sortierung, Kacheln 3:4 (nur Querformat: 16:9, eine pro Reihe), Kategorien als Abschnitte
-/// zum Einklappen, YouTube Video groß und Shorts zum Wischen, sobald ein Abschnitt beide Formate hat (automatisch seit 01.12.2026). Tipp auf eine Kachel öffnet den Player.
-/// Oben rechts Teilen und Verwalten (die Seite des Links für das Team).
+/// Videos in der App in der Client View öffnen“). Seit 10.12.2026 im neuen Glas Look der Videoseite (Ole: „die Projektlinks ein
+/// bisschen anpassen nach dem neuen CI“): im Kopf nur Kunde und Headline, darunter der Glas Umschalter Raster, Liste, Kalender
+/// (Kalender nur Pipeline) mit gleitendem Daumen. Standard: sobald ein fertiges Video drin ist Raster, nur Platzhalter Liste, die Wahl
+/// wird nicht gemerkt. Raster mit Status und Posting unter jeder Kachel (Pipeline), Platzhalter mit dem StageView Zeichen, „Neue
+/// Version“ oben links im Bild. Liste mit Kategorien als Karten. Kalender als Tagesliste wie im Web am Handy. Das Team ändert den
+/// Status direkt an der Pille. YouTube Video groß und Shorts zum Wischen, sobald ein Abschnitt beide Formate hat (seit 01.12.2026).
 struct ClientPage: View {
     let key: String
     @Binding var path: [Route]
@@ -34,13 +58,24 @@ struct ClientPage: View {
     @State private var layouts = ClientLayouts.shared
     @State private var closed: Set<String> = []
     @State private var ordering = false
+    @State private var view: ClientView = .raster
+    @State private var standard: ClientView?
+    @State private var month: DateComponents?
+    @State private var choosingStatus: Video?
+    @State private var postingFor: VideoRef?
+    @State private var versionFor: VideoRef?
     @AppStorage("sv.kunde.sortierung") private var sortRaw = ClientSort.posting.rawValue
+    @Namespace private var segSpace
     @Environment(\.zoomSpace) private var zoom
 
     private var project: Project? { store.project(key) }
     private var review: ReviewStore? { project?.code.map(ReviewStore.of) }
     private var layout: ClientLayout { project?.code.flatMap(layouts.layout) ?? ClientLayout() }
-    private var sort: ClientSort { ClientSort(rawValue: sortRaw) ?? .posting }
+
+    private func sort(_ p: Project) -> ClientSort {
+        let options = ClientSort.options(p.kind)
+        return ClientSort(rawValue: sortRaw).flatMap { options.contains($0) ? $0 : nil } ?? options[0]
+    }
 
     private enum Kind { case normal, wide, main, short }
 
@@ -72,6 +107,12 @@ struct ClientPage: View {
             }
         }
         .sheet(isPresented: $ordering) { if let project { CategorySheet(project: project) } }
+        .sheet(item: $postingFor) { PostingSheet(ref: $0) }
+        .sheet(item: $versionFor) { VersionSheet(ref: $0).presentationDetents([.medium, .large]) }
+        .statusChooser($choosingStatus, current: { status($0) }) { video, s in
+            s == .online ? Haptics.check() : Haptics.select()
+            Task { await review?.setStatus(s, for: video) }
+        }
         .task(id: project?.code) { if let code = project?.code { await layouts.load(code) } }
         .onAppear { review?.watch() }
         .onDisappear { review?.unwatch() }
@@ -96,15 +137,28 @@ struct ClientPage: View {
     // MARK: Seite
 
     private func content(_ project: Project) -> some View {
-        ScrollView {
+        let shown = project.shownVideos
+        // Standard Ansicht (Ole, 10.12.2026): ab dem ersten fertigen Video Raster, nur Platzhalter Liste. Springt von selbst um
+        let auto: ClientView = project.isPipeline && !shown.isEmpty && !shown.contains(where: { !$0.placeholder }) ? .liste : .raster
+        return ScrollView {
             VStack(spacing: 0) {
                 hero(project)
-                sortBar(project)
+                toolbar(project, standard: auto)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                grid(project)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+                Group {
+                    if shown.isEmpty {
+                        Text(project.isPipeline ? "Hier sind noch keine Videos." : "Hier sind noch keine Videos.")
+                            .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                            .frame(maxWidth: .infinity).padding(.vertical, 40)
+                    } else if current(project) == .kalender {
+                        calendar(project)
+                    } else {
+                        sections(project)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
                 MadeByStagecraft().padding(.top, 34).padding(.bottom, 40)
             }
         }
@@ -114,203 +168,210 @@ struct ClientPage: View {
             if let code = project.code { await layouts.load(code) }
             await review?.load()
         }
+        .onChange(of: auto, initial: true) { _, now in
+            if standard != now { standard = now; view = now }
+        }
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: closed)
         .animation(.easeOut(duration: 0.25), value: sortRaw)
     }
 
-    /// Kopf: Verlauf im Stagecraft Grün, Kunde · Firma, Titel, Freigabe als Striche, Hinweis
+    /// Gewählte Ansicht, Kalender nur im Pipeline Link
+    private func current(_ p: Project) -> ClientView { view == .kalender && !p.isPipeline ? .raster : view }
+
+    /// Kopf: Verlauf im Stagecraft Grün mit Lichtflecken, Kunde · Firma, Titel. Nur ein eigener Hinweis des Links steht darunter
+    /// (Ole, 10.12.2026: „im Kopf nur Kunde und Headline“)
     private func hero(_ project: Project) -> some View {
-        let changes = project.videos.filter { status($0) == .changes }.count
-        let approved = project.videos.filter { status($0) == .approved }.count
-        let hint = !project.note.isEmpty ? project.note : !layout.hint.isEmpty ? layout.hint
-            : "Tippe auf ein Video, um es anzusehen. Was geändert werden soll, schreibst du direkt an die Stelle im Video."
+        let hint = !project.note.isEmpty ? project.note : layout.hint
         return VStack(spacing: 0) {
             Text([project.customerName, project.company].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Palette.muted)
             Text(project.title)
-                .font(.system(size: 38, weight: .semibold))
-                .tracking(-1.3)
+                .font(.system(size: 36, weight: .semibold))
+                .tracking(-1.2)
                 .foregroundStyle(Palette.text)
-                .padding(.top, 10)
+                .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("kunde-seite-titel")
-            HStack(spacing: 3) {
-                ForEach(project.videos) { video in
-                    Capsule().fill(color(status(video), track: true)).frame(height: 4)
-                }
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Palette.faint)
+                    .frame(maxWidth: 440)
+                    .padding(.top, 14)
             }
-            .frame(maxWidth: 320)
-            .padding(.horizontal, 30)
-            .padding(.top, 22)
-            .animation(.easeOut(duration: 0.3), value: approved)
-            Text("\(approved) von \(project.videos.count) freigegeben" + (changes > 0 ? " · \(changes) mit Änderung" : ""))
-                .font(.system(size: 13).monospacedDigit())
-                .foregroundStyle(Palette.muted)
-                .padding(.top, 9)
-            Text(hint)
-                .font(.system(size: 13.5))
-                .foregroundStyle(Palette.faint)
-                .frame(maxWidth: 440)
-                .padding(.top, 18)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16)
-        .padding(.top, 28)
-        .padding(.bottom, 28)
+        .padding(.top, 26)
+        .padding(.bottom, 26)
         .frame(maxWidth: .infinity)
         .background(alignment: .top) { HeroGlow().frame(height: 440).offset(y: -150) }
     }
 
-    /// Links „Kategorien“ zum Ordnen (im Web Verwalten, Kategorien ordnen; die App nutzt nur das Team), rechts die Sortierung
-    private func sortBar(_ project: Project) -> some View {
-        HStack {
-            if project.code != nil && project.videos.count > 1 {
-                Button {
-                    Haptics.select()
-                    ordering = true
-                } label: {
-                    Label("Kategorien", systemImage: "folder")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Palette.text)
-                        .padding(.horizontal, 14)
-                        .frame(height: 38)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+    /// Glas Umschalter Raster, Liste, Kalender (gleitender Daumen, Standard steht links), darunter Kategorien und Sortierung
+    private func toolbar(_ project: Project, standard: ClientView) -> some View {
+        let order: [ClientView] = (standard == .liste ? [.liste, .raster, .kalender] : [.raster, .liste, .kalender])
+            .filter { $0 != .kalender || project.isPipeline }
+        let chosen = current(project)
+        return VStack(spacing: 10) {
+            HStack(spacing: 2) {
+                ForEach(order, id: \.self) { option in
+                    let on = option == chosen
+                    Button {
+                        guard !on else { return }
+                        Haptics.select()
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { view = option }
+                    } label: {
+                        Label(option.title, systemImage: option.symbol)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .labelStyle(.titleAndIcon)
+                            .foregroundStyle(on ? Palette.text : Palette.muted)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background {
+                                if on {
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [.white.opacity(0.24), .white.opacity(0.13)], startPoint: .top, endPoint: .bottom))
+                                        .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                                        .matchedGeometryEffect(id: "daumen", in: segSpace)
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+                    .accessibilityIdentifier("ansicht-\(option.rawValue)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("kunde-kategorien")
             }
-            Spacer()
-            Menu {
-                ForEach(ClientSort.allCases, id: \.self) { option in
+            .padding(4)
+            .glassEffect(.regular, in: .capsule)
+            HStack {
+                if project.code != nil && project.shownVideos.count > 1 && chosen != .kalender {
                     Button {
                         Haptics.select()
-                        sortRaw = option.rawValue
+                        ordering = true
                     } label: {
-                        if option == sort {
-                            Label { Text(option.title); Text(option.help) } icon: { Image(systemName: "checkmark") }
-                        } else {
-                            Text(option.title)
-                            Text(option.help)
-                        }
+                        Label("Kategorien", systemImage: "folder")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Palette.text)
+                            .padding(.horizontal, 14)
+                            .frame(height: 36)
+                            .glassEffect(.regular.interactive(), in: .capsule)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("kunde-kategorien")
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("Sortiert nach").foregroundStyle(Palette.muted)
-                    Text(sort.title).foregroundStyle(Palette.text)
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.muted).padding(.leading, 2)
-                }
-                .font(.system(size: 14, weight: .medium))
-                .padding(.leading, 14)
-                .padding(.trailing, 12)
-                .frame(height: 38)
-                .glassEffect(.regular.interactive(), in: .capsule)
-            }
-            .menuOrder(.fixed)
-            .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
-            .accessibilityIdentifier("kunde-sortierung")
-        }
-    }
-
-    // MARK: Raster und Abschnitte
-
-    private func sorted(_ videos: [Video]) -> [Video] {
-        // Die Reihenfolge der Übersicht ist das Posting Datum, bei Gleichstand bleibt sie die zweite Regel
-        switch sort {
-        case .posting: videos
-        case .neu: videos.sorted { $0.nr > $1.nr }
-        case .name: videos.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        case .freigabe: videos.sorted { order(status($0)) < order(status($1)) }
-        }
-    }
-
-    private func order(_ s: ReviewStatus) -> Int {
-        switch s {
-        case .pending: 0
-        case .changes: 1
-        case .approved: 2
-        }
-    }
-
-    @ViewBuilder
-    private func grid(_ project: Project) -> some View {
-        let videos = sorted(project.videos)
-        let groups = layout.groups.filter { g in videos.contains { layout.groupOf[$0.id] == g } }
-        // YouTube Video groß und Shorts daneben passiert seit 01.12.2026 von selbst (Ole: „keine extra Einstellung, die ein extra Step
-        // ist“): ein Link ohne Kategorien mit beiden Formaten wird ein Abschnitt ohne Überschrift
-        if groups.isEmpty && !project.mixedFormats {
-            tiles(videos, project: project, wide: project.allLandscape)
-        } else {
-            let loose = videos.filter { !groups.contains(layout.groupOf[$0.id] ?? "") }
-            VStack(alignment: .leading, spacing: 30) {
-                if !loose.isEmpty { section(nil, loose, project: project) }
-                ForEach(groups, id: \.self) { group in
-                    section(group, videos.filter { layout.groupOf[$0.id] == group }, project: project)
-                }
+                Spacer()
+                if chosen != .kalender { sortMenu(project) }
             }
         }
     }
 
-    private func tiles(_ videos: [Video], project: Project, wide: Bool) -> some View {
-        LazyVGrid(columns: wide ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                  alignment: .leading, spacing: wide ? 22 : 20) {
-            ForEach(videos) { tile($0, project: project, kind: wide ? .wide : .normal) }
-        }
-    }
-
-    /// Abschnitt einer Kategorie: Überschrift zum Einklappen, „x von y freigegeben“, darunter das Raster bzw. YouTube Video und Shorts
-    private func section(_ name: String?, _ videos: [Video], project: Project) -> some View {
-        let isClosed = name.map(closed.contains) ?? false
-        let long = videos.filter { !$0.portrait }
-        let shorts = long.isEmpty ? videos : videos.filter(\.portrait)
-        let youtube = !long.isEmpty && !shorts.isEmpty
-        let approved = videos.filter { status($0) == .approved }.count
-        return VStack(alignment: .leading, spacing: 14) {
-            if let name {
+    private func sortMenu(_ project: Project) -> some View {
+        let now = sort(project)
+        return Menu {
+            ForEach(ClientSort.options(project.kind), id: \.self) { option in
                 Button {
                     Haptics.select()
-                    if isClosed { closed.remove(name) } else { closed.insert(name) }
+                    sortRaw = option.rawValue
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Palette.muted)
-                            .rotationEffect(.degrees(isClosed ? -90 : 0))
-                        Text(name)
-                            .font(.system(size: 19, weight: .semibold))
-                            .tracking(-0.3)
-                            .foregroundStyle(Palette.text)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 10)
-                        Text("\(approved) von \(videos.count) freigegeben")
-                            .font(.system(size: 13.5))
-                            .foregroundStyle(Palette.muted)
-                            .lineLimit(1)
-                            .fixedSize()
+                    if option == now {
+                        Label { Text(option.title); Text(option.help) } icon: { Image(systemName: "checkmark") }
+                    } else {
+                        Text(option.title)
+                        Text(option.help)
                     }
-                    .padding(.bottom, 12)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityValue(isClosed ? "zugeklappt" : "aufgeklappt")
-                .accessibilityIdentifier("kategorie-\(name)")
             }
+        } label: {
+            HStack(spacing: 4) {
+                Text("Sortiert nach").foregroundStyle(Palette.muted)
+                Text(now.title).foregroundStyle(Palette.text)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.muted).padding(.leading, 2)
+            }
+            .font(.system(size: 14, weight: .medium))
+            .padding(.leading, 14)
+            .padding(.trailing, 12)
+            .frame(height: 36)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .menuOrder(.fixed)
+        .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+        .accessibilityIdentifier("kunde-sortierung")
+    }
+
+    // MARK: Sortieren und Abschnitte
+
+    private func sorted(_ videos: [Video], _ project: Project) -> [Video] {
+        let order = Dictionary(project.videos.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let byOrder = { (a: Video, b: Video) in (order[a.id] ?? 0) < (order[b.id] ?? 0) }
+        switch sort(project) {
+        case .reihe: return videos.sorted(by: byOrder)
+        case .neu: return videos.sorted { $0.nr > $1.nr }
+        case .name: return videos.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        case .status: return videos.sorted { a, b in
+            let x = status(a).rank, y = status(b).rank
+            return x != y ? x > y : byOrder(a, b)
+        }
+        case .posting: return videos.sorted { a, b in
+            let x = a.posting ?? "9999", y = b.posting ?? "9999"
+            return x != y ? x < y : byOrder(a, b)
+        }
+        }
+    }
+
+    /// Kategorien als Abschnitte (Raster: Überschrift mit Linie, Liste: jede Kategorie eine Karte), die Sortierung gilt darin
+    @ViewBuilder
+    private func sections(_ project: Project) -> some View {
+        let videos = sorted(project.shownVideos, project)
+        let groups = layout.groups.filter { g in videos.contains { group($0) == g } }
+        let list = current(project) == .liste
+        if groups.isEmpty && (list || !project.mixedFormats) {
+            section(nil, videos, project: project)
+        } else {
+            let loose = videos.filter { !groups.contains(group($0) ?? "") }
+            VStack(alignment: .leading, spacing: list ? 16 : 30) {
+                if !loose.isEmpty { section(nil, loose, project: project) }
+                ForEach(groups, id: \.self) { g in
+                    section(g, videos.filter { group($0) == g }, project: project)
+                }
+            }
+        }
+    }
+
+    /// Kategorie eines Videos: frisch gespeichert aus der Übersicht, sonst aus der projekt.json
+    private func group(_ video: Video) -> String? { layout.groupOf[video.id] ?? video.group }
+
+    /// Ein Abschnitt: Überschrift zum Einklappen mit Zahl, darunter Raster, YouTube Video und Shorts oder die Liste
+    @ViewBuilder
+    private func section(_ name: String?, _ videos: [Video], project: Project) -> some View {
+        let list = current(project) == .liste
+        let isClosed = name.map(closed.contains) ?? false
+        let long = list ? [] : videos.filter { !$0.placeholder && !$0.portrait }
+        let rest = videos.filter { v in !long.contains(where: { $0.id == v.id }) }
+        let youtube = !long.isEmpty && !rest.isEmpty
+        let shortsText = rest.allSatisfy { !$0.placeholder } ? (rest.count == 1 ? "1 Short" : "\(rest.count) Shorts")
+            : (rest.count == 1 ? "1 weiteres Video" : "\(rest.count) weitere Videos")
+        let longText = long.count == 1 ? "YouTube Video" : "\(long.count) YouTube Videos"
+        let count = youtube ? "\(longText) und \(shortsText)" : Plural.count(videos.count, "Video", "Videos")
+        let body = VStack(alignment: .leading, spacing: 14) {
+            if let name { sectionHead(name, count: count, closed: isClosed, card: list) }
             if !isClosed {
                 Group {
-                    if youtube {
+                    if list {
+                        listRows(videos, project: project)
+                    } else if youtube {
                         VStack(alignment: .leading, spacing: 18) {
                             VStack(alignment: .leading, spacing: 10) {
-                                label(long.count == 1 ? "YouTube Video" : "\(long.count) YouTube Videos")
+                                label(longText)
                                 VStack(spacing: 22) { ForEach(long) { tile($0, project: project, kind: .main) } }
                             }
                             VStack(alignment: .leading, spacing: 10) {
-                                label(shorts.count == 1 ? "1 Short" : "\(shorts.count) Shorts")
+                                label(shortsText)
                                 ScrollView(.horizontal) {
                                     HStack(alignment: .top, spacing: 10) {
-                                        ForEach(shorts) { tile($0, project: project, kind: .short).frame(width: 128) }
+                                        ForEach(rest) { tile($0, project: project, kind: .short).frame(width: 128) }
                                     }
                                     .scrollTargetLayout()
                                 }
@@ -327,6 +388,60 @@ struct ClientPage: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+        if list {
+            // Liste: Kategorien als massive Karten mit Tiefe (wie .ist-liste .gruppe im Web)
+            body
+                .padding(.horizontal, 12)
+                .padding(.top, name == nil ? 6 : 4)
+                .padding(.bottom, 6)
+                .background(LinearGradient(colors: [Color(UIColor(hex: 0x232321)), Color(UIColor(hex: 0x1D1D1B))], startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
+        } else {
+            body
+        }
+    }
+
+    private func sectionHead(_ name: String, count: String, closed isClosed: Bool, card: Bool) -> some View {
+        Button {
+            Haptics.select()
+            if isClosed { closed.remove(name) } else { closed.insert(name) }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Palette.muted)
+                    .rotationEffect(.degrees(isClosed ? -90 : 0))
+                Text(name)
+                    .font(.system(size: 19, weight: .semibold))
+                    .tracking(-0.3)
+                    .foregroundStyle(Palette.text)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 10)
+                Text(count)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.top, card ? 12 : 0)
+            .padding(.horizontal, card ? 4 : 0)
+            .padding(.bottom, card ? 2 : 12)
+            .overlay(alignment: .bottom) { if !card { Rectangle().fill(Palette.line).frame(height: 1) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(isClosed ? "zugeklappt" : "aufgeklappt")
+        .accessibilityIdentifier("kategorie-\(name)")
+    }
+
+    private func tiles(_ videos: [Video], project: Project, wide: Bool) -> some View {
+        LazyVGrid(columns: wide ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                  alignment: .leading, spacing: wide ? 22 : 20) {
+            ForEach(videos) { tile($0, project: project, kind: wide ? .wide : .normal) }
+        }
     }
 
     private func label(_ text: String) -> some View {
@@ -342,90 +457,123 @@ struct ClientPage: View {
         case .short: 9 / 16
         }
         let open = openCount(video)
-        let s = status(video)
-        return Button {
-            Haptics.press()
-            store.play(project, video, source: "kunde-\(video.id)")
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Color.clear
-                    .aspectRatio(ratio, contentMode: .fit)
-                    .overlay {
-                        if kind == .normal && !video.portrait {
-                            // Querformat in der Hochkant Kachel: das ganze Bild, dahinter dasselbe groß und weich
-                            GeometryReader { g in
-                                ZStack {
-                                    RemoteImage(url: video.thumbnail(width: 160), placeholder: Palette.surface)
-                                        .blur(radius: 22)
-                                        .saturation(1.3)
-                                        .brightness(-0.25)
-                                        .scaleEffect(1.25)
-                                    // Das scharfe Bild bekommt genau das Seitenverhältnis des Videos, so ist es ganz zu sehen
-                                    RemoteImage(url: video.thumbnail(width: 480), placeholder: .clear)
-                                        .frame(width: g.size.width, height: g.size.width / video.aspect)
-                                }
-                                .frame(width: g.size.width, height: g.size.height)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                Haptics.press()
+                store.play(project, video, source: "kunde-\(video.id)")
+            } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear
+                        .aspectRatio(ratio, contentMode: .fit)
+                        .overlay { picture(video, kind: kind) }
+                        .overlay {
+                            if kind == .main && !video.placeholder {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 22, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .offset(x: 1.5)
+                                    .frame(width: 54, height: 54)
+                                    .glassEffect(.regular, in: .circle)
                             }
-                        } else {
-                            RemoteImage(url: video.thumbnail(width: kind == .short ? 320 : 640), placeholder: Palette.surface)
                         }
-                    }
-                    .overlay {
-                        if kind == .main {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .offset(x: 1.5)
-                                .frame(width: 54, height: 54)
-                                .glassEffect(.regular, in: .circle)
+                        .overlay(alignment: .topLeading) { VersionBadge(versions: layout.versions[video.id], video: video).padding(8) }
+                        .overlay(alignment: .bottomTrailing) {
+                            if !video.placeholder { badge(Text(Clock.text(video.duration)).monospacedDigit()).padding(8) }
                         }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        badge(Text(Clock.text(video.duration)).monospacedDigit()).padding(8)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if open > 0 {
-                            badge(HStack(spacing: 4) {
-                                Image(systemName: "text.bubble").font(.system(size: 11, weight: .semibold))
-                                Text("\(open)")
-                            })
-                            .padding(8)
+                        .overlay(alignment: .topTrailing) {
+                            if open > 0 {
+                                badge(HStack(spacing: 4) {
+                                    Image(systemName: "text.bubble").font(.system(size: 11, weight: .semibold))
+                                    Text("\(open)")
+                                })
+                                .padding(8)
+                            }
                         }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: kind == .short ? 14 : 16, style: .continuous))
-                    .zoomSource("kunde-\(video.id)", zoom)
-                Text(video.title)
-                    .font(.system(size: kind == .main ? 16.5 : kind == .short ? 13.5 : 14.5, weight: .semibold))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .padding(.top, 10)
-                    .padding(.horizontal, 2)
-                HStack(spacing: 6) {
-                    Circle().fill(color(s, track: false)).frame(width: 7, height: 7)
-                    Text(s.title + (PostingDay.text(video.posting).map { " · " + $0 } ?? ""))
-                        .lineLimit(1)
+                        .clipShape(RoundedRectangle(cornerRadius: kind == .short ? 14 : 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: kind == .short ? 14 : 16, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
+                        .zoomSource("kunde-\(video.id)", zoom)
+                    Text(video.title)
+                        .font(.system(size: kind == .main ? 16.5 : kind == .short ? 13.5 : 14.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .padding(.top, 10)
+                        .padding(.horizontal, 2)
                 }
-                .font(.system(size: 12.5))
-                .foregroundStyle(Palette.muted)
-                .padding(.top, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.97))
+            // Pipeline: Status (das Team ändert ihn direkt hier) und Posting Datum unter der Kachel, wie im Web
+            if project.isPipeline {
+                VStack(alignment: .leading, spacing: 6) {
+                    StatusPill(status: status(video), compact: kind == .short) { choosingStatus = video }
+                        .scaleEffect(kind == .short ? 0.92 : 1, anchor: .leading)
+                    Button {
+                        Haptics.select()
+                        postingFor = store.ref(project, video)
+                    } label: {
+                        Text(PostingDay.long(video.posting).map { "Posting " + $0 } ?? "Posting noch offen")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(video.posting == nil ? Palette.faint : Palette.muted)
+                            .lineLimit(1)
+                            .padding(.leading, 3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("kachel-posting-\(video.nr)")
+                }
+                .padding(.top, 8)
                 .padding(.horizontal, 2)
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.97))
-        .contextMenu {
-            Button { store.play(project, video, source: "kunde-\(video.id)") } label: { Label("Abspielen", systemImage: "play.fill") }
-            if let link = project.videoLink(video) {
-                Button {
-                    UIPasteboard.general.url = link
-                    store.show("Link zum Video kopiert", symbol: "doc.on.doc")
-                } label: { Label("Link zum Video kopieren", systemImage: "doc.on.doc") }
-            }
-            StatusMenuItems(project: project, video: video)
-        }
-        .accessibilityElement(children: .combine)
+        .contextMenu { menu(video, project: project) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("kachel-\(video.nr)")
+    }
+
+    /// Bild einer Kachel: Platzhalter mit dem StageView Zeichen, Querformat in der Hochkant Kachel ganz mit weichem Grund dahinter
+    @ViewBuilder
+    private func picture(_ video: Video, kind: Kind) -> some View {
+        if video.placeholder {
+            PlaceholderSign(mark: 0.4)
+        } else if kind == .normal && !video.portrait {
+            GeometryReader { g in
+                ZStack {
+                    RemoteImage(url: video.thumbnail(width: 160), placeholder: Palette.surface)
+                        .blur(radius: 22)
+                        .saturation(1.3)
+                        .brightness(-0.25)
+                        .scaleEffect(1.25)
+                    // Das scharfe Bild bekommt genau das Seitenverhältnis des Videos, so ist es ganz zu sehen
+                    RemoteImage(url: video.thumbnail(width: 480), placeholder: .clear)
+                        .frame(width: g.size.width, height: g.size.width / video.aspect)
+                }
+                .frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            RemoteImage(url: video.thumbnail(width: kind == .short ? 320 : 640), placeholder: Palette.surface)
+        }
+    }
+
+    @ViewBuilder
+    private func menu(_ video: Video, project: Project) -> some View {
+        Button { store.play(project, video, source: "kunde-\(video.id)") } label: {
+            Label(video.placeholder ? "Platzhalter ansehen" : "Abspielen", systemImage: video.placeholder ? "square.dashed" : "play.fill")
+        }
+        if let link = project.videoLink(video), !video.placeholder {
+            Button {
+                UIPasteboard.general.url = link
+                store.show("Link zum Video kopiert", symbol: "doc.on.doc")
+            } label: { Label("Link zum Video kopieren", systemImage: "doc.on.doc") }
+        }
+        Button { versionFor = store.ref(project, video) } label: {
+            Label(video.placeholder ? "Video hochladen" : "Neue Version hochladen", systemImage: "square.stack.3d.up")
+        }
+        if project.isPipeline {
+            Button { postingFor = store.ref(project, video) } label: {
+                Label { Text("Posting Datum"); Text(PostingDay.long(video.posting) ?? "noch offen") } icon: { Image(systemName: "calendar") }
+            }
+        }
+        StatusMenuItems(project: project, video: video)
     }
 
     private func badge<V: View>(_ content: V) -> some View {
@@ -439,21 +587,248 @@ struct ClientPage: View {
             .environment(\.colorScheme, .dark)
     }
 
-    // MARK: Freigabe und Kommentare (live aus dem ReviewStore, sonst aus der Übersicht)
+    // MARK: Liste
+
+    /// Zeilen der Liste: Daumen, Titel mit Länge und offenen Kommentaren. Pipeline: darunter Status und Posting, rechts die Version.
+    /// Galerie: rechts Version und wann zuletzt aktualisiert, ohne beides die Länge (wie listeHtml im Web)
+    private func listRows(_ videos: [Video], project: Project) -> some View {
+        let anyVersion = project.shownVideos.contains { versionText($0) != nil }
+        let anyUpdated = project.shownVideos.contains { updatedText($0) != nil }
+        return VStack(spacing: 0) {
+            ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                listRow(video, project: project, showVersion: anyVersion, showUpdated: anyUpdated)
+                    .overlay(alignment: .top) { if index > 0 { Rectangle().fill(.white.opacity(0.055)).frame(height: 1).padding(.leading, 54) } }
+            }
+        }
+    }
+
+    private func listRow(_ video: Video, project: Project, showVersion: Bool, showUpdated: Bool) -> some View {
+        let open = openCount(video)
+        let meta = video.placeholder ? "Platzhalter"
+            : [project.isPipeline ? Clock.text(video.duration) : "", open > 0 ? (open == 1 ? "1 Kommentar offen" : "\(open) Kommentare offen") : ""]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+        return HStack(alignment: project.isPipeline ? .top : .center, spacing: 12) {
+            VideoThumb(video: video, width: 120)
+                .frame(width: 42, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
+                .zoomSource("kunde-\(video.id)", zoom)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(video.title)
+                    .font(.system(size: 15.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if !meta.isEmpty {
+                    Text(meta).font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                if project.isPipeline {
+                    HStack(spacing: 10) {
+                        StatusPill(status: status(video), compact: true) { choosingStatus = video }
+                        Button {
+                            Haptics.select()
+                            postingFor = store.ref(project, video)
+                        } label: {
+                            Text(PostingDay.long(video.posting).map { "Posting " + $0 } ?? "Posting noch offen")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(video.posting == nil ? Palette.faint : Palette.muted)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 3) {
+                if showVersion, let v = versionText(video) {
+                    Text(v).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
+                }
+                if !project.isPipeline {
+                    if showUpdated, let d = updatedText(video) {
+                        Text(d).font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.muted)
+                    } else if !showVersion && !video.placeholder {
+                        Text(Clock.text(video.duration)).font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 2)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            Haptics.press()
+            store.play(project, video, source: "kunde-\(video.id)")
+        }
+        .contextMenu { menu(video, project: project) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("zeile-video-\(video.nr)")
+    }
+
+    /// Version nur, wenn es sie wirklich gibt (Feld version, sonst „.v2“ oder „V2“ am Ende des Titels)
+    private func versionText(_ v: Video) -> String? {
+        if v.placeholder { return nil }
+        if let n = layout.versions[v.id]?.current ?? v.version, n >= 1, layout.versions[v.id] != nil || v.version != nil { return "V\(n)" }
+        return v.title.firstMatch(of: /(?i)(?:^|[\s._-])v(\d{1,2})$/).map { "V\($0.1)" }
+    }
+
+    private func updatedText(_ v: Video) -> String? { PostingDay.text(layout.versions[v.id]?.updated) }
+
+    // MARK: Kalender (nur Pipeline): Tagesliste wie am Handy im Web, darunter „Noch ohne Posting Datum“
+
+    private static let berlin: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
+        c.locale = Locale(identifier: "de_DE")
+        c.firstWeekday = 2
+        return c
+    }()
+    private static let monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    private static let dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
+
+    @ViewBuilder
+    private func calendar(_ project: Project) -> some View {
+        let videos = project.shownVideos
+        let dated = videos.filter { $0.posting != nil }.sorted { ($0.posting ?? "", $0.nr) < ($1.posting ?? "", $1.nr) }
+        let days = Dictionary(grouping: dated) { String($0.posting!.prefix(10)) }
+        let shown = month ?? startMonth(days.keys.sorted())
+        let prefix = String(format: "%04d-%02d", shown.year ?? 2026, shown.month ?? 1)
+        let inMonth = days.keys.filter { $0.hasPrefix(prefix) }.sorted()
+        let today = String(Date.now.formatted(.iso8601.year().month().day()).prefix(10))
+        let undated = sorted(videos.filter { $0.posting == nil }, project)
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Self.monthNames[max(0, min(11, (shown.month ?? 1) - 1))]) \(String(shown.year ?? 2026))")
+                            .font(.system(size: 21, weight: .semibold)).tracking(-0.4).foregroundStyle(Palette.text)
+                        let n = inMonth.reduce(0) { $0 + (days[$1]?.count ?? 0) }
+                        Text("\(Plural.count(n, "Video", "Videos")) geplant").font(.system(size: 13.5)).foregroundStyle(Palette.muted)
+                    }
+                    Spacer()
+                    HStack(spacing: 6) {
+                        monthButton("chevron.left", -1, shown, label: "Voriger Monat")
+                        monthButton("chevron.right", 1, shown, label: "Nächster Monat")
+                    }
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+                if inMonth.isEmpty {
+                    Text("In diesem Monat ist noch nichts geplant.")
+                        .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity).padding(.vertical, 22)
+                }
+                ForEach(inMonth, id: \.self) { day in
+                    HStack(alignment: .top, spacing: 12) {
+                        let date = When.date(day)
+                        VStack(spacing: 0) {
+                            Text(date.map { Self.dayNames[Self.berlin.component(.weekday, from: $0) - 1] } ?? "")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(day == today ? Palette.accent : Palette.muted)
+                            Text(date.map { "\(Self.berlin.component(.day, from: $0))" } ?? "")
+                                .font(.system(size: 22, weight: .semibold).monospacedDigit()).foregroundStyle(day == today ? Palette.accent : Palette.text)
+                        }
+                        .frame(width: 38)
+                        VStack(spacing: 6) {
+                            ForEach(days[day] ?? []) { entry($0, project: project) }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.055)).frame(height: 1) }
+                }
+            }
+            .modifier(CalendarCard())
+            if !undated.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Noch ohne Posting Datum").font(.system(size: 19, weight: .semibold)).tracking(-0.3).foregroundStyle(Palette.text)
+                        Spacer()
+                        Text(Plural.count(undated.count, "Video", "Videos")).font(.system(size: 13.5)).foregroundStyle(Palette.muted)
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.top, 12)
+                    ForEach(undated) { entry($0, project: project) }
+                }
+                .modifier(CalendarCard())
+            }
+        }
+    }
+
+    private func monthButton(_ symbol: String, _ step: Int, _ shown: DateComponents, label: String) -> some View {
+        Button {
+            Haptics.select()
+            var c = shown
+            let m = (shown.month ?? 1) - 1 + step
+            c.year = (shown.year ?? 2026) + Int((Double(m) / 12).rounded(.down))
+            c.month = ((m % 12) + 12) % 12 + 1
+            withAnimation(.easeOut(duration: 0.2)) { month = c }
+        } label: {
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text)
+                .frame(width: 36, height: 36)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    /// Start: dieser Monat, wenn dort etwas geplant ist, sonst der nächste geplante, sonst der erste (wie im Web)
+    private func startMonth(_ days: [String]) -> DateComponents {
+        let today = String(Date.now.formatted(.iso8601.year().month().day()).prefix(10))
+        let target = days.first { $0.hasPrefix(String(today.prefix(7))) } ?? days.first { $0 >= today } ?? days.first ?? today
+        return DateComponents(year: Int(target.prefix(4)), month: Int(target.dropFirst(5).prefix(2)))
+    }
+
+    /// Eintrag im Kalender: kleines Bild, Titel, Uhrzeit, Punkt im Status
+    private func entry(_ video: Video, project: Project) -> some View {
+        let s = status(video)
+        let time = video.posting.flatMap { $0.count >= 16 ? String($0.dropFirst(11).prefix(5)) : nil }.flatMap { $0 == "00:00" ? nil : $0 }
+        return Button {
+            Haptics.press()
+            store.play(project, video, source: nil)
+        } label: {
+            HStack(spacing: 10) {
+                VideoThumb(video: video, width: 80, mark: 0.7)
+                    .frame(width: 30, height: 38)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(video.title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                    Text([s.title, time.map { "\($0) Uhr" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(size: 12.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Circle().fill(s.color).frame(width: 9, height: 9)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .contextMenu { menu(video, project: project) }
+        .accessibilityIdentifier("termin-\(video.nr)")
+    }
+
+    // MARK: Status und Kommentare (live aus dem ReviewStore, sonst aus der Übersicht)
 
     private func status(_ video: Video) -> ReviewStatus { review?.status(of: video) ?? video.status }
 
     private func openCount(_ video: Video) -> Int {
+        if video.placeholder { return 0 }
         guard let review, review.loaded else { return video.open }
         return review.threads(for: video.id).filter { !$0.root.done }.count
     }
+}
 
-    private func color(_ s: ReviewStatus, track: Bool) -> Color {
-        switch s {
-        case .pending: track ? Color.white.opacity(0.14) : Palette.pending
-        case .changes: Palette.changes
-        case .approved: Palette.approved
-        }
+/// Karte für Kalender und „Noch ohne Posting Datum“ (wie .kal im Web)
+private struct CalendarCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+            .background(LinearGradient(colors: [Color(UIColor(hex: 0x232321)), Color(UIColor(hex: 0x1D1D1B))], startPoint: .top, endPoint: .bottom),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
     }
 }
 

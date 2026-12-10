@@ -4,6 +4,8 @@ import SwiftUI
 /// vorbereiten), das Fenster zeigt den Fortschritt pro Video und darunter Titel, Kunde, Drehtag. „Link anlegen“ geht, sobald alle
 /// Videos bei Mux angelegt sind, der Fortschritt läuft danach weiter, bis der Link live ist. Wer vorher schließt, wird gefragt, dann
 /// werden die schon hochgeladenen Videos bei Mux wieder gelöscht.
+/// Seit 10.12.2026 oben die Art (wie im Dashboard): Pipeline Link mit Titel, Kunde, Drehtag und „Videos aus der Timeline“ (eine Zeile
+/// = ein Platzhalter, Drive Ordner optional), Galerie Link wie bisher. Werte bleiben beim Umschalten erhalten.
 struct NewLinkSheet: View {
     let start: NewLinkStart
     @Binding var path: [Route]
@@ -35,13 +37,35 @@ struct NewLinkSheet: View {
     @State private var creating = false
     @State private var confirmDiscard = false
     @State private var failed = 0
+    @State private var kind: LinkKind = .pipeline
+    @State private var timeline = ""
+    @State private var pipeDrive = ""
+    @State private var pipeJobID: String?
+    @State private var pipeError: String?
     @FocusState private var sourceFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         SheetFrame(title: step == .done ? "Link ist da" : "Neuer Link", cancel: close) {
             switch step {
-            case .source: sourceStep
+            case .source:
+                if pipeJobID == nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        KindSwitch(selection: kind) { new in
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+                                if new == .gallery, source.isEmpty { source = pipeDrive }
+                                if new == .pipeline, pipeDrive.isEmpty { pipeDrive = source }
+                                kind = new
+                            }
+                        }
+                        Text(kind == .pipeline ? "Für einen Drehtag im Schnitt: jede Zeile aus der Timeline wird ein Platzhalter, fertige Videos ersetzen ihn."
+                             : "Fertige Videos aus dem Drive, ohne Status und Posting Datum. Die Art lässt sich später jederzeit ändern.")
+                            .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4)
+                    }
+                }
+                if kind == .pipeline { pipelineStep } else { sourceStep }
             case .preparing: preparingStep
             case .done: doneStep
             }
@@ -54,11 +78,13 @@ struct NewLinkSheet: View {
             dismiss()
         }
         .task(id: allJobs) { await poll() }
+        .task(id: pipeJobID) { await pollPipeline() }
         .onAppear {
             customerID = start.customerID ?? ""
-            sourceFocused = true
+            if kind == .gallery { sourceFocused = true }
             #if DEBUG
             if Demo.sheet == "neu-lauf" {
+                kind = .gallery
                 source = "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUv"
                 job = "demo"; prep = Demo.prepJob(ready: 1); title = prep?.prep?.name ?? ""; customerID = "lukas-doberenz"
                 step = .preparing; sourceFocused = false
@@ -138,6 +164,198 @@ struct NewLinkSheet: View {
         sourceError = text
         failed += 1
         Haptics.error()
+    }
+
+    // MARK: 1b. Pipeline Link
+
+    private var timelineLines: [String] {
+        timeline.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .filter { !$0.isEmpty }.map { String($0.prefix(120)) }
+    }
+
+    private var pipelineMissing: [String] {
+        var list: [String] = []
+        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { list.append("Titel") }
+        if customerID.isEmpty { list.append("Kunde") }
+        if customerID == "__neu__" && newName.trimmingCharacters(in: .whitespaces).isEmpty { list.append("Name des neuen Kunden") }
+        if timelineLines.isEmpty && pipeDrive.trimmingCharacters(in: .whitespaces).isEmpty { list.append("Videos aus der Timeline") }
+        return list
+    }
+
+    @ViewBuilder
+    private var pipelineStep: some View {
+        if pipeJobID != nil {
+            CardBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(pipeError ?? "Link wird angelegt …").font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(pipeError == nil ? Palette.text : Palette.changesInk)
+                    if pipeError == nil { ProgressView().progressViewStyle(.linear).tint(Palette.forest) }
+                }
+            }
+            .accessibilityIdentifier("pipeline-lauf")
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
+                FieldBox(label: "Titel der Seite") {
+                    TextField("", text: $title, prompt: Text("Contentday Januar").foregroundStyle(Palette.faint))
+                        .font(.system(size: 17))
+                        .accessibilityIdentifier("pipe-titel")
+                }
+                customerFields
+                FieldBox(label: "Videos aus der Timeline",
+                         hint: (timelineLines.isEmpty ? "" : Plural.count(timelineLines.count, "Platzhalter", "Platzhalter") + ". ")
+                            + "Jede Zeile wird ein Platzhalter mit dem StageView Zeichen. Kommt später eine fertige Datei mit gleichem Namen, ersetzt sie ihn.") {
+                    ZStack(alignment: .topLeading) {
+                        if timeline.isEmpty {
+                            Text("Ein Titel pro Zeile, so wie in der Rohschnitt Timeline")
+                                .font(.system(size: 16)).foregroundStyle(Palette.faint)
+                                .padding(.top, 13).allowsHitTesting(false)
+                        }
+                        TextEditor(text: $timeline)
+                            .font(.system(size: 16))
+                            .scrollContentBackground(.hidden)
+                            .padding(.horizontal, -5)
+                            .padding(.vertical, 5)
+                            .frame(minHeight: 140)
+                            .accessibilityIdentifier("pipe-timeline")
+                    }
+                }
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Drive Ordner für die fertigen Videos (optional)").font(.label).foregroundStyle(Palette.muted).padding(.leading, 4)
+                    DriveField(text: $pipeDrive, placeholder: "Drive Link zum Ordner")
+                }
+                if let pipeError {
+                    Label(pipeError, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.changesInk)
+                }
+                if !pipelineMissing.isEmpty {
+                    Text("Es fehlt noch: " + pipelineMissing.joined(separator: ", "))
+                        .font(.system(size: 13.5)).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
+                }
+                Button(action: createPipeline) {
+                    CapsuleButtonLabel(title: creating ? "Link wird angelegt …" : "Pipeline Link anlegen", symbol: creating ? nil : "plus", primary: true, height: 52)
+                }
+                .buttonStyle(PressStyle())
+                .disabled(!pipelineMissing.isEmpty || creating)
+                .opacity(pipelineMissing.isEmpty ? 1 : 0.5)
+                .accessibilityIdentifier("pipeline-anlegen")
+                Text("Der Link steht sofort fest und bleibt immer gleich.")
+                    .font(.system(size: 13)).foregroundStyle(Palette.faint).frame(maxWidth: .infinity)
+            }
+            .animation(.easeOut(duration: 0.2), value: customerID)
+        }
+    }
+
+    /// Kunde wählen oder neu anlegen, Drehtag (gemeinsam für Pipeline und Galerie, Werte bleiben beim Umschalten)
+    @ViewBuilder
+    private var customerFields: some View {
+        FieldBox(label: "Kunde") {
+            Picker("Kunde", selection: $customerID) {
+                Text("Kunde wählen …").tag("")
+                ForEach(store.customers) { customer in
+                    Text(customer.company.isEmpty ? customer.name : "\(customer.name) · \(customer.company)").tag(customer.id)
+                }
+                Text("Neuen Kunden anlegen …").tag("__neu__")
+            }
+            .pickerStyle(.menu)
+            .tint(customerID.isEmpty ? Palette.muted : Palette.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("pipe-kunde")
+        }
+        if customerID == "__neu__" {
+            HStack(spacing: 10) {
+                FieldBox(label: "Name des neuen Kunden") {
+                    TextField("", text: $newName, prompt: Text("Vorname Nachname").foregroundStyle(Palette.faint)).font(.system(size: 16))
+                }
+                FieldBox(label: "Firma") {
+                    TextField("", text: $newCompany, prompt: Text("optional").foregroundStyle(Palette.faint)).font(.system(size: 16))
+                }
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+        VStack(spacing: 0) {
+            Toggle(isOn: $withDate.animation(.easeOut(duration: 0.2))) {
+                Text("Drehtag angeben").font(.system(size: 16)).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 12)
+            if withDate {
+                DatePicker("Drehtag", selection: $shootDate, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "de_DE"))
+                    .padding(.bottom, 12)
+            }
+        }
+        .tint(Palette.forest)
+        .padding(.horizontal, 14)
+        .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line.opacity(0.6), lineWidth: 0.5))
+    }
+
+    private func createPipeline() {
+        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let drive = pipeDrive.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard pipelineMissing.isEmpty, !creating else { return }
+        if !drive.isEmpty, !(drive.contains("drive.google.com") || drive.wholeMatch(of: /[A-Za-z0-9_-]{20,}/) != nil) {
+            pipeError = "Der Drive Ordner sieht nicht nach einem Drive Link aus"
+            Haptics.error()
+            return
+        }
+        creating = true
+        pipeError = nil
+        Task {
+            defer { creating = false }
+            var customer = customerID
+            if customer == "__neu__" {
+                guard let id = await store.newCustomer(name: newName, company: newCompany) else { return }
+                customer = id
+            }
+            #if DEBUG
+            if Demo.isOn {
+                linkJob = Demo.linkJob(); Haptics.done()
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { step = .done }
+                return
+            }
+            #endif
+            var body: [String: Any] = ["art": "pipeline", "titel": clean, "kunde": customer, "platzhalter": timelineLines]
+            if !drive.isEmpty { body["quellen"] = drive }
+            if withDate {
+                let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+                body["dreh"] = f.string(from: shootDate)
+            }
+            do {
+                let ref: Store.JobRef = try await API.post("admin/neu", body)
+                Haptics.sent()
+                withAnimation(.easeOut(duration: 0.25)) { pipeJobID = ref.id }
+                Task { await store.refresh() }
+            } catch {
+                pipeError = error.localizedDescription
+                Haptics.error()
+            }
+        }
+    }
+
+    /// Wie pipePruefen im Dashboard: alle 1,5 s, bis der Link steht oder der Auftrag scheitert
+    private func pollPipeline() async {
+        while !Task.isCancelled, let id = pipeJobID {
+            do {
+                let a: Job = try await API.get("admin/auftrag/\(id)")
+                if a.link != nil {
+                    linkJob = a
+                    Haptics.done()
+                    await store.refresh()
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { step = .done }
+                    return
+                }
+                if !a.running && !a.ok {
+                    withAnimation(.easeOut(duration: 0.25)) { pipeJobID = nil }
+                    pipeError = "Link anlegen hat nicht geklappt: " + (a.error ?? "unbekannter Fehler")
+                    Haptics.error()
+                    return
+                }
+            } catch APIError.signedOut {
+                return
+            } catch {}
+            try? await Task.sleep(for: .seconds(1.5))
+        }
     }
 
     // MARK: 2. Vorbereiten und Felder
@@ -349,7 +567,7 @@ struct NewLinkSheet: View {
                 return
             }
             #endif
-            var body: [String: Any] = ["titel": clean, "kunde": customer, "quellen": source,
+            var body: [String: Any] = ["art": "galerie", "titel": clean, "kunde": customer, "quellen": source,
                                        "unterordner": extraJob != nil || prep?.prep?.deep == true,
                                        "kategorien": categories && (extraJob != nil || prep?.prep?.deep == true)]
             if withDate {
@@ -429,7 +647,8 @@ struct NewLinkSheet: View {
             VStack(spacing: 6) {
                 Text(title.isEmpty ? "Neuer Link" : title).font(.system(size: 24, weight: .bold)).tracking(-0.5).foregroundStyle(Palette.text)
                     .multilineTextAlignment(.center)
-                Text(progressText.0).font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                Text(kind == .pipeline ? "Die Platzhalter sind gleich auf der Seite, fertige Videos aus dem Drive kommen von selbst dazu."
+                     : progressText.0).font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             if let link {

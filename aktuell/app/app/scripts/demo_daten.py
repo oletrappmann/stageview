@@ -38,7 +38,7 @@ for m in [m for m in zeilen if m]:
     kommentare_alle[code] = api
     # Aufbau der Kundenansicht wie in projekt.json (Kategorien, Darstellung, Hinweis, Kategorie pro Video)
     seiten[code] = {"gruppen": pj.get("gruppen") or [], "darstellung": pj.get("darstellung") or "abschnitte", "hinweis": pj.get("hinweis") or "",
-                    "videos": [{"id": v["id"], "gruppe": v.get("gruppe")} for v in pj.get("videos", [])]}
+                    "videos": [{k: v.get(k) for k in ("id", "gruppe", "version", "aktualisiert", "download", "groesse", "versionen")} for v in pj.get("videos", [])]}
     offen, gesamt, letzte = defaultdict(int), defaultdict(int), None
     for k in api["kommentare"]:
         letzte = max(letzte or "", k["erstellt"])
@@ -50,15 +50,16 @@ for m in [m for m in zeilen if m]:
         letzte = max(letzte or "", s.get("am") or "")
     videos = [{"nr": v["nr"], "id": v["id"], "titel": v["titel"], "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"), "gruppe": v.get("gruppe"),
-               "status": (api["status"].get(v["id"]) or {}).get("wert", "zur-freigabe"), "offen": offen[v["id"]],
-               "kommentare": gesamt[v["id"]]} for v in pj.get("videos", [])]
+               "status": (api["status"].get(v["id"]) or {}).get("wert") or ("unbearbeitet" if v.get("platzhalter") else "freigabe"),
+               "offen": offen[v["id"]], "kommentare": gesamt[v["id"]], "platzhalter": bool(v.get("platzhalter")),
+               "version": v.get("version"), "versionen": len(v.get("versionen") or [])} for v in pj.get("videos", [])]
     nr = {v["id"]: v["nr"] for v in videos}
     offene = [{"id": k["id"], "video": k["video"], "zeit": k["zeit"], "text": k["text"][:280], "name": k["name"], "rolle": k["rolle"],
                "erstellt": k["erstellt"], "nr": nr.get(k["video"])}
               for k in sorted(api["kommentare"], key=lambda k: -k["id"]) if k.get("antwort_auf") is None and not k["erledigt"]][:30]
     kid = slug(kunde)
     kunden.setdefault(kid, {"id": kid, "name": kunde, "firma": "", "quelle": "content-brain", "links": 0})["links"] += 1
-    projekte.append({"schluessel": schluessel, "code": code, "link": f"https://videos.stagecraft.media/{code}", "titel": pj.get("titel") or titel,
+    projekte.append({"schluessel": schluessel, "code": code, "link": f"https://videos.stagecraft.media/{code}", "titel": pj.get("titel") or titel, "art": pj.get("art") or "galerie",
                      "kunde": kunde, "kunde_ordner": kid, "firma": pj.get("firma") or "", "hinweis": pj.get("hinweis") or "",
                      "gruppen": pj.get("gruppen") or [], "dreh": pj.get("dreh"), "angelegt": f"{jahr}-{monat}-{tag}",
                      "stand": pj.get("stand"), "letzte": letzte, "videos": videos, "wartend": 0, "kommentare": offene,

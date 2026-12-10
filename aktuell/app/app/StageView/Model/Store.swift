@@ -9,23 +9,41 @@ struct Notice: Identifiable, Equatable {
     var isError = false
 }
 
-/// Ansichten wie in der Seitenleiste des Dashboards (ANSICHTEN in admin.html)
+/// Ansichten wie in der Seitenleiste des Dashboards (ANSICHTEN in admin.html, seit 10.12.2026): Alle Links, darunter Pipeline und
+/// Galerie, Offene Kommentare und der Stand der Pipeline Links
 enum LinkFilter: String, CaseIterable {
-    case all = "alle", comments = "kommentare", changes = "aenderung", done = "fertig"
+    case all = "alle", pipeline, gallery = "galerie", comments = "kommentare", editing = "arbeit", edited = "bearbeitet", online
     var label: String {
         switch self {
         case .all: "Alle"
+        case .pipeline: "Pipeline"
+        case .gallery: "Galerie"
         case .comments: "Offen"
-        case .changes: "Änderung"
-        case .done: "Fertig"
+        case .editing: "In Bearbeitung"
+        case .edited: "Bearbeitet"
+        case .online: "Online"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .all: "link"
+        case .pipeline: LinkKind.pipeline.symbol
+        case .gallery: LinkKind.gallery.symbol
+        case .comments: "text.bubble"
+        case .editing: "hourglass"
+        case .edited: "pencil"
+        case .online: "checkmark.circle"
         }
     }
     func matches(_ p: Project) -> Bool {
         switch self {
         case .all: true
+        case .pipeline: p.isPipeline
+        case .gallery: !p.isPipeline
         case .comments: p.openCount > 0
-        case .changes: p.changes > 0
-        case .done: p.allApproved
+        case .editing: [.untouched, .editing].contains(p.stage)
+        case .edited: p.stage == .edited
+        case .online: p.stage == .online
         }
     }
 }
@@ -59,6 +77,10 @@ final class Store {
     var signedIn: Bool
     var overview: Overview?
     var loadError: String?
+    /// Wartungsarbeiten (seit 10.12.2026): Text vom Server, solange man nicht rein darf. Die App fragt weiter alle 30 s nach
+    var maintenance: String?
+    /// Offener Platzhalter (eigenes Fenster statt Player: großes StageView Zeichen, Titel, Status, Posting)
+    var placeholder: PlaceholderRequest?
     var notice: Notice?
     /// Offenes Teilen Fenster (wie auf der Videoseite), im Player oder über der Navigation
     var share: ShareRequest?
@@ -155,13 +177,17 @@ final class Store {
             for (key, local) in categoryHold {
                 if let i = fresh.projects.firstIndex(where: { $0.key == key }) { fresh.projects[i].apply(local) }
             }
-            withAnimation(.easeOut(duration: 0.25)) { overview = fresh }
+            withAnimation(.easeOut(duration: 0.25)) { overview = fresh; maintenance = nil }
             if let who = fresh.me, who != me { remember(who) }
             loadError = nil
             for job in fresh.jobs where watchedJobs.contains(job.id) && !job.running {
                 watchedJobs.remove(job.id)
                 dismissedJobs.append(job.id)  // der Hinweis reicht, oben keine Meldung mehr
-                if job.ok { show(job.readable, symbol: "arrow.triangle.2.circlepath") }
+                if job.kind == "version" {
+                    if job.ok { show("Neue Version ist da", symbol: "square.stack.3d.up") }
+                    else { show("Neue Version hat nicht geklappt: " + (job.error ?? "unbekannter Fehler"), error: true) }
+                    if let code = job.code { Task { await ClientLayouts.shared.load(code) } }
+                } else if job.ok { show(job.readable, symbol: "arrow.triangle.2.circlepath") }
                 else { show("Drive Abgleich hat nicht geklappt: " + (job.error ?? "unbekannter Fehler"), error: true) }
             }
             if let id = customerID, !fresh.customers.contains(where: { $0.id == id }) { customerID = nil }
@@ -170,6 +196,8 @@ final class Store {
             Keychain.token = nil
             signedIn = false
             overview = nil
+        } catch APIError.maintenance(let text) {
+            withAnimation(.easeOut(duration: 0.3)) { maintenance = text }
         } catch {
             loadError = error.localizedDescription
             if !quiet { show(error.localizedDescription, error: true) }
@@ -217,7 +245,7 @@ final class Store {
             return
         }
         jump = [.client(project.key)]
-        if parts.count > 1, let nr = Int(parts[1]), let video = project.videos.first(where: { $0.nr == nr }) {
+        if parts.count > 1, let nr = Int(parts[1]), let video = project.shownVideos.first(where: { $0.nr == nr }) {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
                 play(project, video, at: time, source: nil, comment: comment)
@@ -287,13 +315,12 @@ final class Store {
         return [LinkFilter.comments.rawValue: list.reduce(0) { $0 + $1.openCount }]
     }
 
-    /// „12 Links · 48 Videos · 30 von 48 freigegeben“
+    /// „12 Links · 48 Videos“
     var summary: String {
         let list = visibleProjects
-        let videos = list.flatMap(\.videos)
-        let approved = videos.filter { $0.status == .approved }.count
-        return [customer?.company ?? "", Plural.count(list.count, "Link", "Links"), Plural.count(videos.count, "Video", "Videos"),
-                videos.isEmpty ? "" : "\(approved) von \(videos.count) freigegeben"].filter { !$0.isEmpty }.joined(separator: " · ")
+        let videos = list.flatMap(\.shownVideos).filter { !$0.placeholder }
+        return [customer?.company ?? "", Plural.count(list.count, "Link", "Links"), Plural.count(videos.count, "Video", "Videos")]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     func links(of customer: Customer) -> Int { projects.filter { customer.owns($0) }.count }
@@ -353,6 +380,9 @@ final class Store {
             return true
         } catch APIError.signedOut {
             Keychain.token = nil; signedIn = false
+            return false
+        } catch APIError.maintenance(let text) {
+            withAnimation(.easeOut(duration: 0.3)) { maintenance = text }
             return false
         } catch {
             show(error.localizedDescription, error: true)
@@ -438,9 +468,77 @@ final class Store {
 
     func removeVideo(_ project: Project, _ video: Video) async -> Bool {
         guard let code = project.code else { return false }
-        return await run("entfernen-\(code)-\(video.nr)", done: "Von der Seite genommen") {
+        return await run("entfernen-\(code)-\(video.nr)", done: video.placeholder ? "Platzhalter gelöscht" : "Von der Seite genommen") {
             try await API.post("admin/projekt/\(code)/video/\(video.nr)/entfernen")
         }
+    }
+
+    // MARK: Pipeline Link (seit 10.12.2026): Art, Platzhalter, Posting Datum, neue Versionen
+
+    /// Ein Video oder Platzhalter in der Übersicht sofort ändern (bevor der Server fertig ist)
+    private func patchVideo(_ project: Project, _ video: Video, _ change: (inout Video) -> Void) {
+        guard var o = overview, let i = o.projects.firstIndex(where: { $0.key == project.key }),
+              let v = o.projects[i].videos.firstIndex(where: { $0.id == video.id }) else { return }
+        change(&o.projects[i].videos[v])
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+    }
+
+    /// Art wechseln (Ole: „löscht nie etwas“), sofort wirksam wie der große Schalter im Dashboard
+    func setKind(_ project: Project, _ kind: LinkKind) async {
+        guard let code = project.code, project.kind != kind else { return }
+        if var o = overview, let i = o.projects.firstIndex(where: { $0.key == project.key }) {
+            o.projects[i].kind = kind
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+        }
+        let ok = await run("art-\(code)", done: kind == .pipeline ? "Ist jetzt ein Pipeline Link" : "Ist jetzt ein Galerie Link") {
+            try await API.post("admin/projekt/\(code)", ["art": kind.rawValue])
+        }
+        if !ok { await refresh() }
+        await ClientLayouts.shared.load(code)
+    }
+
+    /// Platzhalter dazu, eine Zeile = ein Platzhalter (POST admin/projekt/<code>/platzhalter)
+    func addPlaceholders(_ project: Project, titles: [String], group: String? = nil) async -> Bool {
+        guard let code = project.code else { return false }
+        let clean = titles.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .filter { !$0.isEmpty }.map { String($0.prefix(120)) }
+        guard !clean.isEmpty else { return false }
+        var body: [String: Any] = ["titel": clean]
+        if let group, !group.isEmpty { body["gruppe"] = group }
+        return await run("platzhalter-\(code)", done: clean.count == 1 ? "Platzhalter ist auf der Seite" : "\(clean.count) Platzhalter sind auf der Seite") {
+            try await API.post("admin/projekt/\(code)/platzhalter", body)
+        }
+    }
+
+    /// Posting Datum setzen oder entfernen: „2026-12-14“ oder „2026-12-14T17:00“, nil = weg
+    func setPosting(_ project: Project, _ video: Video, _ value: String?) async {
+        guard let code = project.code else { return }
+        patchVideo(project, video) { $0.posting = value }
+        let ok = await run("posting-\(code)-\(video.nr)", done: value == nil ? "Posting Datum entfernt" : "Posting \(PostingDay.long(value) ?? "gespeichert")") {
+            try await API.post("admin/projekt/\(code)/video/\(video.nr)", ["posting": value ?? NSNull()])
+        }
+        if !ok { await refresh() }
+        await ClientLayouts.shared.load(code)
+    }
+
+    /// Neue Version aus dem Drive auf denselben Platz (seit 10.12.2026, Ole: „drei Punkte, neue Version hochladen, Link einfügen,
+    /// als V2 auf demselben Platz“). Läuft als Auftrag, ist er fertig, kommt ein Hinweis
+    func uploadVersion(_ project: Project, _ video: Video, source: String) async -> Bool {
+        guard let code = project.code else { return false }
+        let q = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.contains("drive.google.com") || q.wholeMatch(of: /[A-Za-z0-9_-]{20,}/) != nil else {
+            show("Das sieht nicht nach einem Drive Link zur Videodatei aus", error: true)
+            return false
+        }
+        Haptics.sent()
+        return await run("version-\(code)-\(video.nr)", done: "Neue Version wird eingesetzt, bis Mux fertig ist läuft die bisherige") {
+            let ref: JobRef = try await API.post("admin/projekt/\(code)/video/\(video.nr)/version", ["quelle": q])
+            watchedJobs.insert(ref.id)
+        }
+    }
+
+    func isUploadingVersion(_ project: Project, _ video: Video) -> Bool {
+        (overview?.jobs ?? []).contains { $0.running && $0.code == project.code && $0.kind == "version" && $0.title.hasSuffix("Video \(video.nr)") }
     }
 
     /// Alle offenen Kommentare eines Links auf einmal abhaken (Ole, 23.11.2026), ein Schritt auf dem Server

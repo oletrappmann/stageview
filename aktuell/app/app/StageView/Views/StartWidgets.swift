@@ -50,10 +50,10 @@ extension Store {
         return projects.flatMap(\.openComments).filter { k in When.date(k.created).map { c.isDate($0, equalTo: .now, toGranularity: .weekOfYear) } ?? false }.count
     }
 
-    /// Links, bei denen etwas auf das Team wartet: offene Kommentare oder Änderung gewünscht, die meisten zuerst
+    /// Links, bei denen etwas auf das Team wartet: offene Kommentare, die meisten zuerst
     var waiting: [Project] {
-        projects.filter { $0.openCount > 0 || $0.changes > 0 }
-            .sorted { ($0.openCount + $0.changes * 3, $0.lastActivity ?? "") > ($1.openCount + $1.changes * 3, $1.lastActivity ?? "") }
+        projects.filter { $0.openCount > 0 }
+            .sorted { ($0.openCount, $0.lastActivity ?? "") > ($1.openCount, $1.lastActivity ?? "") }
     }
 }
 
@@ -293,7 +293,7 @@ struct WaitingWidget: View {
 
     private func reason(_ p: Project) -> String {
         [p.openCount > 0 ? Plural.count(p.openCount, "offener Kommentar", "offene Kommentare") : "",
-         p.changes > 0 ? (p.changes == 1 ? "1 Änderung gewünscht" : "\(p.changes) Änderungen gewünscht") : "",
+         p.isPipeline ? p.stage.title : "",
          p.customerName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
