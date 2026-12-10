@@ -24,7 +24,7 @@ extension Store {
 
 /// Platzhalter wie im Web (.sv-zeichen, Ole 10.12.2026 abends nach seiner Vorlage „so in der Art, aber im Dark Mode“): dunkle Fläche mit
 /// weichem Licht, oben das Stagecraft Logo, in der Mitte groß der Status, ohne Ladekreis und
-/// ohne Satz darunter (Ole). Alles wächst mit dem Bild; unter 150 pt ohne Logo, unter 80 pt nur die dunkle Fläche
+/// ohne Satz darunter (Ole). Alles wächst mit dem Bild; unter 150 pt ohne Logo, unter 80 pt das Wort klein
 struct PlaceholderSign: View {
     var status: ReviewStatus? = nil
 
@@ -48,16 +48,18 @@ struct PlaceholderSign: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    if w >= 80, let status {
-                        Text(status.title)
-                            .font(.system(size: min(40, max(15, w * 0.12)), weight: .bold))
-                            .tracking(-0.035 * min(40, max(15, w * 0.12)))
+                    // In der Liste (48 pt) klein mit Silbentrennung (Ole: „bei der Liste muss auch der Text stehen“), darunter kein Wort
+                    if w >= 36, let status {
+                        let size = w < 80 ? 9 : min(40, max(15, w * 0.12))
+                        Text(status.title.replacingOccurrences(of: "bearbeit", with: "bear\u{00AD}beit").replacingOccurrences(of: "Bearbeit", with: "Bear\u{00AD}beit"))
+                            .font(.system(size: size, weight: .bold))
+                            .tracking(w < 80 ? -0.1 : -0.035 * size)
                             .foregroundStyle(Self.ink)
                             .multilineTextAlignment(.center)
                             .minimumScaleFactor(0.7)
                     }
                 }
-                .padding(.horizontal, w * 0.08)
+                .padding(.horizontal, w < 80 ? 3 : w * 0.08)
             }
             .frame(width: w, height: h)
         }
