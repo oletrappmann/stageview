@@ -128,7 +128,8 @@ enum ReviewStatus: String, CaseIterable, Identifiable {
 /// Art eines Links (seit 10.12.2026): Pipeline Link mit Platzhaltern, Status und Posting Datum, oder Galerie Link nur mit fertigen
 /// Videos. Fehlt die Art, ist es eine Galerie. Art wechseln löscht nie etwas, die Galerie blendet Platzhalter nur aus (Ole)
 enum LinkKind: String, CaseIterable, Identifiable {
-    case pipeline, gallery = "galerie"
+    // Galerie zuerst: sie ist Standard und steht links (Ole, 10.12.2026: „immer Galerie Link ausgewählt, Pipeline Link rechts“)
+    case gallery = "galerie", pipeline
     var id: String { rawValue }
     var title: String { self == .pipeline ? "Pipeline Link" : "Galerie Link" }
     var short: String { self == .pipeline ? "Pipeline" : "Galerie" }

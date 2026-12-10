@@ -123,17 +123,27 @@ struct PlayerScreen: View {
             let sheetContent = writing ? (stops[.mitte] ?? 0) : liveHeight(stops)
             let sheetHeight = sheetContent + (composing ? keyboard : 0)
             let _ = updateStops(stops)
-            VStack(spacing: 0) {
-                header
-                    .frame(height: Self.headerHeight)
-                    .zIndex(2)
-                if videos.isEmpty {
-                    empty.frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    pager(width: geo.size.width, height: max(90, geo.size.height - Self.headerHeight - sheetHeight), stops: stops)
-                        .zIndex(0)
-                    sheet(height: sheetHeight, content: sheetContent, stops: stops)
-                        .zIndex(3)
+            // Das Blatt ist ein festes Stück (Ole, 10.12.2026: Zeitleiste und Uhrzeit bewegten sich beim schnellen Ziehen „komisch
+            // unparallel“ zum Blatt): es hat immer dieselbe Höhe und wird nur verschoben. Vorher wuchs sein Rahmen, und alles, was sich
+            // währenddessen neu zeichnete (Zeit, Zeitleiste), sprang ohne die Bewegung an den Zielort
+            let full = max(stops[.offen] ?? 0, (stops[.mitte] ?? 0) + keyboard, 1)
+            ZStack(alignment: .top) {
+                VStack(spacing: 0) {
+                    header
+                        .frame(height: Self.headerHeight)
+                        .zIndex(2)
+                    if videos.isEmpty {
+                        empty.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        pager(width: geo.size.width, height: max(90, geo.size.height - Self.headerHeight - sheetHeight), stops: stops)
+                            .zIndex(0)
+                        Spacer(minLength: 0)
+                    }
+                }
+                if !videos.isEmpty {
+                    sheet(full: full, content: sheetContent, stops: stops)
+                        .frame(height: full, alignment: .top)
+                        .offset(y: geo.size.height - sheetHeight)
                 }
             }
         }
@@ -541,18 +551,26 @@ struct PlayerScreen: View {
         dragY = dy
     }
 
-    /// Mit Schwung gerechnet zur nächsten Stufe (Web: blattLoslassen, 220 ms)
+    /// Mit Schwung gerechnet zur nächsten Stufe (Web: blattLoslassen, 220 ms). Seit 10.12.2026 feiner (Ole: „wie es auf mein Scroll
+    /// reagiert, noch ein bisschen einfacher und intuitiver“): ein kurzer Schwung reicht für eine Stufe, ein kräftiger geht bis ganz
+    /// auf oder zu, und das Blatt übernimmt beim Loslassen das Tempo des Fingers, statt neu anzufahren
     private func sheetDragEnded(_ dy: CGFloat, _ vy: CGFloat, stops: [SheetStop: CGFloat]) {
         guard let base = dragBase else { return }
-        let target = base - dy - vy * 0.3
+        let here = liveHeight(stops)
+        let target = base - dy - vy * 0.22
         var best = SheetStop.allCases.min { abs((stops[$0] ?? 0) - target) < abs((stops[$1] ?? 0) - target) } ?? stop
         // Klarer Schwung geht immer mindestens eine Stufe in seine Richtung (Ole, 23.11.2026: „deutlich einfacher runterswipen,
         // um es wieder zu schließen“), wie bei iOS Blättern
-        let order = SheetStop.allCases, here = order.firstIndex(of: stop) ?? 1, there = order.firstIndex(of: best) ?? here
-        if vy > 280, there >= here, here > 0 { best = order[here - 1] }
-        if vy < -280, there <= here, here < order.count - 1 { best = order[here + 1] }
+        let order = SheetStop.allCases, from = order.firstIndex(of: stop) ?? 1, there = order.firstIndex(of: best) ?? from
+        if vy > 220, there >= from, from > 0 { best = order[from - 1] }
+        if vy < -220, there <= from, from < order.count - 1 { best = order[from + 1] }
+        if vy > 1500 { best = .zu }
+        if vy < -1500 { best = .offen }
         if best != stop { Haptics.select() }
-        withAnimation(Self.sheetSpring) {
+        // Feder mit dem Tempo des Fingers (relativ zur Strecke, nach oben heißt das Blatt wächst)
+        let distance = (stops[best] ?? here) - here
+        let speed = abs(distance) > 4 ? max(-12, min(12, -vy / distance)) : 0
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 190, damping: 25, initialVelocity: speed)) {
             stop = best
             dragBase = nil
             dragY = 0
@@ -599,7 +617,7 @@ struct PlayerScreen: View {
         withAnimation(Self.sheetSpring) { stop = stop == .mitte ? .offen : .mitte }
     }
 
-    private func sheet(height: CGFloat, content: CGFloat, stops: [SheetStop: CGFloat]) -> some View {
+    private func sheet(full: CGFloat, content: CGFloat, stops: [SheetStop: CGFloat]) -> some View {
         let zu = stops[.zu] ?? 0, mitte = stops[.mitte] ?? 0
         // Feld und Liste blenden mit der Höhe ein, wie im Web (zu: kein Feld, mitte: keine Liste). Die Tastatur zählt nicht mit
         let fieldShown = composing ? 1 : min(max((content - zu) / max(mitte - zu, 1), 0), 1)
@@ -621,7 +639,7 @@ struct PlayerScreen: View {
                     .allowsHitTesting(listShown > 0.5)
             }
         }
-        .frame(height: height, alignment: .top)
+        .frame(height: full, alignment: .top)
         .frame(maxWidth: .infinity)
         // Unsichtbarer Streifen über der Kante: der Daumen trifft das Blatt auch knapp darüber (Ole, 22.11.2026)
         .overlay(alignment: .top) {
@@ -634,10 +652,11 @@ struct PlayerScreen: View {
                 .accessibilityHidden(true)
         }
         .background(alignment: .top) {
+            // Reicht weit unter den Rand: beim Hochziehen über die oberste Stufe hinaus bleibt unten nie eine Lücke
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(Self.panel)
+                .padding(.bottom, -220)
                 .shadow(color: .black.opacity(0.22), radius: 16, y: -6)
-                .ignoresSafeArea(edges: .bottom)
         }
     }
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// vorbereiten), das Fenster zeigt den Fortschritt pro Video und darunter Titel, Kunde, Drehtag. „Link anlegen“ geht, sobald alle
 /// Videos bei Mux angelegt sind, der Fortschritt läuft danach weiter, bis der Link live ist. Wer vorher schließt, wird gefragt, dann
 /// werden die schon hochgeladenen Videos bei Mux wieder gelöscht.
-/// Seit 10.12.2026 oben die Art (wie im Dashboard): Pipeline Link mit Titel, Kunde, Drehtag und „Videos aus der Timeline“ (eine Zeile
+/// Seit 10.12.2026 oben die Art (wie im Dashboard), Standard ist der Galerie Link links, Pipeline rechts: Pipeline Link mit Titel, Kunde, Drehtag und „Videos aus der Timeline“ (eine Zeile
 /// = ein Platzhalter, Drive Ordner optional), Galerie Link wie bisher. Werte bleiben beim Umschalten erhalten.
 struct NewLinkSheet: View {
     let start: NewLinkStart
@@ -37,7 +37,7 @@ struct NewLinkSheet: View {
     @State private var creating = false
     @State private var confirmDiscard = false
     @State private var failed = 0
-    @State private var kind: LinkKind = .pipeline
+    @State private var kind: LinkKind = .gallery  // Standard Galerie (Ole, 10.12.2026)
     @State private var timeline = ""
     @State private var pipeDrive = ""
     @State private var pipeJobID: String?
