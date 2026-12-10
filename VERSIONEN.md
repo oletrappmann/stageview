@@ -67,3 +67,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-10_2014 | Daten, Code, App (Platzhalter als gestrichelter Platz mit Status, kein Kalender in der App) |
 | 2026-12-10_2047 | Daten, Code, App (Platzhalter als dunkle Vorschau mit Stagecraft Logo, Ring und Status) |
 | 2026-12-10_2104 | Code, App (Platzhalter ohne Ladekreis) |
+| 2026-12-10_2138 | Code, App (Liste: Platzhalter mit Status klein im Bild, Bilder 48 x 64) |

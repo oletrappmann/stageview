@@ -473,7 +473,9 @@ final class BilderTests: XCTestCase {
     /// Art Schalter, Platzhalter Fenster, Posting Datum, Neuer Link als Pipeline
     func testPipeline() {
         var a = app("kundenansicht:8jberw")
-        bild("p01-kunde-liste", warten: 4)
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["ansicht-liste"].firstMatch.tap()
+        bild("p01-kunde-liste", warten: 1.5)
         a.swipeUp()
         bild("p02-kunde-liste-weiter", warten: 1.2)
         a.swipeDown(); a.swipeDown()

@@ -598,7 +598,7 @@ struct ClientPage: View {
         return VStack(spacing: 0) {
             ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                 listRow(video, project: project, showVersion: anyVersion, showUpdated: anyUpdated)
-                    .overlay(alignment: .top) { if index > 0 { Rectangle().fill(.white.opacity(0.055)).frame(height: 1).padding(.leading, 54) } }
+                    .overlay(alignment: .top) { if index > 0 { Rectangle().fill(.white.opacity(0.055)).frame(height: 1).padding(.leading, 60) } }
             }
         }
     }
@@ -609,8 +609,8 @@ struct ClientPage: View {
             : [project.isPipeline ? Clock.text(video.duration) : "", open > 0 ? (open == 1 ? "1 Kommentar offen" : "\(open) Kommentare offen") : ""]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(alignment: project.isPipeline ? .top : .center, spacing: 12) {
-            VideoThumb(video: video, width: 120)
-                .frame(width: 42, height: 54)
+            VideoThumb(video: video, width: 140)
+                .frame(width: 48, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
                 .zoomSource("kunde-\(video.id)", zoom)

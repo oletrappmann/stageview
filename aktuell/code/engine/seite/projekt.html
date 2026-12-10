@@ -171,16 +171,16 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
   .ist-liste .gruppe-kopf { padding: 14px 8px 8px; border-bottom: 0; }
   .ist-liste .gruppe.ohne-kopf { padding-top: 8px; }
-  .z-liste { --sp: 42px minmax(0, 1fr) 220px 130px; }
+  .z-liste { --sp: 48px minmax(0, 1fr) 220px 130px; }
   .spalten, .zeile { display: grid; grid-template-columns: var(--sp); gap: 16px; align-items: center; }
   .spalten { font-size: 12.5px; color: var(--muted); padding: 6px 10px; }
   .spalten span:first-child { grid-column: 1 / 3; }
   .spalten .re { text-align: right; }
   .zeile { position: relative; padding: 9px 10px; border-radius: 14px; cursor: pointer; transition: background .2s;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  .zeile + .zeile::before { content: ""; position: absolute; left: 64px; right: 10px; top: 0; height: 1px; background: rgba(255,255,255,.055); }
+  .zeile + .zeile::before { content: ""; position: absolute; left: 74px; right: 10px; top: 0; height: 1px; background: rgba(255,255,255,.055); }
   @media (hover: hover) { .zeile:hover { background: rgba(255,255,255,.04); } .zeile:hover::before, .zeile:hover + .zeile::before { opacity: 0; } }
-  .daum { position: relative; display: block; width: 42px; height: 54px; border-radius: 11px; overflow: hidden; background: var(--panel-2);
+  .daum { position: relative; display: block; width: 48px; height: 64px; border-radius: 11px; overflow: hidden; background: var(--panel-2);
     box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1), 0 4px 10px -4px rgba(0,0,0,.6); }
   .daum img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .z-titel { min-width: 0; }
@@ -206,19 +206,19 @@
   @container app (max-width: 759px) {
     .spalten { display: none; }
     .ist-liste .gruppe { padding: 4px 12px 6px; border-radius: 20px; }
-    .zeile { grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-areas: "d t v" "d s s"; gap: 4px 12px; padding: 12px 2px; }
-    .zeile + .zeile::before { left: 56px; right: 2px; }
+    .zeile { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "d t v" "d s s"; gap: 4px 12px; padding: 12px 2px; }
+    .zeile + .zeile::before { left: 62px; right: 2px; }
     .zeile .daum { grid-area: d; align-self: start; } .zeile .z-titel { grid-area: t; } .zeile .vers { grid-area: v; align-self: start; }
     .zeile .stz { grid-area: s; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .zeile .postz { display: none; }
     .zeile .post-klein { display: inline; }
-    .z-liste.cd .zeile { grid-template-columns: 42px minmax(0, 1fr) auto auto; grid-template-areas: none; gap: 12px; }
+    .z-liste.cd .zeile { grid-template-columns: 48px minmax(0, 1fr) auto auto; grid-template-areas: none; gap: 12px; }
     .z-liste.cd .zeile > * { grid-area: auto; align-self: center; }
     .z-liste.cd .akt { font-size: 12.5px; }
   }
   /* Platzhalter (Ole, 10.12.2026 abends, nach seiner Vorlage „so in der Art, aber im Dark Mode“): dunkle Fläche mit weichem Licht in der Mitte,
      oben das Stagecraft Logo, in der Mitte groß der Status, ohne Ladekreis (Ole) (Ole: der Satz darunter
-     ist unnötig). Alles wächst mit der Kachel (cqw). Kleine Bilder (Liste, Kalender) nur die dunkle Fläche */
+     ist unnötig). Alles wächst mit der Kachel (cqw). In der Liste das Wort klein, im Kalender nur die dunkle Fläche */
   .sv-zeichen { position: absolute; inset: 0; container-type: inline-size; display: flex; align-items: center; justify-content: center; text-align: center;
     border-radius: inherit; background: radial-gradient(95% 60% at 50% 50%, #2C2C29 0%, #1D1D1B 62%, #161615 100%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.09); }
   .sv-zeichen img.sv-logo, .kachel .bild .sv-zeichen img.sv-logo, .daum .sv-zeichen img.sv-logo, .termin .mini .sv-zeichen img.sv-logo { position: absolute; inset: 8% auto auto 50%;
@@ -226,7 +226,9 @@
   .sv-mitte { display: flex; flex-direction: column; align-items: center; padding: 0 8%; }
   .sv-mitte b { font-size: clamp(15px, 12cqw, 40px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; color: #F3F2EE; text-wrap: balance; }
   @container (max-width: 150px) { .sv-logo { display: none; } }
-  @container (max-width: 80px) { .sv-mitte { display: none; } }
+  /* Liste (Ole: „bei der Liste muss auch der Text stehen“): Status klein mit Silbentrennung, nur im Kalender (20 px) gar kein Wort */
+  @container (max-width: 80px) { .sv-mitte { padding: 0 3px; } .sv-mitte b { font-size: 9px; line-height: 1.12; letter-spacing: -.01em; } }
+  @container (max-width: 32px) { .sv-mitte { display: none; } }
   /* Kalender (nur Pipeline): Monat mit den Videos am Posting Tag, darunter „Noch ohne Posting Datum“, am Handy eine Tagesliste */
   .kal { background: linear-gradient(180deg, #232321, #1D1D1B); border-radius: 24px; padding: 8px 14px 16px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
@@ -1457,7 +1459,7 @@
   const aktualisiertVon = v => { const d = v.aktualisiert ? new Date(v.aktualisiert) : null; return d && !isNaN(d) ? tagText(d) : ''; };
   // StageView Zeichen für Platzhalter (Play Pfeil auf Waldgrün), ohne Nummer und Titel, überall gleich
   const zeichen = v => { const k = v ? statusVon(v) : 'unbearbeitet';
-    return `<div class="sv-zeichen st-${k}"><img class="sv-logo" src="/logo.svg" alt="" aria-hidden="true"><span class="sv-mitte"><b>${STATUS[k].t}</b></span></div>`; };
+    return `<div class="sv-zeichen st-${k}"><img class="sv-logo" src="/logo.svg" alt="" aria-hidden="true"><span class="sv-mitte"><b>${STATUS[k].t.replace(/(bear)(beit)/i, '$1\u00AD$2')}</b></span></div>`; };
 
   // ---------- Übersicht
   const querVideo = v => !v.platzhalter && (v.seitenverhaeltnis || .5625) > 1;
@@ -1504,11 +1506,11 @@
   function listeHtml(vs, alle) {
     const sp = { vers: alle.some(versionVon) };
     if (istPipeline()) {
-      const spalten = `42px minmax(0, 1fr) 220px 130px${sp.vers ? ' 52px' : ''}`;
+      const spalten = `48px minmax(0, 1fr) 220px 130px${sp.vers ? ' 52px' : ''}`;
       return `<div class="z-liste" style="--sp:${spalten}"><div class="spalten"><span>Video</span><span>Status</span><span>Posting</span>${sp.vers ? '<span class="re">Version</span>' : ''}</div>${vs.map(v => zeile(v, sp)).join('')}</div>`;
     }
     sp.akt = alle.some(aktualisiertVon); sp.laenge = !sp.vers && !sp.akt;  // ohne Version und Datum steht rechts die Länge
-    const spalten = '42px minmax(0, 1fr)' + (sp.vers ? ' 70px' : '') + (sp.akt ? ' 110px' : '') + (sp.laenge ? ' 70px' : '');
+    const spalten = '48px minmax(0, 1fr)' + (sp.vers ? ' 70px' : '') + (sp.akt ? ' 110px' : '') + (sp.laenge ? ' 70px' : '');
     return `<div class="z-liste cd" style="--sp:${spalten}"><div class="spalten"><span>Video</span>${sp.vers ? '<span class="re">Version</span>' : ''}${sp.akt ? '<span class="re">Aktualisiert</span>' : ''}${sp.laenge ? '<span class="re">Länge</span>' : ''}</div>${vs.map(v => zeile(v, sp)).join('')}</div>`;
   }
   // Sortierung über den Videos (Ole, 13.11.2026), Wahl merkt sich das Gerät. Galerie ohne Posting und Status
