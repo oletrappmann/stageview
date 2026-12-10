@@ -20,25 +20,30 @@ extension Store {
     }
 }
 
-// MARK: StageView Zeichen für Platzhalter
+// MARK: Platzhalter Bild
 
-/// Platzhalter Bild wie im Web (.sv-zeichen): Play Pfeil auf Waldgrün, ohne Nummer und Titel, überall gleich (Ole, 10.12.2026)
+/// Platzhalter wie im Web (.sv-zeichen, Ole 10.12.2026): kein Zeichen mehr, ein gestrichelter freier Platz und darin groß der Status
+/// (Unbearbeitet, In Bearbeitung). Die Schrift wächst mit dem Bild, unter 90 pt Breite (Listen, Kalender) bleibt nur der Rahmen
 struct PlaceholderSign: View {
-    /// Anteil des Pfeils an der kurzen Seite (Kachel 40 %, Daumen 62 %, Seite 36 %)
-    var mark: CGFloat = 0.4
+    var word: String? = nil
 
     var body: some View {
         GeometryReader { g in
-            let side = min(g.size.width, g.size.height) * mark
+            let w = g.size.width, short = min(g.size.width, g.size.height)
+            let radius = min(18, max(5, short * 0.075)), line: CGFloat = w < 90 ? 1.5 : 2
             ZStack {
-                RadialGradient(stops: [.init(color: Color(UIColor(hex: 0x7D8B80)), location: 0),
-                                       .init(color: Color(UIColor(hex: 0x4D574F)), location: 0.55),
-                                       .init(color: Color(UIColor(hex: 0x2B322D)), location: 1)],
-                               center: UnitPoint(x: 0.2, y: 0), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 1.1)
-                PlayA()
-                    .stroke(Color(UIColor(hex: 0xF3F2EE)), style: StrokeStyle(lineWidth: 5.5 * side / 64, lineCap: .round, lineJoin: .round))
-                    .frame(width: side, height: side)
-                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color(UIColor(hex: 0xF3F2EE)).opacity(0.28),
+                                  style: StrokeStyle(lineWidth: line, dash: [line * 3.5, line * 2.5]))
+                if let word, w >= 90 {
+                    Text(word)
+                        .font(.system(size: min(34, max(13, w * 0.13)), weight: .bold))
+                        .tracking(-0.3)
+                        .foregroundStyle(Color(UIColor(hex: 0xF3F2EE)).opacity(0.72))
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                        .padding(w * 0.1)
+                }
             }
             .frame(width: g.size.width, height: g.size.height)
         }
@@ -46,14 +51,14 @@ struct PlaceholderSign: View {
     }
 }
 
-/// Vorschaubild eines Videos oder das Zeichen eines Platzhalters
+/// Vorschaubild eines Videos oder der freie Platz eines Platzhalters (mit Status, wenn das Bild groß genug ist)
 struct VideoThumb: View {
     let video: Video
     var width = 360
-    var mark: CGFloat = 0.62
+    var status: ReviewStatus? = nil
 
     var body: some View {
-        if video.placeholder { PlaceholderSign(mark: mark) } else { RemoteImage(url: video.thumbnail(width: width)) }
+        if video.placeholder { PlaceholderSign(word: (status ?? video.status).title) } else { RemoteImage(url: video.thumbnail(width: width)) }
     }
 }
 
@@ -420,7 +425,7 @@ struct PlaceholderSheet: View {
                 let review = project.code.map(ReviewStore.of)
                 let status = review?.status(of: video) ?? video.status
                 VStack(spacing: 16) {
-                    PlaceholderSign(mark: 0.36)
+                    PlaceholderSign(word: status.title)
                         .aspectRatio(video.portrait ? 4 / 5 : 16 / 9, contentMode: .fit)
                         .frame(maxWidth: 300)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

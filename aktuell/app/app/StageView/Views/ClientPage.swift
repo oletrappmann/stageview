@@ -175,8 +175,9 @@ struct ClientPage: View {
         .animation(.easeOut(duration: 0.25), value: sortRaw)
     }
 
-    /// Gewählte Ansicht, Kalender nur im Pipeline Link
-    private func current(_ p: Project) -> ClientView { view == .kalender && !p.isPipeline ? .raster : view }
+    /// Gewählte Ansicht. Den Kalender zeigt die App nicht mehr (Ole, 10.12.2026: „auf der Handy App die Kalender View gar nicht erst anzeigen“),
+    /// im Web bleibt er. Der Code dafür bleibt unten, falls er zurückkommen soll
+    private func current(_ p: Project) -> ClientView { view == .kalender ? .raster : view }
 
     /// Kopf: Verlauf im Stagecraft Grün mit Lichtflecken, Kunde · Firma, Titel. Nur ein eigener Hinweis des Links steht darunter
     /// (Ole, 10.12.2026: „im Kopf nur Kunde und Headline“)
@@ -212,7 +213,7 @@ struct ClientPage: View {
     /// Glas Umschalter Raster, Liste, Kalender (gleitender Daumen, Standard steht links), darunter Kategorien und Sortierung
     private func toolbar(_ project: Project, standard: ClientView) -> some View {
         let order: [ClientView] = (standard == .liste ? [.liste, .raster, .kalender] : [.raster, .liste, .kalender])
-            .filter { $0 != .kalender || project.isPipeline }
+            .filter { $0 != .kalender }
         let chosen = current(project)
         return VStack(spacing: 10) {
             HStack(spacing: 2) {
@@ -530,11 +531,11 @@ struct ClientPage: View {
         .accessibilityIdentifier("kachel-\(video.nr)")
     }
 
-    /// Bild einer Kachel: Platzhalter mit dem StageView Zeichen, Querformat in der Hochkant Kachel ganz mit weichem Grund dahinter
+    /// Bild einer Kachel: Platzhalter als gestrichelter Platz mit Status, Querformat in der Hochkant Kachel ganz mit weichem Grund dahinter
     @ViewBuilder
     private func picture(_ video: Video, kind: Kind) -> some View {
         if video.placeholder {
-            PlaceholderSign(mark: 0.4)
+            PlaceholderSign(word: status(video).title)
         } else if kind == .normal && !video.portrait {
             GeometryReader { g in
                 ZStack {
@@ -787,7 +788,7 @@ struct ClientPage: View {
             store.play(project, video, source: nil)
         } label: {
             HStack(spacing: 10) {
-                VideoThumb(video: video, width: 80, mark: 0.7)
+                VideoThumb(video: video, width: 80)
                     .frame(width: 30, height: 38)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {

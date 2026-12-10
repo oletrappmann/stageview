@@ -64,3 +64,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-10_1529 | Daten, Code, App (Blatt im Player als festes Stück mit Fingertempo, Galerie Link als Standard lin) |
 | 2026-12-10_1532 | App (Griff im Player als festes eigenes Element ohne eigene Animation) |
 | 2026-12-10_1536 | Daten |
+| 2026-12-10_2014 | Daten, Code, App (Platzhalter als gestrichelter Platz mit Status, kein Kalender in der App) |

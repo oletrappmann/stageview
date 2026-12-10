@@ -482,8 +482,7 @@ final class BilderTests: XCTestCase {
         a.swipeUp()
         bild("p04-kunde-raster-weiter", warten: 1.2)
         a.swipeDown(); a.swipeDown()
-        a.buttons["ansicht-kalender"].firstMatch.tap()
-        bild("p05-kunde-kalender", warten: 1.5)
+        // Kalender gibt es in der App nicht mehr (10.12.2026)
         a.terminate()
 
         a = app("projekt:8jberw")

@@ -216,13 +216,16 @@
     .z-liste.cd .zeile > * { grid-area: auto; align-self: center; }
     .z-liste.cd .akt { font-size: 12.5px; }
   }
-  /* Platzhalter: StageView Zeichen (Play Pfeil auf Waldgrün), ohne Nummer und Titel im Bild, überall gleich */
-  .sv-zeichen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(120% 90% at 20% 0%, #7D8B80, #4D574F 55%, #2B322D); }
-  .sv-zeichen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 .5px rgba(255,255,255,.12); }
-  .sv-zeichen svg { width: 40%; height: 40%; filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
-  .daum .sv-zeichen svg { width: 62%; height: 62%; }
+  /* Platzhalter (Ole, 10.12.2026): kein Zeichen mehr, ein gestrichelter freier Platz und darin groß der Status (Unbearbeitet, In Bearbeitung).
+     Die Schrift wächst mit der Kachel (cqw). Wo das Bild zu klein für ein Wort ist (Liste, Kalender), bleibt nur der Rahmen */
+  .sv-zeichen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 10%;
+    border: 2px dashed rgba(243,242,238,.26); border-radius: inherit; background: transparent; container-type: inline-size; text-align: center; }
+  .sv-zeichen span { font-size: clamp(15px, 13cqw, 34px); line-height: 1.08; font-weight: 700; letter-spacing: -.02em; color: rgba(243,242,238,.72);
+    text-wrap: balance; overflow-wrap: anywhere; }
+  .bild:has(> .sv-zeichen), .daum:has(> .sv-zeichen), .mini:has(> .sv-zeichen), .o-bild:has(> .sv-zeichen), .p-zeichen { background: transparent !important; box-shadow: none !important; }
+  .daum .sv-zeichen, .termin .mini .sv-zeichen { border-width: 1.5px; padding: 0; }
+  .termin .mini .sv-zeichen { border-width: 1px; }
+  .daum .sv-zeichen span, .termin .mini .sv-zeichen span { display: none; }
   /* Kalender (nur Pipeline): Monat mit den Videos am Posting Tag, darunter „Noch ohne Posting Datum“, am Handy eine Tagesliste */
   .kal { background: linear-gradient(180deg, #232321, #1D1D1B); border-radius: 24px; padding: 8px 14px 16px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
@@ -250,7 +253,6 @@
   @media (hover: hover) { .termin:hover { background: linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.06)); } }
   .termin .mini { position: relative; width: 20px; height: 27px; border-radius: 5px; overflow: hidden; flex: none; background: var(--panel-2); }
   .termin .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .termin .mini .sv-zeichen svg { width: 70%; height: 70%; }
   .termin .tt { min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .termin .punkt { width: 7px; height: 7px; }
   .agenda { display: none; }
@@ -327,11 +329,11 @@
   /* Status Menü an einer Kachel oder Zeile (fest auf dem Bildschirm, damit es nicht abgeschnitten wird) */
   .status-menue.st-menue { position: fixed; top: 0; left: 0; right: auto; width: 290px; z-index: 60; }
   .status-menue .m-kopf { font-size: 12px; font-weight: 600; color: var(--leise); padding: 6px 12px 4px; }
-  /* Platzhalter Seite /<code>/<nr>: kein Player, großes StageView Zeichen, Titel, Status, Hinweis */
+  /* Platzhalter Seite /<code>/<nr>: kein Player, großer gestrichelter Platz mit Status, Titel, Status, Hinweis */
   .p-buehne { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 560px; margin: 0 auto; padding: 26px 20px 30px; }
   .p-zeichen { position: relative; width: min(232px, 54vw); aspect-ratio: 3 / 4; border-radius: 24px; overflow: hidden;
     box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 30px 60px -24px rgba(0,0,0,.85); }
-  .p-zeichen .sv-zeichen svg { width: 36%; height: 36%; }
+  .p-zeichen .sv-zeichen { border-width: 2.5px; }
   .p-buehne h2 { margin: 26px 0 14px; font-size: clamp(24px, 5.4cqw, 34px); line-height: 1.12; letter-spacing: -.03em; font-weight: 650; text-wrap: balance; }
   .p-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
   .p-post { font-size: 14px; color: var(--muted); }
@@ -1043,7 +1045,6 @@
   .o-kachel { position: relative; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; border-radius: 12px; outline: 0; }
   .o-kachel:active { cursor: grabbing; }
   .o-kachel .o-bild { aspect-ratio: 3 / 4; border-radius: 12px; background: var(--panel-2) center / cover no-repeat; position: relative; transition: transform .15s, box-shadow .15s; overflow: hidden; }
-  .o-kachel .o-bild .sv-zeichen svg { width: 44%; height: 44%; }
   .o-kachel .o-format { position: absolute; z-index: 1; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; padding: 2px 6px; }
   .o-kachel .o-haken { position: absolute; z-index: 1; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(18,18,17,.55);
     box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); display: flex; align-items: center; justify-content: center; color: transparent; --s: 15px; }
@@ -1455,7 +1456,7 @@
     const m = /(?:^|[\s._-])v(\d{1,2})$/i.exec(String(v.titel || '').trim()); return m ? 'V' + m[1] : ''; };
   const aktualisiertVon = v => { const d = v.aktualisiert ? new Date(v.aktualisiert) : null; return d && !isNaN(d) ? tagText(d) : ''; };
   // StageView Zeichen für Platzhalter (Play Pfeil auf Waldgrün), ohne Nummer und Titel, überall gleich
-  const zeichen = () => '<div class="sv-zeichen"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M20 15L49.5 32L20 49L20 27" stroke="#F3F2EE" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+  const zeichen = v => `<div class="sv-zeichen"><span>${v ? STATUS[statusVon(v)].t : ''}</span></div>`;
 
   // ---------- Übersicht
   const querVideo = v => !v.platzhalter && (v.seitenverhaeltnis || .5625) > 1;
@@ -1473,7 +1474,7 @@
   }
   function kachel(v, extra = '', art = '', weitere = false) {
     const ph = !!v.platzhalter, quer = querVideo(v), offen = ph ? 0 : offeneVon(v);
-    const innen = ph ? zeichen()
+    const innen = ph ? zeichen(v)
       : `${quer ? `<img class="hinten" src="${bild(v, 160)}" alt="" loading="lazy" decoding="async">` : ''}<img class="still" src="${bild(v, 480)}" alt="" loading="lazy" decoding="async"><img class="bewegt" alt="" data-src="${bewegt(v)}">
         ${extra}${versionMarke(v)}<span class="dauer">${zeit(v.dauer)}</span>${offen ? `<span class="kz">${icon('comment')}${offen}</span>` : ''}`;
     let unter = '';
@@ -1486,7 +1487,7 @@
       <div class="bild${quer ? ' quer' : ''}">${innen}</div><h3>${esc(v.titel)}</h3></a>${unter}</div>`;
   }
   // Zeile in der Liste. Pipeline: Status, Posting, Version. Galerie: Titel allein, rechts Version und zuletzt aktualisiert
-  function daum(v) { return `<a class="daum k-link" href="${videoLink(v)}" tabindex="-1" aria-hidden="true"${v.platzhalter ? ' data-platz' : ''}>${v.platzhalter ? zeichen() : `<img src="${bild(v, 120)}" alt="" loading="lazy" decoding="async">`}</a>`; }
+  function daum(v) { return `<a class="daum k-link" href="${videoLink(v)}" tabindex="-1" aria-hidden="true"${v.platzhalter ? ' data-platz' : ''}>${v.platzhalter ? zeichen(v) : `<img src="${bild(v, 120)}" alt="" loading="lazy" decoding="async">`}</a>`; }
   function zeile(v, sp) {
     const ph = !!v.platzhalter, offen = ph ? 0 : offeneVon(v);
     // Galerie: Titel allein (die Länge steht rechts, falls es weder Version noch Datum gibt), nur offene Kommentare darunter
@@ -1632,7 +1633,7 @@
   const isoTag = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   function termin(v) {
     const s = STATUS[statusVon(v)], p = postingText(v.posting);
-    return `<a class="termin k-link" href="${videoLink(v)}"${v.platzhalter ? ' data-platz' : ''} title="${esc(v.titel)} · ${s.t}${p ? ' · ' + p : ''}"><span class="mini">${v.platzhalter ? zeichen() : `<img src="${bild(v, 80)}" alt="" loading="lazy" decoding="async">`}</span><span class="tt">${esc(v.titel)}</span><span class="punkt" style="--c:${s.c}"></span></a>`;
+    return `<a class="termin k-link" href="${videoLink(v)}"${v.platzhalter ? ' data-platz' : ''} title="${esc(v.titel)} · ${s.t}${p ? ' · ' + p : ''}"><span class="mini">${v.platzhalter ? zeichen(v) : `<img src="${bild(v, 80)}" alt="" loading="lazy" decoding="async">`}</span><span class="tt">${esc(v.titel)}</span><span class="punkt" style="--c:${s.c}"></span></a>`;
   }
   function kalenderHtml(vs) {
     const proTag = {};
@@ -1810,7 +1811,7 @@
   }
   function platzZeichnen() {
     const v = PH; if (!v) return;
-    if (!$('p-zeichen').firstChild) $('p-zeichen').innerHTML = zeichen();
+    $('p-zeichen').innerHTML = zeichen(v);
     $('p-titel').textContent = v.titel; $('p-kopf-titel').textContent = v.titel; $('p-kopf-titel').title = v.titel;
     $('p-status').innerHTML = statusHtml(v);
     $('p-post').textContent = v.posting ? 'Posting ' + postingText(v.posting) : 'Posting noch offen';
@@ -3035,7 +3036,7 @@
     const O = ORDNEN, zahl = n => n === 1 ? '1 Video' : n + ' Videos';
     const kachel = nr => { const v = oVideo(nr); if (!v) return '';
       return `<div class="o-kachel${O.gewaehlt.has(nr) ? ' gewaehlt' : ''}" draggable="true" tabindex="0" role="button" aria-pressed="${O.gewaehlt.has(nr)}" data-nr="${nr}"
-        aria-label="${esc(v.titel)} auswählen"><div class="o-bild"${v.platzhalter ? '' : ` style="background-image:url('${bild(v, 240)}')"`}>${v.platzhalter ? zeichen() : ''}<span class="o-format">${v.platzhalter ? 'Platzhalter' : querVideo(v) ? '16:9' : '9:16'}</span>
+        aria-label="${esc(v.titel)} auswählen"><div class="o-bild"${v.platzhalter ? '' : ` style="background-image:url('${bild(v, 240)}')"`}>${v.platzhalter ? zeichen(v) : ''}<span class="o-format">${v.platzhalter ? 'Platzhalter' : querVideo(v) ? '16:9' : '9:16'}</span>
         <span class="o-haken">${icon('check')}</span></div><div class="o-titel">${esc(v.titel)}</div></div>`; };
     const kacheln = nrs => `<div class="o-kacheln">${nrs.length ? nrs.map(kachel).join('') : '<div class="o-leer">Videos hierher ziehen</div>'}</div>`;
     const n = O.gruppen.length;
