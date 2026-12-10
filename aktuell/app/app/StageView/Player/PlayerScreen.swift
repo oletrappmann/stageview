@@ -665,15 +665,14 @@ struct PlayerScreen: View {
         VStack(spacing: 0) {
             // Griff höher und leichter zu treffen (Ole, 22.11.2026: „die Fläche zum Hochziehen leicht größer, für den Daumen“):
             // 28 pt Streifen, dazu 16 pt über der Kante des Blatts
-            Capsule()
-                .fill(Color.white.opacity(dragBase != nil ? 0.6 : 0.38))
-                .frame(width: dragBase != nil ? 52 : 44, height: 5)
+            // Eigenes, festes Element (Ole, 10.12.2026: der Griff „bewegt sich ganz komisch, wenn man daran zieht“, mit eigener Kurve):
+            // keine eigene Animation, Größe und Helligkeit bleiben gleich, er fährt nur mit dem Blatt mit
+            SheetGrip(active: dragBase != nil)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 10)
                 .padding(.bottom, 13)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: toggleSheet)
-                .animation(.easeOut(duration: 0.2), value: dragBase != nil)
                 .accessibilityElement()
                 .accessibilityLabel("Kommentare auf oder zu klappen")
                 .accessibilityAddTraits(.isButton)
@@ -1326,6 +1325,17 @@ private struct Stage: View {
             try? await Task.sleep(for: .milliseconds(450))
             withAnimation(.easeOut(duration: 0.3)) { flash = nil }
         }
+    }
+}
+
+/// Griff des Blatts: feste Kapsel 44 × 5, beim Ziehen nur heller, ohne eigene Animation (vorher wurde er beim Anfassen mit eigener
+/// Kurve breiter und lief damit gegen das Blatt). Er bewegt sich nur mit dem Blatt
+private struct SheetGrip: View {
+    let active: Bool
+    var body: some View {
+        Capsule()
+            .fill(Color.white.opacity(active ? 0.55 : 0.38))
+            .frame(width: 44, height: 5)
     }
 }
 
