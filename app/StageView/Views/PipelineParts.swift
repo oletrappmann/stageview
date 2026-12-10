@@ -23,8 +23,8 @@ extension Store {
 // MARK: Platzhalter Bild
 
 /// Platzhalter wie im Web (.sv-zeichen, Ole 10.12.2026 abends nach seiner Vorlage „so in der Art, aber im Dark Mode“): dunkle Fläche mit
-/// weichem Licht, oben das Stagecraft Logo, in der Mitte ein Ring (dreht sich bei In Bearbeitung), darunter groß der Status
-/// (der Satz darunter ist unnötig, Ole). Alles wächst mit dem Bild; unter 150 pt ohne Logo, unter 80 pt nur der Ring
+/// weichem Licht, oben das Stagecraft Logo, in der Mitte groß der Status, ohne Ladekreis und
+/// ohne Satz darunter (Ole). Alles wächst mit dem Bild; unter 150 pt ohne Logo, unter 80 pt nur die dunkle Fläche
 struct PlaceholderSign: View {
     var status: ReviewStatus? = nil
 
@@ -48,9 +48,6 @@ struct PlaceholderSign: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    PlaceholderRing(spinning: status == .editing, lineWidth: w < 80 ? 2 : max(2, w * 0.011))
-                        .frame(width: w < 80 ? w * 0.4 : min(50, w * 0.13), height: w < 80 ? w * 0.4 : min(50, w * 0.13))
-                        .padding(.bottom, w < 80 ? 0 : w * 0.07)
                     if w >= 80, let status {
                         Text(status.title)
                             .font(.system(size: min(40, max(15, w * 0.12)), weight: .bold))
@@ -65,28 +62,6 @@ struct PlaceholderSign: View {
             .frame(width: w, height: h)
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// Ring in der Mitte des Platzhalters: leise und still bei Unbearbeitet, mit drehendem Bogen bei In Bearbeitung (wie .sv-ring im Web)
-private struct PlaceholderRing: View {
-    let spinning: Bool
-    let lineWidth: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.14), lineWidth: lineWidth)
-            if spinning {
-                TimelineView(.animation(paused: reduceMotion)) { t in
-                    let turn = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1
-                    Circle().trim(from: 0, to: 0.27)
-                        .stroke(Color(UIColor(hex: 0xF3F2EE)).opacity(0.88), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                        .rotationEffect(.degrees(turn * 360 - 90))
-                }
-            }
-        }
-        .padding(lineWidth / 2)
     }
 }
 
