@@ -49,6 +49,8 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
   POST   /api/admin/projekt/<code>/loeschen   Link löschen (seit 17.11.2026, Ole): stageview offline, Daten ins Archiv, Seite weg.
                                               Nicht, solange ein Auftrag für den Link läuft. Zurück mit stageview wiederherstellen
   POST   /api/admin/projekt/<code>/video/<nr>/entfernen
+  POST   /api/admin/projekt/<code>/video/<nr>/version {quelle}   Auftrag (seit 10.12.2026): Drive Datei als neue Version des Videos
+                                              (oder Inhalt des Platzhalters), gleicher Platz, die bisherige bleibt wählbar
   GET    /api/admin/projekt/<code>/video/<nr>/marker?format=edl|json&start=01:00:00:00   Kommentare als Marker für DaVinci
                                               (seit 23.11.2026): bildgenau mit der Bildrate des Videos, offen rot, erledigt grün
   POST   /api/admin/projekt/<code>/dazu       {quellen, titel}      Auftrag
@@ -204,10 +206,23 @@ def anlegen():
         # Bearbeiten (seit 16.11.2026): Zeitpunkt der letzten Änderung, der alte Text steht im Verlauf
         if "bearbeitet" not in {r[1] for r in con.execute("PRAGMA table_info(kommentare)")}:
             con.execute("ALTER TABLE kommentare ADD COLUMN bearbeitet TEXT")
+        # Version (seit 10.12.2026): an welcher Version des Videos der Kommentar entstand (V1, V2 …), ältere ohne Angabe
+        if "version" not in {r[1] for r in con.execute("PRAGMA table_info(kommentare)")}:
+            con.execute("ALTER TABLE kommentare ADD COLUMN version INTEGER")
         # Sitzung (seit 24.11.2026): Zeit des letzten schon gemeldeten fremden Kommentars pro Gerät und Link
         if "letzte" not in {r[1] for r in con.execute("PRAGMA table_info(push_stand)")}:
             con.execute("ALTER TABLE push_stand ADD COLUMN letzte REAL")
     os.chmod(DB, 0o600)
+
+
+def video_version(projekt, video):
+    """Nummer der laufenden Version eines Videos aus projekt.json (seit 10.12.2026), sonst None."""
+    try:
+        pj = json.loads((WEB / projekt / "projekt.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    v = next((x for x in pj.get("videos", []) if x.get("id") == video), None)
+    return v.get("version") if v and isinstance(v.get("version"), int) else None
 
 
 def videos_im_projekt(projekt):
@@ -490,7 +505,9 @@ def uebersicht():
         videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "gruppe": v.get("gruppe"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
                    "status": status_neu(status.get((code, v["id"])), v.get("platzhalter")), "offen": offen.get((code, v["id"]), 0),
-                   "kommentare": gesamt.get((code, v["id"]), 0), **({"platzhalter": True} if v.get("platzhalter") else {})}
+                   "kommentare": gesamt.get((code, v["id"]), 0), **({"platzhalter": True} if v.get("platzhalter") else {}),
+                   **({"version": v["version"]} if v.get("version") else {}),
+                   **({"versionen": len(v["versionen"])} if v.get("versionen") else {})}
                   for v in (pj or {}).get("videos", [])]
         nr = {v["id"]: v["nr"] for v in videos}
         projekte.append({
@@ -653,6 +670,7 @@ def als_dict(r, eigener_autor, team):
         "rolle": r["rolle"], "antwort_auf": r["antwort_auf"], "erledigt": bool(r["erledigt"]),
         "erledigt_von": r["erledigt_von"], "erstellt": r["erstellt"],
         "bearbeitet": r["bearbeitet"] if "bearbeitet" in r.keys() else None,
+        "version": r["version"] if "version" in r.keys() else None,
         "darf_loeschen": team or eigen,
         # Ändern (Ole, 16.11.2026): eigene Kommentare, das Team dazu alle Stagecraft Kommentare (z.B. von TESS gesetzt), nie die von Kunden
         "darf_bearbeiten": eigen or (team and r["rolle"] == "team"),
@@ -1251,6 +1269,21 @@ class Api(BaseHTTPRequestHandler):
             if rest[4:] == ["entfernen"]:
                 stageview("entfernen", code, rest[3])
                 return self.antwort(200, {"ok": True})
+            if rest[4:] == ["version"]:  # seit 10.12.2026: neue Version aus dem Drive auf denselben Platz
+                quelle = quellen_args(d.get("quelle"))
+                if len(quelle) != 1:
+                    raise Fehler(400, "Bitte genau einen Drive Link zur Videodatei")
+                if any(a.get("laeuft") and a.get("code") == code and a.get("art") == "version" and a.get("nr") == rest[3] for a in auftraege()):
+                    raise Fehler(409, "Für dieses Video läuft schon eine neue Version")
+                schluessel = next((s for s, c in lies_json(DATEN / "codes.json", {}).items() if c == code), "")
+                projekt_titel = lies_json(DATEN / "projekte" / f"{schluessel}.json", {}).get("titel") or code
+                a = auftrag_starten("version", f"{projekt_titel} · Video {rest[3]}", ["version", code, rest[3], *quelle, "--warten=10"], code)
+                try:  # Nummer am Auftrag merken (gegen doppelte Klicks)
+                    datei = DATEN / "auftraege" / f"{a['id']}.json"
+                    datei.write_text(json.dumps({**json.loads(datei.read_text(encoding="utf-8")), "nr": rest[3]}), encoding="utf-8")
+                except Exception:
+                    pass
+                return self.antwort(202, a)
         raise Fehler(404, "unbekannt")
 
     # ---------- Logik
@@ -1288,9 +1321,17 @@ class Api(BaseHTTPRequestHandler):
                     zeit = max(0.0, min(float(zeit), 36000.0))
                 except (TypeError, ValueError):
                     zeit = None
+            # Version: die gerade angesehene (Seite schickt sie mit, nur bis zur laufenden), sonst die laufende. Antworten wie ihr Verlauf
+            jetzt_v, version = video_version(projekt, video), None
+            if antwort_auf is not None:
+                version = con.execute("SELECT version FROM kommentare WHERE id=?", (antwort_auf,)).fetchone()["version"]
+            elif jetzt_v:
+                gewaehlt = d.get("version")
+                gewaehlt = int(gewaehlt) if isinstance(gewaehlt, int) or (isinstance(gewaehlt, str) and gewaehlt.isdigit()) else None
+                version = gewaehlt if gewaehlt and 1 <= gewaehlt <= jetzt_v else jetzt_v
             cur = con.execute(
-                "INSERT INTO kommentare (projekt, video, zeit, text, name, rolle, autor, antwort_auf, erstellt) VALUES (?,?,?,?,?,?,?,?,?)",
-                (projekt, video, zeit, text, name, "team" if team else "kunde", autor, antwort_auf, jetzt()))
+                "INSERT INTO kommentare (projekt, video, zeit, text, name, rolle, autor, antwort_auf, erstellt, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (projekt, video, zeit, text, name, "team" if team else "kunde", autor, antwort_auf, jetzt(), version))
             if antwort_auf is not None and wurzel and wurzel["erledigt"]:  # Antwort in einem erledigten Verlauf gilt mit als erledigt
                 con.execute("UPDATE kommentare SET erledigt=1, erledigt_von=?, erledigt_am=? WHERE id=?",
                             (wurzel["erledigt_von"], wurzel["erledigt_am"], cur.lastrowid))

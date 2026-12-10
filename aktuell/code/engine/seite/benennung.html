@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de" data-farbe="dunkel">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--KOPF-->
+<style>
+  /* Blueprint für Editoren (seit 10.12.2026, Ole: „aus dem Blueprint eine Website bauen, damit ich es rausschicken kann“).
+     videos.stagecraft.media/benennung, StageView Look (immer dunkel), gleiche Regel wie VERSION_RE in stageview.py */
+  @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/schrift/inter-400.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/schrift/inter-500.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/schrift/inter-600.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(/schrift/inter-700.woff2) format("woff2")}
+  :root { --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --kurve: cubic-bezier(.22,1,.36,1);
+    --bg: #121211; --panel: #1E1E1C; --panel-2: #2A2A27; --panel-3: #34342F; --linie: rgba(255,255,255,.08);
+    --text: #F3F2EE; --muted: rgba(243,242,238,.56); --leise: rgba(243,242,238,.36); --akzent: #93AA98; --knopf: #48514A; --kupfer: #C4855A; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--sans); color: var(--text); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  button, .pille, .logo, nav, .v-marke { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  img, svg { -webkit-user-drag: none; }
+  code, .datei { font-family: var(--mono); font-size: .92em; }
+
+  .leiste { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 24px; padding-top: max(10px, env(safe-area-inset-top));
+    background: linear-gradient(180deg, rgba(30,30,28,.5), rgba(20,20,19,.3));
+    box-shadow: inset 0 -.5px 0 rgba(255,255,255,.1), 0 12px 30px -20px rgba(0,0,0,.8);
+    backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); }
+  .logo { display: block; line-height: 0; color: #fff; }
+  .logo-bild { display: block; height: 15px; width: 122px; fill: #fff; }
+  .pille { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 15px var(--sans); color: var(--text); background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08); transition: transform .2s var(--kurve); }
+  @media (hover: hover) { .pille:hover { transform: scale(1.03); } }
+  .pille svg { width: 18px; height: 18px; }
+
+  .held { position: relative; padding: 52px 20px 40px; text-align: center; overflow: hidden; }
+  .held .ambient { position: absolute; left: 0; right: 0; top: -80px; height: calc(100% + 80px);
+    background: radial-gradient(42% 60% at 34% 42%, rgba(147,170,152,.95), transparent 72%),
+                radial-gradient(46% 64% at 68% 36%, rgba(72,96,78,1), transparent 74%),
+                radial-gradient(70% 80% at 50% 30%, rgba(72,81,74,.45), transparent 80%);
+    filter: blur(50px) saturate(2.2); opacity: .85; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent); mask-image: linear-gradient(to bottom, #000 30%, transparent); }
+  .held > :not(.ambient) { position: relative; }
+  .marke { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--text); padding: 5px 12px; border-radius: 999px;
+    background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14); }
+  .held h1 { font-size: clamp(36px, 8vw, 64px); letter-spacing: -.035em; line-height: 1.02; font-weight: 650; margin: 16px 0 0; text-wrap: balance; }
+  .held p { max-width: 540px; margin: 14px auto 0; font-size: 17px; color: rgba(243,242,238,.78); text-wrap: balance; }
+
+  main { max-width: 760px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 16px; }
+  .karte { background: var(--panel); border-radius: 22px; padding: 26px 26px 24px; box-shadow: inset 0 0 0 .5px var(--linie), 0 18px 40px -28px rgba(0,0,0,.8); }
+  .karte h2 { margin: 0 0 6px; font-size: 21px; font-weight: 650; letter-spacing: -.015em; }
+  .karte > p { margin: 0 0 4px; color: var(--muted); }
+  .karte p.leise { font-size: 14px; color: var(--leise); margin-top: 14px; }
+
+  /* Die eine Regel: Dateien untereinander mit V Marke */
+  .reihe { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; }
+  .reihe li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
+  .v-marke { flex: none; width: 42px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 13.5px; font-weight: 700;
+    font-variant-numeric: tabular-nums; background: var(--panel-3); color: var(--muted); }
+  .reihe li.neu .v-marke { background: color-mix(in srgb, var(--akzent) 26%, var(--panel-2)); color: #DDE7DF; }
+  .reihe .datei { min-width: 0; overflow-wrap: anywhere; }
+  .reihe .datei b { color: var(--akzent); font-weight: 600; }
+  .reihe small { margin-left: auto; flex: none; font-size: 13px; color: var(--leise); }
+  .schritte { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: s; }
+  .schritte li { position: relative; padding-left: 40px; counter-increment: s; }
+  .schritte li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; background: var(--knopf); color: #fff; }
+  .ergebnis { margin-top: 20px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--akzent) 12%, var(--panel)); box-shadow: inset 0 0 0 .5px rgba(147,170,152,.3); }
+
+  /* Prüfer */
+  .pruefer { margin-top: 16px; }
+  .pruefer input { width: 100%; height: 52px; padding: 0 18px; border-radius: 14px; border: 0; outline: 0; font: 500 16px var(--mono); color: var(--text);
+    background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--linie); }
+  .pruefer input:focus { box-shadow: inset 0 0 0 2px var(--akzent); }
+  .antwort { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; min-height: 26px; font-size: 15px; }
+  .antwort .punkt { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; background: var(--leise); }
+  .antwort.gut .punkt { background: var(--akzent); }
+  .antwort.halb .punkt { background: #D9C3A5; }
+  .antwort.schlecht .punkt { background: var(--kupfer); }
+  .antwort span { color: var(--muted); }
+  .antwort b { color: var(--text); font-weight: 600; }
+
+  /* Geht / Geht nicht */
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chips code { padding: 7px 11px; border-radius: 10px; background: var(--panel-2); box-shadow: inset 0 0 0 .5px var(--linie); white-space: pre; }
+  .nein { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+  .nein li { position: relative; padding-left: 26px; }
+  .nein li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--kupfer); }
+  .nein li span { display: block; font-size: 14px; color: var(--muted); }
+  .ja-punkt { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--akzent); margin-right: 8px; vertical-align: 1px; }
+
+  .fuss { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px 56px; color: var(--leise); font-size: 12.5px; }
+  .fuss .made-bild { display: block; width: 110px; height: 25px; color: #fff; opacity: .5; }
+  .recht-links { display: flex; gap: 8px; opacity: .5; }
+  .recht-links a { color: #fff; text-decoration: none; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; z-index: 50; padding: 12px 18px; border-radius: 999px;
+    background: var(--panel-3); color: var(--text); font-size: 14.5px; font-weight: 500; box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: opacity .2s, transform .3s var(--kurve); pointer-events: none; }
+  .toast.an { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 640px) {
+    .leiste { padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
+    .logo-bild { height: 13px; width: 106px; }
+    .pille { height: 38px; padding: 0 13px; font-size: 14px; }
+    .held { padding: 40px 18px 30px; }
+    .held p { font-size: 16px; }
+    .karte { padding: 22px 18px 20px; border-radius: 20px; }
+    .zwei { grid-template-columns: 1fr; }
+    .reihe small { display: none; }
+  }
+</style>
+</head>
+<body>
+<!--LOGO-->
+<header class="leiste">
+  <a class="logo" href="#" aria-label="StageView"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a>
+  <button type="button" class="pille" id="teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.2-1.2"/></svg>Link kopieren</button>
+</header>
+
+<section class="held">
+  <div class="ambient" aria-hidden="true"></div>
+  <span class="marke">Für alle, die für Stagecraft schneiden</span>
+  <h1>Videos richtig benennen</h1>
+  <p>Dann erkennt StageView jede neue Version von selbst und setzt sie im Link an dieselbe Stelle.</p>
+</section>
+
+<main>
+  <section class="karte">
+    <h2>Die eine Regel</h2>
+    <p>Eine neue Version heißt genau wie die alte, nur mit <b>V und der Nummer am Ende</b>.</p>
+    <ul class="reihe">
+      <li><span class="v-marke">V1</span><span class="datei">Makler Provision.mp4</span><small>oder _V1</small></li>
+      <li class="neu"><span class="v-marke">V2</span><span class="datei">Makler Provision<b>_V2</b>.mp4</span></li>
+      <li class="neu"><span class="v-marke">V3</span><span class="datei">Makler Provision<b>_V3</b>.mp4</span></li>
+    </ul>
+    <ol class="schritte">
+      <li>Gleicher Name wie die erste Version, Buchstabe für Buchstabe.</li>
+      <li>Am Ende ein Trenner, dann V und die Nummer: <code>_V2</code></li>
+      <li>In <b>denselben Drive Ordner</b> legen. Die alte Datei darf liegen bleiben.</li>
+    </ol>
+    <div class="ergebnis">Nach spätestens 5 Minuten steht die neue Version im Link, an derselben Stelle. Link, Nummer und Kommentare bleiben, der Kunde sieht sofort die neueste. Frühere Versionen kann er oben noch auswählen.</div>
+  </section>
+
+  <section class="karte">
+    <h2>Dateinamen testen</h2>
+    <p>Namen eintippen oder einfügen, StageView sagt, was es daraus liest.</p>
+    <div class="pruefer">
+      <input id="name" value="Makler Provision_V2.mp4" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Dateiname">
+      <div class="antwort" id="antwort" aria-live="polite"><i class="punkt"></i><div></div></div>
+    </div>
+  </section>
+
+  <div class="zwei">
+    <section class="karte">
+      <h2><span class="ja-punkt"></span>Das geht</h2>
+      <p>Groß oder klein, mit oder ohne Null davor.</p>
+      <div class="chips"><code>_V2</code><code>.v2</code><code> V2</code><code>-v2</code><code> (V2)</code><code>_v02</code><code> Version 2</code><code> Fassung 2</code></div>
+    </section>
+    <section class="karte">
+      <h2>Das geht nicht</h2>
+      <ul class="nein">
+        <li><code>MaklerProvisionV2</code><span>Ohne Trenner vor dem V</span></li>
+        <li><code>final</code>, <code>neu</code>, ein Datum<span>Wörter statt Nummer</span></li>
+        <li><code>Makler Provision kurz_V2</code><span>Anderer Name, das wird ein neues Video</span></li>
+        <li>Zweimal <code>_V2</code> im Ordner<span>Dann wartet StageView und ändert nichts</span></li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="karte">
+    <h2>Content Day mit Pipeline Link</h2>
+    <p>Die Platzhalter im Link heißen wie die Timelines im Rohschnitt, zum Beispiel <code>3. Makler Provision</code>. Der Export darf genauso heißen oder nur wie der Titel, beides füllt den Platzhalter:</p>
+    <ul class="reihe">
+      <li><span class="v-marke">V1</span><span class="datei">3. Makler Provision.mp4</span></li>
+      <li><span class="v-marke">V1</span><span class="datei">Makler Provision.mp4</span></li>
+      <li class="neu"><span class="v-marke">V2</span><span class="datei">Makler Provision<b>_V2</b>.mp4</span></li>
+    </ul>
+    <p class="leise">Nicht sicher, ob es geklappt hat? Im Link steht oben am Video die Version, zum Beispiel V2. Wer Zugang zum Dashboard hat, kann auch „Drive abgleichen“ drücken.</p>
+  </section>
+</main>
+
+<footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  // Gleiche Regel wie der Server (VERSION_RE in stageview.py): Trenner, dann v, version oder fassung, dann die Zahl, optional Klammer
+  const VERSION = /[\s._\-(]+(?:v|version|fassung)\s*[._-]?\s*(\d{1,3})\)?$/i;
+  const ENDUNG = /\.(mp4|mov|m4v|webm)$/i;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function pruefen() {
+    const roh = document.getElementById('name').value.trim(), a = document.getElementById('antwort'), t = a.querySelector('div');
+    const basis = roh.replace(ENDUNG, '').trim(), m = VERSION.exec(basis), n = m ? parseInt(m[1], 10) : 0;
+    const kern = basis.replace(VERSION, '').replace(/^[\s._-]+|[\s._-]+$/g, '').replace(/_/g, ' ');
+    a.className = 'antwort';
+    if (!roh) { t.innerHTML = '<span>Einen Dateinamen eintippen</span>'; return; }
+    if (m && n > 0) { a.classList.add('gut'); t.innerHTML = `<b>Version ${n}</b> von „${esc(kern)}“. <span>Liegt sie im Ordner des Links, nimmt sie den Platz des Videos ein, wenn ihre Nummer höher ist als die laufende.</span>`; }
+    else if (/(^|[^a-z])(v|version|fassung)\s*\d+$/i.test(basis) || /final|neu$|korr/i.test(basis)) { a.classList.add('schlecht'); t.innerHTML = '<b>Keine Version erkannt.</b> <span>Vor das V gehört ein Trenner (<code>_V2</code>), und statt Wörtern wie final eine Nummer.</span>'; }
+    else { a.classList.add('halb'); t.innerHTML = `<b>Ohne Versionsnummer:</b> „${esc(kern || basis)}“. <span>Das ist die erste Version (V1). Die nächste heißt <code>${esc(basis)}_V2${esc((roh.match(ENDUNG) || ['.mp4'])[0])}</code>.</span>`; }
+  }
+  document.getElementById('name').addEventListener('input', pruefen); pruefen();
+  const toast = text => { const t = document.getElementById('toast'); t.textContent = text; t.classList.add('an'); clearTimeout(toast.u); toast.u = setTimeout(() => t.classList.remove('an'), 1800); };
+  document.getElementById('teilen').addEventListener('click', async () => {
+    const url = location.origin + location.pathname;
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: document.title, url }); else { await navigator.clipboard.writeText(url); toast('Link kopiert'); } } catch {}
+  });
+</script>
+</body>
+</html>

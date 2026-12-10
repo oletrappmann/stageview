@@ -59,3 +59,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-10_1140 | Daten, App (Doku: Noah und Caspar im TestFlight Team) |
 | 2026-12-10_1307 | Daten, Code |
 | 2026-12-10_1340 | Daten, Code |
+| 2026-12-10_1446 | Daten, Code |

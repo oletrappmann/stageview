@@ -24,6 +24,12 @@ Posting Datum. Befehle `platzhalter`, `posting`, `projekt --art`, `neu --art pip
 demselben Namen wie ein Platzhalter (Version wie .v2 egal), nimmt sie beim Drive Abgleich dessen Platz ein (Nummer, Status, Posting,
 Kommentare). Die Art zu wechseln löscht nie etwas.
 
+Versionen (seit 10.12.2026, Ole: „neue Version hochladen, als V2 auf demselben Platz, V1 nicht mehr angezeigt“): eine Datei mit
+demselben Namen und einer höheren Versionsnummer („Reel 3_V2“, „Reel 3.v2“, „Reel 3 V2“, „Reel 3 (V2)“) ersetzt beim Drive Abgleich das
+Video an seinem Platz, auch wenn die alte Datei noch daneben liegt. Von Hand: `stageview version CODE NR --quelle DRIVE_LINK` (auch für
+Platzhalter). Frühere Versionen bleiben bei Mux und auf der Seite wählbar (Feld versionen am Video), die neueste läuft immer zuerst.
+Benennung für Editoren: references/benennung.md.
+
 Wartungsarbeiten (seit 10.12.2026): `stageview wartung an|aus|status` sperrt Admin Dashboard und StageView App für alle
 außer Ole (StageView sperren, Wartung, Wartungsmodus, Wartungsseite, gesperrt, nur Ole, wieder freigeben, entsperren).
 Kundenseiten laufen weiter. Datei ~/.hermes/data/stageview/wartung.json, gelesen vom Dienst videos-api.
@@ -426,14 +432,10 @@ def link_freigeben(did):
 
 
 def titel_aus_dateiname(name, alle_namen=()):
-    """„CoMakler in onOffice.v1.mp4“ → „CoMakler in onOffice“. Gibt es mehrere Fassungen, bleibt „v2“ sichtbar."""
+    """„CoMakler in onOffice.v1.mp4“ → „CoMakler in onOffice“. Seit 10.12.2026 immer ohne Version: mehrere Versionen desselben Videos
+    hängen am selben Platz (versionen_buendeln), die Nummer zeigt die Seite als V1, V2."""
     basis = re.sub(r"\.(mp4|mov|m4v|webm)$", "", name, flags=re.I)
-    ohne = re.sub(r"[ ._-]+[vV]\d+$", "", basis).strip()
-    gleiche = [n for n in alle_namen if re.sub(r"[ ._-]+[vV]\d+(\.\w+)?$", "", re.sub(r"\.(mp4|mov|m4v|webm)$", "", n, flags=re.I)).strip() == ohne]
-    if len(gleiche) > 1:
-        m = re.search(r"[vV](\d+)$", basis)
-        return f"{ohne} v{m.group(1)}" if m else ohne
-    return ohne.replace("_", " ")
+    return (VERSION_RE.sub("", basis).strip(" ._-") or basis).replace("_", " ")
 
 
 # ---------------------------------------------------------------- Kunden und Content Brain
@@ -725,8 +727,12 @@ def nach_mux(projekt, warten):
     """Fehlende Videos des Projekts zu Mux bringen (vorher Link Freigabe im Drive sicherstellen)."""
     assets = mux_assets()
     angelegt = []
-    for v in projekt["videos"]:
-        did = v.get("drive")
+    # Frühere Versionen, die nur als Drive Datei bekannt sind (beim Anlegen gebündelt, seit 10.12.2026), gehen mit zu Mux
+    liste = [(v.get("drive"), v.get("titel")) for v in projekt["videos"]]
+    liste += [(x["drive"], f"{v.get('titel')} V{x.get('version') or ''}".strip()) for v in projekt["videos"]
+              for x in v.get("versionen") or [] if x.get("drive") and not x.get("playback_id")]
+    for did, titel in liste:
+        v = {"titel": titel}
         if not did:
             continue
         a = assets.get(did)
@@ -766,6 +772,18 @@ def seite_bauen():
     s = s.replace("<!--LOGO-->", logo_symbol())
     version = hashlib.sha1(s.encode()).hexdigest()[:10]
     return s.replace("/*VERSION*/''", repr(version)), version
+
+
+def benennung_bauen():
+    """Blueprint für Editoren (seit 10.12.2026, Ole: „aus dem Blueprint eine Website bauen, damit ich es rausschicken kann“):
+    videos.stagecraft.media/benennung, wie Versionen heißen müssen (Inhalt wie references/benennung.md)."""
+    logo_v = hashlib.sha1((SEITE / LOGO_VORSCHAU).read_bytes()).hexdigest()[:8]
+    kopf = kopf_html("Videos richtig benennen · StageView", "So erkennt StageView neue Versionen von selbst: gleicher Name, am Ende _V2.",
+                     f"{BASIS_URL}/{LOGO_VORSCHAU}?v={logo_v}", f"{BASIS_URL}/benennung")
+    s = (SEITE / "benennung.html").read_text(encoding="utf-8").replace("<!--KOPF-->", kopf).replace("<!--LOGO-->", logo_symbol())
+    ziel = WEB / "benennung" / "index.html"
+    if not ziel.exists() or ziel.read_text(encoding="utf-8") != s:
+        schreiben(ziel, s)
 
 
 def admin_bauen():
@@ -869,14 +887,45 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
                 except Exception:
                     pass
             schl = v["drive"]
-            # Version und zuletzt aktualisiert (seit 10.12.2026, Galerie Liste): Version aus dem Dateinamen („Reel.v2“), sonst
-            # Zahl der Fassungen; aktualisiert = wann die laufende Fassung zu Mux kam
-            vn = re.search(r"[\s._-]v(\d{1,3})$", re.sub(r"\.(mp4|mov|m4v|webm)$", "", (v.get("datei") or "").strip(), flags=re.I), re.I)
+            # Version und zuletzt aktualisiert (seit 10.12.2026, Galerie Liste): Nummer aus dem Dateinamen („Reel.v2“), sonst eins mehr
+            # als die davor; aktualisiert = wann die laufende Version zu Mux kam. Frühere Versionen (versionen) sind auf der Seite wählbar
             try:
                 akt = datetime.fromtimestamp(int(a.get("created_at")), timezone.utc).isoformat(timespec="seconds")
             except (TypeError, ValueError):
                 akt = None
-            daten = {"version": int(vn.group(1)) if vn else len(v.get("vorher") or []) + 1, **({"aktualisiert": akt} if akt else {}),
+            for x in v.get("versionen") or []:  # Größe für den Download Knopf, einmal nachgeschlagen und gemerkt (seit 10.12.2026)
+                if x.get("drive") and x.get("groesse") is None:
+                    try:
+                        x["groesse"] = int(drive_datei(x["drive"]).get("size") or 0) or None
+                        groessen_neu = True
+                    except (Exception, SystemExit):  # Datei im Drive gelöscht: dann eben ohne MB, nie das Bauen anhalten
+                        x["groesse"] = 0
+                        groessen_neu = True
+            kette, nr_jetzt = versionen_kette(v)
+            frueher = []
+            for x in kette:
+                xa, xpid = None, x.get("playback_id")
+                if not xpid and x.get("drive"):
+                    xa = assets.get(x["drive"])
+                    if not xa or xa.get("status") != "ready":
+                        continue  # noch bei Mux oder (vor dem 10.12.2026 aufgeräumt) nicht mehr da
+                    xpid = next((q["id"] for q in xa.get("playback_ids", []) if q.get("policy") == "public"), None)
+                if not xpid:
+                    continue
+                try:
+                    x_am = x.get("am") or datetime.fromtimestamp(int(xa.get("created_at")), timezone.utc).isoformat(timespec="seconds")
+                except (TypeError, ValueError, AttributeError):
+                    x_am = None
+                frueher.append({"version": x["nr"], "playback_id": xpid, "dauer": round(x.get("dauer") or (xa or {}).get("duration") or 0, 1),
+                                "seitenverhaeltnis": seitenverhaeltnis(x.get("aspect_ratio") or (xa or {}).get("aspect_ratio") or "9:16"),
+                                **({"aktualisiert": x_am} if x_am else {}),
+                                **({"download": DRIVE_DL.format(x["drive"])} if x.get("drive") else {}),
+                                **({"groesse": x["groesse"]} if x.get("drive") and x.get("groesse") else {})})
+            gezeigt = next((f for f in frueher if f["playback_id"] == pid), None)
+            if gezeigt:  # die neue Version ist noch bei Mux in Arbeit: bis dahin läuft die bisherige, mit ihrer Nummer
+                nr_jetzt = gezeigt["version"]
+                frueher = [f for f in frueher if f["version"] < nr_jetzt]
+            daten = {"version": nr_jetzt, **({"versionen": frueher} if frueher else {}), **({"aktualisiert": akt} if akt else {}),
                      "playback_id": pid, "dauer": round(a.get("duration") or 0, 1), "fps": bildrate(a),
                      "seitenverhaeltnis": seitenverhaeltnis(a.get("aspect_ratio", "9:16")), "groesse": v.get("groesse"),
                      "download": DRIVE_DL.format(v["drive"]), "drive": f"https://drive.google.com/file/d/{v['drive']}/view"}
@@ -943,6 +992,7 @@ def bauen(nur=None, assets=None):
         if not ziel.exists() or ziel.read_bytes() != f.read_bytes():
             schreiben(ziel, f.read_bytes())
     admin_bauen()
+    benennung_bauen()
     raus = {}
     for s, p in alle_projekte().items():
         if nur and s != nur:
@@ -1395,7 +1445,8 @@ def b_zeigen(a):
     print(f"{p.get('titel')} · {p.get('kunde')} {('· ' + p['firma']) if p.get('firma') else ''}\nLink: {BASIS_URL}/{code}\nSchlüssel: {s}")
     for v in p.get("videos", []):
         k = v.get("drive") or v.get("id") or v.get("playback_id")
-        print(f"  {str(nr.get(k, '-')):>3}  {v.get('titel')}  {('[' + v['gruppe'] + ']  ') if v.get('gruppe') else ''}{v.get('posting') or ''}  {'(noch nicht online)' if k not in nr else BASIS_URL + '/' + code + '/' + str(nr[k])}")
+        art = "Platzhalter  " if v.get("platzhalter") else f"V{versionen_kette(v)[1]}  " if v.get("drive") else ""
+        print(f"  {str(nr.get(k, '-')):>3}  {art}{v.get('titel')}  {('[' + v['gruppe'] + ']  ') if v.get('gruppe') else ''}{v.get('posting') or ''}  {'(noch nicht online)' if k not in nr else BASIS_URL + '/' + code + '/' + str(nr[k])}")
 
 
 def projekt_anlegen(schluessel, kopfdaten, eintraege, warten):
@@ -1446,13 +1497,22 @@ def eintraege_aus(args):
     if getattr(args, "gruppe", None):  # feste Kategorie für alles, was dieser Aufruf dazu nimmt
         for e in eintraege:
             e["gruppe"] = args.gruppe.strip()
-    return eintraege
+    return versionen_buendeln(eintraege)
 
 
 def platzhalter_eintraege(titel, gruppe=None):
-    """Neue Platzhalter (seit 10.12.2026): eigene feste id, ohne Drive Datei. Leere Zeilen fallen weg."""
-    return [{"id": "p-" + secrets.token_hex(5), "titel": x.strip()[:120], "platzhalter": True, **({"gruppe": gruppe} if gruppe else {})}
-            for x in titel or [] if x and x.strip()]
+    """Neue Platzhalter (seit 10.12.2026): eigene feste id, ohne Drive Datei. Leere Zeilen fallen weg. Timeline Namen aus StageCut
+    („3. Makler Provision“) zeigen den Titel ohne Nummer, der ganze Name bleibt als datei, damit eine Datei „3. Makler Provision_V1“
+    genauso passt wie „Makler Provision.mp4“."""
+    raus = []
+    for x in titel or []:
+        x = " ".join(str(x or "").split())
+        if not x:
+            continue
+        m = re.fullmatch(r"\d{1,3}\s*[.)]\s+(.+)", x)
+        raus.append({"id": "p-" + secrets.token_hex(5), "titel": (m.group(1) if m else x)[:120], "platzhalter": True,
+                     **({"datei": x[:160]} if m else {}), **({"gruppe": gruppe} if gruppe else {})})
+    return raus
 
 
 def b_neu(a):
@@ -1460,7 +1520,11 @@ def b_neu(a):
     eintraege = eintraege_aus(a) if (a.ordner or a.video or getattr(a, "quelle", None)) else []
     if not eintraege and not platzhalter:
         fehler("keine Videos gefunden (--ordner oder --video angeben, beim Pipeline Link geht auch nur --platzhalter)")
-    eintraege += platzhalter
+    if platzhalter and eintraege:  # Exporte, die schon im Ordner liegen, füllen gleich ihren Platzhalter (seit 10.12.2026)
+        for pv, k in platzhalter_paare({"videos": platzhalter}, eintraege):
+            platzhalter[platzhalter.index(pv)] = {**k, "titel": pv["titel"], **({"gruppe": pv["gruppe"]} if pv.get("gruppe") else {})}
+            eintraege = [e for e in eintraege if e is not k]
+    eintraege = platzhalter + eintraege  # Reihenfolge der Timeline zuerst, übrige Videos danach
     k = kunde_finden(a.kunde) if a.kunde else {"name": "Stagecraft", "firma": "", "ordner": "stagecraft"}
     titel = a.titel
     schluessel = a.schluessel or f"{k['ordner']}-{slug(titel)}"
@@ -1592,7 +1656,7 @@ def b_vorbereiten(a):
     melde(phase="fertig", fehler=len(fehlt))
 
     # Aufräumen: neu angelegte Videos, die keiner in einen Link nimmt, nach einer Weile wieder löschen
-    benutzt = lambda: {v.get("drive") for p in alle_projekte().values() for v in p.get("videos", [])}
+    benutzt = lambda: benutzte_drives()
     while neu and time.time() < start + a.aufheben * 60:
         if all(d in benutzt() for d in neu):
             melde(phase="verwendet")
@@ -1603,6 +1667,16 @@ def b_vorbereiten(a):
         mux(f"/video/v1/assets/{meine[d]}", "DELETE")
     if frei:
         melde(phase="aufgeraeumt", geloescht=len(frei))
+
+
+def benutzte_drives():
+    """Drive Dateien, die in einem Link stecken: die Videos und seit 10.12.2026 ihre früheren Versionen."""
+    raus = set()
+    for p in alle_projekte().values():
+        for v in p.get("videos", []) + (p.get("drive_weg") or []):
+            raus.add(v.get("drive"))
+            raus |= {x.get("drive") for x in v.get("versionen") or []} | set(v.get("vorher") or [])
+    return raus - {None}
 
 
 # ---------------------------------------------------------------- Drive Abgleich (seit 22.11.2026)
@@ -1630,9 +1704,71 @@ def zeitpunkt(iso):
         return None
 
 
+# Versionsangabe am Ende des Namens (seit 10.12.2026): Trenner (Leerzeichen . _ - oder Klammer), dann v, version oder fassung, dann
+# die Zahl. „Reel 3_V2“, „Reel 3.v2“, „Reel 3 V2“, „Reel 3-v02“, „Reel 3 (V2)“, „Reel 3 Version 2“ = 2. „ReelV2“ ohne Trenner zählt nicht
+VERSION_RE = re.compile(r"[\s._\-(]+(?:v|version|fassung)\s*[._-]?\s*(\d{1,3})\)?$", re.I)
+
+
+def version_aus(name):
+    """Versionsnummer aus einem Dateinamen oder Titel, ohne Angabe None."""
+    basis = re.sub(r"\.(mp4|mov|m4v|webm)$", "", unicodedata.normalize("NFC", str(name or "")).strip(), flags=re.I)
+    m = VERSION_RE.search(basis)
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else None
+
+
 def kern_ohne_version(name):
-    """Wie name_kern, dazu ohne Versionsangabe am Ende („Reel 3.v2“, „Reel 3 V2“, „Reel 3_v10“ = „reel 3“), für Platzhalter."""
-    return re.sub(r"[\s._-]*v\d{1,3}$", "", name_kern(name)).strip(" ._-")
+    """Wie name_kern, dazu ohne Versionsangabe am Ende („Reel 3.v2“, „Reel 3 V2“, „Reel 3_v10“ = „reel 3“), für Platzhalter und Versionen."""
+    return VERSION_RE.sub("", name_kern(name)).strip(" ._-")
+
+
+def versionen_kette(v):
+    """Frühere Versionen eines Videos, älteste zuerst, jede mit Nummer (nr), und die Nummer der laufenden (seit 10.12.2026).
+    Frühere sind versionen (seit 10.12.2026, mit Mux Wiedergabe oder Drive Datei) und davor gemerkte Dateien aus vorher (bis 09.12.2026
+    ohne Nummer). Nummer aus dem Dateinamen, wenn sie größer ist als die davor, sonst eins mehr."""
+    mit = {x.get("drive") for x in v.get("versionen") or [] if x.get("drive")}
+    kette = [{"drive": d} for d in v.get("vorher") or [] if d not in mit] + [dict(x) for x in v.get("versionen") or []]
+    zuletzt = 0
+    for x in kette:
+        n = x.get("version") or version_aus(x.get("datei"))
+        x["nr"] = n if n and n > zuletzt else zuletzt + 1
+        zuletzt = x["nr"]
+    n = version_aus(v.get("datei"))
+    return kette, (n if n and n > zuletzt else zuletzt + 1)
+
+
+def version_eintrag(a, nr, drive=None, datei=None, groesse=None):
+    """Die bisherige Version eines Videos merken, bevor eine neue ihren Platz nimmt. a = Mux Asset der bisherigen (oder None)."""
+    a = a or {}
+    pid = next((p["id"] for p in a.get("playback_ids", []) if p.get("policy") == "public"), None)
+    try:
+        am = datetime.fromtimestamp(int(a.get("created_at")), timezone.utc).isoformat(timespec="seconds")
+    except (TypeError, ValueError):
+        am = None
+    werte = {"version": nr, "drive": drive, "datei": datei, "groesse": groesse if drive else None, "asset": a.get("id") if pid else None, "playback_id": pid,
+             "dauer": round(a.get("duration") or 0, 1) or None, "aspect_ratio": a.get("aspect_ratio") if pid else None, "am": am}
+    return {k: w for k, w in werte.items() if w}
+
+
+def versionen_buendeln(eintraege):
+    """Mehrere Versionen desselben Videos im selben Ordner („Reel.v1“ und „Reel.v2“, auch „Reel“ und „Reel_v2“): nur die höchste kommt auf
+    die Seite, die anderen hängen als frühere Versionen daran (gehen mit zu Mux). Zweimal dieselbe Nummer: alles bleibt, wie es ist."""
+    gruppen = {}
+    for e in eintraege:
+        if e.get("drive") and e.get("datei") and not e.get("platzhalter"):
+            gruppen.setdefault((e.get("ordner"), kern_ohne_version(e["datei"])), []).append(e)
+    weg = set()
+    for (_, kern), liste in gruppen.items():
+        if len(liste) < 2 or not kern or not any(version_aus(e["datei"]) for e in liste):
+            continue
+        nr = lambda e: version_aus(e["datei"]) or 1
+        if len({nr(e) for e in liste}) != len(liste):
+            continue
+        liste.sort(key=nr)
+        kopf = liste[-1]
+        kopf["versionen"] = (kopf.get("versionen") or []) + [
+            {"version": nr(e), "drive": e["drive"], "datei": e["datei"], **({"groesse": e["groesse"]} if e.get("groesse") else {})} for e in liste[:-1]]
+        weg |= {e["drive"] for e in liste[:-1]}
+    return [e for e in eintraege if e.get("drive") not in weg]
 
 
 def platzhalter_paare(p, kandidaten):
@@ -1646,12 +1782,16 @@ def platzhalter_paare(p, kandidaten):
     def kerne_k(k):
         return {x for x in (kern_ohne_version(k.get("datei")), kern_ohne_version(k.get("titel"))) if x}
     paare = []
-    for k in kandidaten:
-        treffer = [v for v in plz if kerne_p(v) & kerne_k(k)]
-        if len(treffer) != 1:
+    nr = lambda k: version_aus(k.get("datei")) or 1
+    for v in plz:  # passen mehrere Dateien (V1 und V2), gewinnt die eine mit der höchsten Version (seit 10.12.2026)
+        treffer = [k for k in kandidaten if kerne_p(v) & kerne_k(k)]
+        if not treffer:
             continue
-        v = treffer[0]
-        if sum(1 for k2 in kandidaten if kerne_p(v) & kerne_k(k2)) != 1 or any(v is pv for pv, _ in paare):
+        beste = [k for k in treffer if nr(k) == max(nr(x) for x in treffer)]
+        if len(beste) != 1:
+            continue
+        k = beste[0]
+        if sum(1 for v2 in plz if kerne_p(v2) & kerne_k(k)) != 1 or any(k is pk for _, pk in paare):
             continue
         paare.append((v, k))
     return paare
@@ -1734,7 +1874,8 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
     zurueck = [w for w in ausgeblendet if stand.get(w["drive"]) == "da"]
     nummern = lesen_json(DATEN / "nummern.json", {}).get(code) or {}
     bekannt = ({v["drive"] for v in vids} | {w["drive"] for w in ausgeblendet} | set(nummern) | set(p.get("entfernt") or [])
-               | {x for v in vids + ausgeblendet for x in v.get("vorher") or []})
+               | {x for v in vids + ausgeblendet for x in v.get("vorher") or []}
+               | {x.get("drive") for v in vids + ausgeblendet for x in v.get("versionen") or [] if x.get("drive")})
 
     # a) dieselbe Datei, neuer Inhalt. Nebenbei Prüfsumme, Größe und Dateiname nachtragen (nachtrag, ohne neu zu bauen)
     neu_inhalt, nachtrag, mux_alle = [], {}, None
@@ -1784,24 +1925,53 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
                         kandidaten.append({"drive": f["id"], "titel": titel_aus_dateiname(f["name"], namen),
                                            "groesse": int(f.get("size") or 0) or None, "ordner": o, "gruppe": gruppe,
                                            "datei": f["name"], "md5": f.get("md5Checksum")})
+            kandidaten = versionen_buendeln(kandidaten)
 
     # b) neue Datei mit demselben Namen im selben Ordner. Ohne --neue nur in den Ordnern von Videos, die gerade fehlen
     fehlen, zurueck_ids = {v["drive"] for v in weg}, {w["drive"] for w in zurueck}
     alte = [(v, "weg" if v["drive"] in fehlen else "da") for v in vids if v["drive"] in fehlen or (neue and stand.get(v["drive"]) == "da")]
     alte += [(w, "aus") for w in ausgeblendet if w["drive"] not in zurueck_ids]
     ordner_von = lambda v: ordner_neu.get(v["drive"]) or v.get("ordner") or ((infos.get(v["drive"]) or {}).get("parents") or [None])[0]
+    # Versionen (seit 10.12.2026): jedes Video des Links, egal ob seine Datei noch da ist
+    alle_v = [(v, "weg" if v["drive"] in fehlen else "da") for v in vids] + [(w, "aus") for w in ausgeblendet if w["drive"] not in zurueck_ids]
+    kern_v = lambda v: kern_ohne_version(v.get("datei") or (infos.get(v["drive"]) or {}).get("name") or v.get("titel"))
+    kerne_link = {kern_v(v) for v, _ in alle_v} - {""}
     frische = list(kandidaten)
-    for o in sorted({ordner_von(v) for v, art in alte if art != "da"} - {None}):
+    ordner_fehlend = {ordner_von(v) for v, art in alte if art != "da"} - {None}
+    # In den übrigen Ordnern des Links (auch im Cron) nur Dateien mit Versionsangabe, deren Name zu einem Video passt
+    for o in sorted(ordner_fehlend | ({ordner_von(v) for v, _ in alle_v} - {None})):
         try:
             kinder = drive_kinder(o)
         except Exception:
             continue
         for f in kinder:
             if ist_video(f) and f["id"] not in bekannt and f["id"] not in {k["drive"] for k in frische}:
+                if o not in ordner_fehlend and not (version_aus(f["name"]) and kern_ohne_version(f["name"]) in kerne_link):
+                    continue
                 frische.append({"drive": f["id"], "groesse": int(f.get("size") or 0) or None, "ordner": o, "datei": f["name"],
                                 "md5": f.get("md5Checksum")})
-    paare = []
+    paare, neue_version = [], set()
+    # Neue Version: gleicher Name ohne Version, höhere Nummer als die laufende. Ersetzt auch, wenn die alte Datei noch daneben liegt,
+    # im Cron wie über den Knopf. Liegen mehrere neue Versionen da (V2 und V3), nimmt die höchste den Platz
+    vnr = lambda k: version_aus(k.get("datei"))
     for k in frische:
+        kern, n = kern_ohne_version(k.get("datei")), vnr(k)
+        if not n or not kern:
+            continue
+        gleich = [x for x in frische if kern_ohne_version(x.get("datei")) == kern]
+        if n != max(vnr(x) or 0 for x in gleich) or sum(1 for x in gleich if vnr(x) == n) != 1:
+            continue
+        treffer = [(v, art) for v, art in alle_v if kern_v(v) == kern]
+        if len(treffer) != 1:
+            continue
+        v, art = treffer[0]
+        if n <= versionen_kette(v)[1] or any(v is pv for pv, _, _ in paare):
+            continue
+        paare.append((v, k, art))
+        neue_version.add(k["drive"])
+    for k in frische:
+        if k["drive"] in neue_version:
+            continue
         kern = name_kern(k.get("datei"))
         if not kern or sum(1 for x in frische if x["ordner"] == k["ordner"] and name_kern(x.get("datei")) == kern) != 1:
             continue
@@ -1822,7 +1992,11 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
         paare.append((v, k, art))
     ersetzt_ids = {v["drive"] for v, _, _ in paare}
     weg = [v for v in weg if v["drive"] not in ersetzt_ids]
-    kandidaten = [k for k in kandidaten if k["drive"] not in {k2["drive"] for _, k2, _ in paare}]
+    gepaart = {k2["drive"] for _, k2, _ in paare}
+    # Eine ältere oder gleiche Version eines Videos auf der Seite (z.B. V1 neben der laufenden V2) wird nie ein eigenes Video
+    alte_version = {k["drive"] for k in kandidaten if k["drive"] not in gepaart and kern_ohne_version(k.get("datei")) in kerne_link
+                    and (vnr(k) or any(versionen_kette(v)[1] > 1 for v, _ in alle_v if kern_v(v) == kern_ohne_version(k.get("datei"))))}
+    kandidaten = [k for k in kandidaten if k["drive"] not in gepaart | alte_version]
     platz = platzhalter_paare(p, kandidaten)  # seit 10.12.2026: neue Datei mit dem Namen eines Platzhalters nimmt dessen Platz ein
     kandidaten = [k for k in kandidaten if k["drive"] not in {k2["drive"] for _, k2 in platz}] if neue else []
     if vids and weg and len(weg) == len(vids):
@@ -1862,6 +2036,9 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
     if trocken or not etwas:
         return raus
 
+    # Bisherige Versionen merken (seit 10.12.2026 bleiben sie auf der Seite wählbar), solange ihr Mux Asset noch das laufende ist
+    vor_assets = mux_assets(alle=True) if neu_inhalt or paare else {}
+    bisher = lambda did: next((x for x in vor_assets.get(did) or [] if x.get("status") == "ready"), None)
     # Neue Fassungen zu Mux, bevor etwas am Link geändert wird (klappt das nicht, versucht es der nächste Abgleich)
     hochgeladen = {}  # Drive Datei der neuen Fassung → Mux Asset
     for did, name in [(v["drive"], titel(v)) for v in neu_inhalt] + [(k["drive"], titel(v)) for v, k, _ in paare]:
@@ -1911,6 +2088,8 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
 
         def tauschen(v):
             k, alt = ersatz[v["drive"]], v["drive"]
+            v["versionen"] = (v.get("versionen") or []) + [version_eintrag(bisher(alt), versionen_kette(v)[1], drive=alt, datei=v.get("datei"), groesse=v.get("groesse"))]
+            v["versionen"] += [x for x in k.get("versionen") or [] if x.get("drive") not in bekannt]  # gebündelte Zwischenversionen
             v["vorher"] = [x for x in v.get("vorher") or [] if x not in (alt, k["drive"])] + [alt]
             v.update({x: k[x] for x in ("drive", "ordner", "groesse", "md5", "datei") if k.get(x)})
             v["fassung_offen"] = hochgeladen[k["drive"]]
@@ -1930,7 +2109,8 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
                 v.update(nachtrag[did])
             if did in fertig_ids or did in fehl_ids:
                 v.pop("fassung_offen", None)
-            if did in inhalt_ok:
+            if did in inhalt_ok:  # dieselbe Datei, neuer Inhalt: die bisherige Version bleibt über ihr Mux Asset wählbar
+                v["versionen"] = (v.get("versionen") or []) + [version_eintrag(bisher(did), versionen_kette(v)[1], datei=v.get("datei"))]
                 v["fassung_offen"] = inhalt_ok[did]
                 (DATEN / "transkripte" / f"{did}.json").unlink(missing_ok=True)  # Transkript der alten Fassung
             if did in weg_ids:
@@ -1965,7 +2145,7 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
             if i is None or k["drive"] in {v.get("drive") for v in p["videos"]}:
                 continue
             alt = p["videos"][i]
-            p["videos"][i] = {**{x: k[x] for x in ("drive", "groesse", "ordner", "datei", "md5") if k.get(x)},
+            p["videos"][i] = {**{x: k[x] for x in ("drive", "groesse", "ordner", "datei", "md5", "versionen") if k.get(x)},
                               **{x: alt[x] for x in ("titel", "gruppe", "posting", "slug") if alt.get(x)}}
             if alt["id"] in feste and k["drive"] not in feste:
                 feste[k["drive"]] = feste.pop(alt["id"])
@@ -1990,7 +2170,7 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
             bauen(s)
         for alt, neu in umgezogen:  # was in den Sekunden dazwischen noch an der alten Datei landete
             neue_fassung_melden(code, neu, alt=alt, still=True)
-    if kandidaten or platz_ok:
+    if kandidaten or platz_ok or any(x.get("drive") and not x.get("playback_id") for k in ersatz.values() for x in k.get("versionen") or []):
         nach_mux(p, warten)
     offen_ids = [a for d, a in hochgeladen.items() if a not in doppelt and (d in inhalt_ok or d in {k["drive"] for k in ersatz.values()})]
     if offen_ids and warten:
@@ -2184,7 +2364,7 @@ def b_versatz(a):
 
 def b_mux_weg(a):
     """Assets bei Mux löschen, die in keinem Link stecken (für Abbrechen im Dashboard). Benutzte bleiben immer."""
-    benutzt = {v.get("drive") for p in alle_projekte().values() for v in p.get("videos", [])}
+    benutzt = benutzte_drives()
     weg = 0
     for aid in a.asset:
         if not re.fullmatch(r"[A-Za-z0-9]{10,80}", aid):
@@ -2422,6 +2602,82 @@ def b_platzhalter(a):
         melden(ergebnis)
         for v in eintraege:
             print(f"  Platzhalter {v['nr']}: {v['titel']}  {BASIS_URL}/{code}/{v['nr']}")
+
+
+def b_version(a):
+    """Neue Version von Hand (seit 10.12.2026, Ole: „drei Punkte, neue Version hochladen, Link einfügen, als V2 auf demselben Platz“).
+    Eine Drive Videodatei wird die neue Version eines Videos oder füllt einen Platzhalter. Nummer, Link, Titel, Kategorie, Status,
+    Posting und Kommentare bleiben, die bisherige Version bleibt auf der Seite wählbar. Bis Mux fertig ist, läuft die bisherige."""
+    s = schluessel_fuer(a.projekt)
+    code = code_fuer(s, False) or fehler("Link hat noch keinen Code")
+    ziel = next((v for v in projekt_json(code)["videos"] if str(v["nr"]) == str(a.nr)), None) or fehler(f"Video {a.nr} nicht im Projekt")
+    f = drive_datei(drive_id(a.quelle))
+    if not ist_video(f):
+        fehler(f"„{f.get('name')}“ ist keine Videodatei. Bitte den Link zur Datei selbst, nicht zum Ordner")
+    did = f["id"]
+    p = lesen_json(projekt_datei(s), {})
+    if any(v.get("drive") == did for v in p.get("videos", [])):
+        fehler("Diese Datei ist schon auf der Seite")
+    k = {"drive": did, "groesse": int(f.get("size") or 0) or None, "ordner": (f.get("parents") or [None])[0], "datei": f["name"],
+         "md5": f.get("md5Checksum")}
+    vor_assets = mux_assets(alle=True)
+    try:
+        if link_freigeben(did):
+            print(f"  Drive Link freigegeben: {f['name']}")
+    except Exception as e:
+        print(f"  Hinweis: Freigabe nicht geprüft ({str(e)[:120]})")
+    schon = next((x for x in vor_assets.get(did) or [] if x.get("status") in ("ready", "preparing")), None)
+    asset = schon["id"] if schon else mux_neu(did, ziel.get("titel"))["id"]  # schon bei Mux (z.B. aus einem anderen Link): mitnehmen
+    print(f"  {'schon bei Mux' if schon else 'zu Mux'}: {f['name']}", flush=True)
+    weg_damit = lambda: None if schon else mux(f"/video/v1/assets/{asset}", "DELETE")
+    alt = ziel["id"]
+    if neue_fassung_melden(code, did, alt=alt) is None:  # Kommentare, Status und Verlauf zuerst auf die neue Datei
+        weg_damit()
+        fehler("Kommentar Dienst nicht erreicht, nichts geändert. Bitte gleich noch einmal")
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        alle_nr = lesen_json(DATEN / "nummern.json", {})
+        feste = alle_nr.setdefault(code, {})
+        i = next((j for j, v in enumerate(p["videos"]) if (v.get("drive") or v.get("id")) == alt), None)
+        if i is None:
+            neue_fassung_melden(code, alt, alt=did, still=True)
+            weg_damit()
+            fehler("Das Video ist inzwischen nicht mehr auf der Seite, nichts geändert")
+        v = p["videos"][i]
+        if v.get("platzhalter"):
+            p["videos"][i] = {**{x: k[x] for x in ("drive", "groesse", "ordner", "datei", "md5") if k.get(x)},
+                              **{x: v[x] for x in ("titel", "gruppe", "posting", "slug") if v.get(x)}}
+            neu_nr = versionen_kette(p["videos"][i])[1]
+        else:
+            vor = next((x for x in vor_assets.get(alt) or [] if x.get("status") == "ready"), None)
+            v["versionen"] = (v.get("versionen") or []) + [version_eintrag(vor, versionen_kette(v)[1], drive=alt, datei=v.get("datei"), groesse=v.get("groesse"))]
+            v["vorher"] = [x for x in v.get("vorher") or [] if x not in (alt, did)] + [alt]
+            v.update({x: k[x] for x in ("drive", "groesse", "ordner", "datei", "md5") if k.get(x)})
+            v["fassung_offen"] = asset
+            neu_nr = versionen_kette(v)[1]
+        if alt in feste and did not in feste:  # gleiche Nummer, gleicher Link /<code>/<nr>
+            feste[did] = feste.pop(alt)
+        schreiben_json(projekt_datei(s), p)
+        schreiben_json(DATEN / "nummern.json", alle_nr)
+        bauen(s)
+    neue_fassung_melden(code, did, alt=alt, still=True)  # was in den Sekunden dazwischen noch an der alten Datei landete
+    if ziel.get("platzhalter"):
+        try:
+            api(code, "status", "POST", {"eintraege": [{"video": did, "status": "freigabe"}], "name": "Stagecraft"})
+        except SystemExit:
+            print("  Hinweis: Status nicht auf Zur Freigabe gesetzt", flush=True)
+    print(f"V{neu_nr} von „{ziel.get('titel')}“ eingesetzt: {BASIS_URL}/{code}/{ziel['nr']}", flush=True)
+    if a.warten and not mux_warten([asset], a.warten):
+        with Sperre():
+            p = lesen_json(projekt_datei(s), {})
+            for v in p.get("videos", []):
+                if v.get("fassung_offen") == asset:
+                    v.pop("fassung_offen", None)
+            schreiben_json(projekt_datei(s), p)
+            bauen(s)
+        print("  Mux ist fertig, die neue Version läuft auf der Seite", flush=True)
+    else:
+        print("  Mux arbeitet noch, bis dahin läuft die bisherige Version, danach wechselt die Seite von selbst", flush=True)
 
 
 def b_posting(a):
@@ -2766,17 +3022,13 @@ def b_drive_freigeben(a):
 def b_mux(a):
     alle = mux_assets(alle=True)
     if a.aufraeumen:
-        # Ältere Fassungen eines Videos (z.B. 1080p nach dem Umstieg auf 4K) löschen, nur wenn die beste fertig ist
-        weg = [(did, x, f"behalten: {liste[0].get('max_resolution_tier')}") for did, liste in alle.items()
-               if liste[0].get("status") == "ready" for x in liste[1:]]
-        # Neue Fassung als neue Drive Datei (seit 25.11.2026): die Assets der früheren Datei, sobald die neue fertig ist
+        # Ältere Fassungen eines Videos (z.B. 1080p nach dem Umstieg auf 4K) löschen, nur wenn die beste fertig ist. Seit 10.12.2026
+        # bleiben frühere Versionen (versionen, vorher) immer, die Seite zeigt sie zum Wählen (Ole: „alle Versionen durchklicken“)
         projekte = alle_projekte().values()
-        benutzt = {v.get("drive") for p in projekte for v in p.get("videos", []) + (p.get("drive_weg") or [])}
-        for p in projekte:
-            for v in p.get("videos", []) + (p.get("drive_weg") or []):
-                if v.get("vorher") and (alle.get(v.get("drive")) or [{}])[0].get("status") == "ready":
-                    weg += [(alt, x, "alte Datei, die neue Fassung ist fertig") for alt in v["vorher"] if alt not in benutzt
-                            for x in alle.get(alt) or []]
+        geschuetzt = {x.get("asset") for p in projekte for v in p.get("videos", []) + (p.get("drive_weg") or [])
+                      for x in v.get("versionen") or [] if x.get("asset")}
+        weg = [(did, x, f"behalten: {liste[0].get('max_resolution_tier')}") for did, liste in alle.items()
+               if liste[0].get("status") == "ready" for x in liste[1:] if x["id"] not in geschuetzt]
         weg = list({x["id"]: (did, x, grund) for did, x, grund in weg}.values())
         if not weg:
             print("Nichts aufzuräumen, pro Video gibt es nur eine Fassung bei Mux")
@@ -2918,6 +3170,9 @@ def main():
     p = sub.add_parser("platzhalter", help="Platzhalter zu einem Link (Pipeline): ein Titel pro Angabe")
     p.add_argument("projekt"); p.add_argument("titel", nargs="+"); p.add_argument("--gruppe", help="Kategorie")
     p.add_argument("--json", action="store_true", help="neue Einträge als JSON (für das Dashboard)"); p.set_defaults(f=b_platzhalter)
+    p = sub.add_parser("version", help="neue Version eines Videos (oder Inhalt eines Platzhalters) aus einer Drive Datei, gleicher Platz, V1 bleibt wählbar")
+    p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("--quelle", required=True, help="Drive Link zur Videodatei")
+    p.add_argument("--warten", type=int, default=0, help="Minuten auf Mux warten"); p.set_defaults(f=b_version)
     p = sub.add_parser("posting", help="Posting Datum eines Videos setzen (2026-12-14 oder 2026-12-14T18:00) oder mit weg entfernen")
     p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("datum"); p.set_defaults(f=b_posting)
     sub.add_parser("kunden", help="alle Kunden in StageView mit Zahl der Links").set_defaults(f=b_kunden)

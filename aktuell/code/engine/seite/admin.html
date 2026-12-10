@@ -808,6 +808,20 @@
   </div>
 </dialog>
 
+<!-- Neue Version (seit 10.12.2026): Drive Link zur Datei, sie nimmt den Platz des Videos oder Platzhalters ein -->
+<dialog id="version-dialog" aria-labelledby="ve-titel" tabindex="-1">
+  <div class="fenster klein">
+    <div class="d-kopf"><div class="d-titel"><div class="d-kunde" id="ve-wer">Video</div><h3 id="ve-titel">Neue Version hochladen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+    <div class="d-inhalt">
+      <form class="felder" id="version-form">
+        <label class="feld breit"><span>Drive Link zur neuen Videodatei</span><input class="feld-e" name="quelle" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://drive.google.com/file/d/…"></label>
+        <p class="hilfe breit feld" id="version-hilfe"></p>
+        <div class="form-fuss"><button class="pille hell" type="submit">Hochladen</button></div>
+      </form>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="drive-dialog" aria-labelledby="dr-titel" tabindex="-1">
   <div class="fenster klein">
     <div class="d-kopf"><div class="d-titel"><div class="d-kunde">Google Drive</div><h3 id="dr-titel">Im Drive öffnen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
@@ -1264,7 +1278,7 @@
   function auftraegeZeichnen() {
     const grenze = Date.now() - 2 * 3600e3, weg = JSON.parse(lies('sc-admin-weg') || '[]');
     const liste = D.auftraege.filter(a => a.laeuft || (new Date(a.start) > grenze && !weg.includes(a.id)));
-    const ARTEN_A = { neu: 'Neuer Link', dazu: 'Videos dazu', drive: 'Drive abgleichen' };  // Titel: bei „dazu“ das Projekt
+    const ARTEN_A = { neu: 'Neuer Link', dazu: 'Videos dazu', drive: 'Drive abgleichen', version: 'Neue Version' };  // Titel: bei „dazu“ das Projekt
     const zu = lies('sc-admin-meldungen-zu') === '1', fertige = liste.filter(a => !a.laeuft).length;
     const kopf = liste.length >= 2 ? `<div class="m-kopf"><button type="button" class="m-klappen" data-meldungen-klappen aria-expanded="${!zu}"><span data-i="chevron-down"></span>Meldungen <span class="n">${liste.length}</span></button>
       ${fertige ? '<button type="button" class="m-gelesen" data-alle-gelesen>Alle gelesen</button>' : ''}</div>` : '';
@@ -1386,7 +1400,7 @@
         : `<span class="st" style="--c:${s.c}"><i class="punkt"></i>${s.t}</span>`; };
     const postingChip = v => p.code ? `<label class="po${v.posting ? ' mit-weg' : ' offen'}" title="Posting Datum">${icon('kal')}<span>${v.posting ? esc(postingText(v.posting)) : 'Posting offen'}</span><input type="date" value="${esc(String(v.posting || '').slice(0, 10))}" data-posting="${v.nr}" aria-label="Posting Datum von Video ${v.nr}">${v.posting ? `<button type="button" class="po-weg" data-posting-weg="${v.nr}" title="Posting Datum entfernen" aria-label="Posting Datum von Video ${v.nr} entfernen">${icon('x-mark')}</button>` : ''}</label>` : '';
     const vZeile = v => {
-      const meta = [v.platzhalter ? 'Platzhalter' : zeit(v.dauer), v.offen ? `<span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''].filter(Boolean).join(' · ');
+      const meta = [v.platzhalter ? 'Platzhalter' : zeit(v.dauer), v.versionen ? 'V' + (v.version || 1) : '', v.offen ? `<span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''].filter(Boolean).join(' · ');
       return `<li class="v-zeile${mitKat ? ' mit-griff' : ''}${v.neu ? ' neu' : ''}" data-nr="${v.nr}">
           ${mitKat ? `<span class="v-griff" data-griff title="Ziehen, um die Kategorie zu ändern">${icon('griff', 14)}</span>` : ''}<a class="daum" href="${esc(linkVideo(v))}" target="_blank" rel="noopener" aria-label="${v.platzhalter ? 'Platzhalter' : 'Video'} ${v.nr} öffnen">${istFertig(v) ? `<img src="${bild(v, 160)}" alt="" loading="lazy">` : ZEICHEN}</a>
           <div class="v-titel"><span class="nr">${v.nr}</span><input value="${esc(v.titel)}" data-nr="${v.nr}" data-alt="${esc(v.titel)}" maxlength="120" aria-label="Titel von Video ${v.nr}" enterkeyhint="done"></div>
@@ -1420,7 +1434,7 @@
         <input class="feld-e" name="quellen" required placeholder="Drive Link zu Ordner oder Video" autocomplete="off" spellcheck="false" autocapitalize="off">
         <input class="feld-e titel-feld" name="titel" maxlength="120" placeholder="Titel (optional)" autocomplete="off">
         <button class="pille salbei" type="submit">${icon('plus', 17)}Dazu</button>
-        <p class="hilfe">Neue Schnittfassung? Einfach dazu, die alte bleibt mit ihren Kommentaren stehen, solange sie im Drive liegt. Nur Videos, die es noch nicht gibt, gehen zu Mux.${pipe ? ' Heißt eine Datei wie ein Platzhalter, ersetzt sie ihn.' : ''} Was nicht mehr im Drive liegt, verschwindet von selbst (alle 5 Minuten).</p></form>` : ''}
+        <p class="hilfe">Neue Version eines Videos? Über ⋯ beim Video, oder die Datei mit V2 im Namen in den Ordner legen („Reel 3_V2“), dann nimmt sie den Platz ein. Nur Videos, die es noch nicht gibt, gehen zu Mux.${pipe ? ' Heißt eine Datei wie ein Platzhalter, ersetzt sie ihn.' : ''} Was nicht mehr im Drive liegt, verschwindet von selbst (alle 5 Minuten).</p></form>` : ''}
       ${p.code && pipe && DAZU === 'platzhalter' ? `<form class="dazu" id="platzhalter-form">
         <textarea class="feld-e ph-feld" name="titel" rows="1" placeholder="Titel des Videos" autocomplete="off" aria-label="Titel der Platzhalter, einer pro Zeile"></textarea>
         ${benutzteKat.length ? `<select class="feld-e" name="gruppe" aria-label="Kategorie der neuen Platzhalter"><option value="">Ohne Kategorie</option>${benutzteKat.map(g => `<option>${esc(g.name)}</option>`).join('')}</select>` : ''}
@@ -1492,6 +1506,7 @@
     menueAuf(knopf, `<button type="button" role="menuitem" data-kopieren="${esc(link)}">${icon('kopieren')}${v.platzhalter ? 'Link zum Platzhalter kopieren' : 'Link zum Video kopieren'}</button>
       <a role="menuitem" href="${esc(link)}" target="_blank" rel="noopener">${icon('oeffnen')}${v.platzhalter ? 'Platzhalter öffnen' : 'Video öffnen'}</a>
       ${drive ? `<a role="menuitem" href="${esc(v.drive)}" target="_blank" rel="noopener">${icon('folder')}Im Drive öffnen</a>` : ''}
+      ${p.code ? `<button type="button" role="menuitem" data-neue-version="${v.nr}">${icon('repeat')}Neue Version hochladen</button>` : ''}
       <hr><button type="button" role="menuitem" class="gefahr" data-entfernen="${v.nr}">${icon('muell')}${v.platzhalter ? 'Platzhalter löschen' : 'Von der Seite nehmen'}</button>`, 'mehr' + nr, true);
   }
   $('p-inhalt').addEventListener('scroll', menueZu, { passive: true });
@@ -1714,6 +1729,28 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); feld.value = feld.dataset.alt; feld.blur(); }
   });
   $('p-inhalt').addEventListener('focusout', e => { const feld = e.target.closest('.v-titel input'); if (feld) titelSpeichern(feld); });
+  // Neue Version aus dem ⋯ Menü (seit 10.12.2026, Ole: „drei Punkte, neue Version hochladen, Link einfügen, als V2 auf demselben Platz“)
+  let VERSION_FUER = null;
+  pdlg.addEventListener('click', e => {
+    const b = e.target.closest('[data-neue-version]'); if (!b) return;
+    menueZu();
+    const p = projekt(OFFEN), v = p && p.videos.find(x => String(x.nr) === b.dataset.neueVersion); if (!v) return;
+    VERSION_FUER = { code: p.code, nr: v.nr }; const f = $('version-form'), jetzt = v.version || 1; f.reset();
+    $('ve-wer').textContent = `${v.nr} · ${v.titel}`;
+    $('version-hilfe').textContent = v.platzhalter
+      ? 'Das Video nimmt den Platz des Platzhalters ein. Nummer, Link, Posting Datum und Kommentare bleiben, der Status geht auf Zur Freigabe.'
+      : `Sie wird die neueste Version auf demselben Platz (V${jetzt + 1}, oder die Nummer aus dem Dateinamen). Nummer, Link, Status und Kommentare bleiben, V${jetzt} bleibt auf der Seite wählbar. Bis Mux fertig ist, läuft die bisherige.`;
+    fensterAuf($('version-dialog')); setTimeout(() => f.elements.quelle.focus(), 60);
+  });
+  $('version-form').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, knopf = f.querySelector('[type="submit"]'); if (!VERSION_FUER) return;
+    knopf.disabled = true; knopf.textContent = 'Startet …';
+    try {
+      await api(`projekt/${VERSION_FUER.code}/video/${VERSION_FUER.nr}/version`, { method: 'POST', body: { quelle: f.elements.quelle.value.trim() } });
+      $('version-dialog').close(); toast('Neue Version wird eingesetzt'); await laden(true); projektZeichnen();
+    } catch (err) { toast(err.message, true); }
+    knopf.disabled = false; knopf.textContent = 'Hochladen';
+  });
   // Von der Seite nehmen (Video) oder Platzhalter löschen, aus dem ⋯ Menü
   pdlg.addEventListener('click', async e => {
     const b = e.target.closest('[data-entfernen]'); if (!b) return;

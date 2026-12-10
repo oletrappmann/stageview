@@ -311,6 +311,14 @@
   .kachel .dauer { right: 8px; bottom: 8px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px; padding: 3px 8px; }
   .kachel .kz { right: 8px; top: 8px; display: inline-flex; gap: 4px; align-items: center; padding: 3px 9px 3px 7px; --s: 14px; }
   .kachel .naechstes { left: 8px; top: 8px; padding: 4px 10px; background: var(--knopf); font-size: 11.5px; }
+  /* Versionen im Raster (Ole, 10.12.2026: „oben links im Thumbnail, wo dann steht: neue Version“): ab V2. Ist die Version höchstens 7 Tage
+     alt, „Neue Version V3“ mit Salbei Punkt, danach nur leise „V3“. Unter „Als Nächstes“ rutscht er eine Zeile tiefer */
+  .kachel .v-neu { position: absolute; z-index: 2; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 9px;
+    border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgba(18,18,17,.74); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .kachel .v-neu i { width: 7px; height: 7px; border-radius: 50%; background: var(--akzent); box-shadow: 0 0 0 3px rgba(147,170,152,.25); }
+  .kachel .v-neu b { font-weight: 700; font-variant-numeric: tabular-nums; opacity: .7; }
+  .kachel .v-neu.leise { padding: 3px 8px; font-size: 12px; }
+  .kachel .naechstes + .v-neu { top: 38px; }
   .kachel h3 { font-size: 14.5px; font-weight: 600; margin: 10px 2px 6px; line-height: 1.3; letter-spacing: -.1px;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .kachel .meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: 0 2px; white-space: nowrap; overflow: hidden; }
@@ -349,6 +357,41 @@
   /* Freigabe Status: großer Knopf mit Menü. Rechner oben rechts neben Download, Handy breit unter der Steuerung (seit 12.11. abends, Ole: größer) */
   .status-wahl { position: relative; }
   .status-wahl.oben { display: none; }
+  /* Version wählen (seit 10.12.2026, Ole: „oben die Version auswählen statt durch die Videos durchzuklicken, standardmäßig die neueste“).
+     Ersetzt „‹ 2 von 5 ›“: Videos wechselt man am Rechner mit Pfeil hoch und runter (oder N und P), am Handy mit Wischen.
+     Nur eine Version: am Rechner leise „V1“, am Handy nichts. Ältere Version gewählt: Knopf in Kupfer, Hinweis über dem Video */
+  .vf { position: relative; display: none; }
+  .vf.mehr { display: block; }
+  .vf-knopf { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 11px 0 15px; border-radius: 999px; font-size: 14px;
+    font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; --s: 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.045)); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08); }
+  .vf-knopf:disabled { cursor: default; padding: 0 14px; color: var(--muted); background: transparent; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1); }
+  .vf-knopf:disabled .vf-pfeil { display: none; }
+  .vf.alt .vf-knopf { background: color-mix(in srgb, #C4855A 30%, transparent); box-shadow: inset 0 0 0 .5px rgba(196,133,90,.6); }
+  .vf .status-menue { width: 250px; }
+  .kopf:has(.vf.mehr) { grid-template-columns: auto minmax(0, 1fr) auto; }  /* Handy: Platz für „V2 ▾“, der Titel wird schmaler */
+  /* Mehrere Versionen am Handy (Ole, 10.12.2026): Titel ganz links neben dem Zurück Pfeil, Versionsknopf so hoch wie Kopieren und Download (42 px) */
+  #app:not(.quer) .kopf:has(.vf.mehr) .titel { align-items: flex-start; }
+  #app:not(.quer) .kopf:has(.vf.mehr) .titel h1 { text-align: left; }
+  /* Langer Titel dort (Ole, 10.12.2026: „schöner Übergang, am Ende leicht weich, der Text wandert einmal kurz durch“): eine Zeile, rechts
+     weich ausgeblendet. Beim Öffnen wandert er einmal bis zum Ende und zurück, während der Fahrt sind beide Ränder weich. Antippen wiederholt */
+  #app:not(.quer) .kopf:has(.vf.mehr) #v-titel { display: block; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; cursor: default; }
+  #v-titel .lauf { display: inline; }  /* sonst normaler Text: „…“ am Rechner und quer, zwei Zeilen am Handy bleiben */
+  #app:not(.quer) .kopf:has(.vf.mehr) #v-titel .lauf { display: inline-block; will-change: transform; }
+  #app:not(.quer) .kopf:has(.vf.mehr) #v-titel.ueber { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
+  #app:not(.quer) .kopf:has(.vf.mehr) #v-titel.ueber.unterwegs { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 30px), transparent); }
+  #v-titel.faehrt .lauf { animation: titel-lauf var(--dauer, 6s) cubic-bezier(.45,0,.35,1) 1 both; }
+  @keyframes titel-lauf { 0%, 14% { transform: translateX(0); } 50%, 64% { transform: translateX(var(--weg, 0)); } 100% { transform: translateX(0); } }
+  @media (prefers-reduced-motion: reduce) { #v-titel.faehrt .lauf { animation: none; } }
+  .vf .status-menue { right: auto; left: 50%; transform: translateX(-50%); }
+  .vf .status-menue button .vf-nr { min-width: 34px; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .vf .status-menue button span:not(.vf-nr) { display: block; font-size: 13px; color: var(--muted); }
+  .alt-hinweis { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; display: inline-flex; align-items: center; gap: 8px;
+    max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 999px; background: rgba(20,20,18,.74); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .alt-hinweis b { color: #E0A77E; font-weight: 600; }
+  .tasten-tipp { display: none; font-size: 13px; color: var(--leise); white-space: nowrap; margin-left: auto; margin-right: 14px; }
+  @media (hover: hover) and (pointer: fine) { .tasten-tipp { display: inline; } }
   /* Video wechseln am Rechner (Ole, 20.11.2026, Entwurf B von vier): oben rechts „‹ 2 von 5 ›“, nur am Desktop mit Maus
      (Regel im Desktop Teil unten). Am Handy wischt man seitlich. Beim Drüberfahren zeigt eine Karte das Video, das als Nächstes kommt */
   .vw { display: none; position: relative; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-radius: 22px;
@@ -704,6 +747,7 @@
   .bf-knoepfe .sichern { background: var(--knopf); color: #fff; }
   .bf-knoepfe .sichern:hover { color: #fff; }
   .km-kopf .bearb { font-size: 12px; color: var(--leise); white-space: nowrap; }
+  .km-kopf .ver { font-size: 11px; font-weight: 650; color: var(--muted); background: var(--panel-2); border-radius: 6px; padding: 1px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .zeit-knopf { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 500; color: var(--akzent);
     background: color-mix(in srgb, var(--akzent) 16%, transparent); border-radius: 7px; padding: 1px 7px 1px 4px; margin-right: 6px; --s: 14px;
     vertical-align: 1px; }
@@ -737,7 +781,9 @@
     .titel .projekt-name { display: block; }
     .titel h1 { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; text-align: left; }
     .status-wahl.oben { display: block; }
-    @media (hover: hover) and (pointer: fine) { .vw.da { display: inline-flex; } }  /* nur Desktop mit Maus (Ole, 20.11.2026) */
+    .vf { display: block; }
+    .vf-knopf { height: 44px; padding: 0 12px 0 16px; font-size: 14px; }
+    .vf-knopf:disabled { padding: 0 16px; }
     .status-zeile { display: none; }
     /* Breite der Kommentare zum Ziehen (Ole, 16.11.2026): 320 bis 640 px, das Video behält immer mindestens rund 500 px.
        --seite-wunsch setzt der Griff, Standard 400 px, Doppelklick auf den Griff stellt ihn zurück. Gemerkt pro Browser */
@@ -789,6 +835,7 @@
   #app.quer .reihe > * { color: #fff; }
   #app.quer .griff-zone, #app.quer .seite, #app.quer .weitere, #app.quer .mitte { display: none; }
   #app.quer .weiter { bottom: 110px; }
+  #app.quer .alt-hinweis { top: 74px; }  /* quer liegt der Titel über dem Video */
   #app.quer .steuerung .einstell-menue { right: 24px; }
 
   /* ================= Handy hochkant (seit 13.11.2026, Ole): Video oben, darunter ein Blatt mit Griff zum Ziehen.
@@ -1147,12 +1194,7 @@
         <h1 id="v-titel"></h1>
       </div>
       <div class="rechts">
-        <div class="vw" id="vw" role="group" aria-label="Video wechseln">
-          <button type="button" class="vw-knopf" id="vw-zurueck" aria-label="Video davor" data-i="chevron-left"></button>
-          <span class="vw-zahl" id="vw-zahl"></span>
-          <button type="button" class="vw-knopf" id="vw-vor" aria-label="Nächstes Video" data-i="chevron-right"></button>
-          <div class="vw-tipp" id="vw-tipp" hidden><img alt=""><div><small></small><b></b></div></div>
-        </div>
+        <div class="vf" id="vf"><button type="button" class="vf-knopf" id="vf-knopf" aria-haspopup="menu" aria-expanded="false"><span id="vf-text">V1</span><span class="vf-pfeil" data-i="chevron-down"></span></button><div class="status-menue vf-menue" id="vf-menue" role="menu" hidden></div></div>
         <button class="rund" data-teilen title="Link teilen" aria-label="Link teilen" data-i="link"></button>
         <div class="status-wahl verwalten-wahl oben" data-verwalten hidden><button type="button" class="pille verwalten-knopf" aria-haspopup="menu" aria-expanded="false">Verwalten<span data-i="chevron-down"></span></button><div class="status-menue verwalten-menue" role="menu" hidden></div></div>
         <div class="status-wahl st-wahl oben"><button type="button" class="status-knopf" data-status-knopf aria-haspopup="menu"><span class="punkt"></span><span data-status-text>Zur Freigabe</span><span class="st-pfeil" data-i="chevron-down"></span></button><div class="status-menue" role="menu" hidden></div></div>
@@ -1179,6 +1221,7 @@
           <div class="video-fehler" id="video-fehler" hidden><b>Das Video lädt gerade nicht</b><span>Prüf kurz die Verbindung und versuch es nochmal. Herunterladen geht immer.</span>
             <div class="knoepfe"><button id="nochmal">Nochmal laden</button><a id="fehler-dl" href="#" rel="noopener">Download</a></div></div>
           <button class="weiter" id="weiter" hidden><span>Als Nächstes</span><b id="weiter-titel"></b><span data-i="chevron-right"></span></button>
+          <button type="button" class="alt-hinweis" id="alt-hinweis" hidden></button>
         </div>
         <div class="steuerung" id="steuerung">
           <div class="zeitleiste" id="zeitleiste"><media-time-range mediacontroller="mc"></media-time-range><div class="zeit-fang" id="zeit-fang"></div><div class="spul-zeit" id="spul-zeit" hidden></div><div class="spul-vorschau" id="spul-vorschau" hidden><div class="sv-bild" id="sv-bild"></div><div class="sv-zeit" id="sv-zeit"></div></div></div>
@@ -1228,7 +1271,7 @@
     </div>
 
     <section class="weitere" id="weitere">
-      <div class="weitere-kopf"><h2 id="weitere-titel">Mehr aus dem Content Day</h2><a href="./" data-zur-uebersicht>Alle Videos</a></div>
+      <div class="weitere-kopf"><h2 id="weitere-titel">Mehr aus dem Content Day</h2><span class="tasten-tipp">↑ ↓ wechselt das Video</span><a href="./" data-zur-uebersicht>Alle Videos</a></div>
       <div class="raster" id="weitere-raster"></div>
     </section>
   </div>
@@ -1423,11 +1466,16 @@
     return `<span class="st" style="--c:${s.c}"><span class="punkt"></span>${s.t}</span>`;
   }
   // Kachel im Raster. weitere = unter dem Player (nur Anzeige, ohne Status Knopf)
+  function versionMarke(v) {
+    const n = v.version || 1; if (v.platzhalter || n < 2) return '';
+    const d = v.aktualisiert ? new Date(v.aktualisiert) : null, frisch = d && !isNaN(d) && Date.now() - d < 7 * 864e5;
+    return frisch ? `<span class="v-neu" title="Neue Version seit ${aktualisiertVon(v)}"><i></i>Neue Version <b>V${n}</b></span>` : `<span class="v-neu leise">V${n}</span>`;
+  }
   function kachel(v, extra = '', art = '', weitere = false) {
     const ph = !!v.platzhalter, quer = querVideo(v), offen = ph ? 0 : offeneVon(v);
     const innen = ph ? zeichen()
       : `${quer ? `<img class="hinten" src="${bild(v, 160)}" alt="" loading="lazy" decoding="async">` : ''}<img class="still" src="${bild(v, 480)}" alt="" loading="lazy" decoding="async"><img class="bewegt" alt="" data-src="${bewegt(v)}">
-        ${extra}<span class="dauer">${zeit(v.dauer)}</span>${offen ? `<span class="kz">${icon('comment')}${offen}</span>` : ''}`;
+        ${extra}${versionMarke(v)}<span class="dauer">${zeit(v.dauer)}</span>${offen ? `<span class="kz">${icon('comment')}${offen}</span>` : ''}`;
     let unter = '';
     if (istPipeline()) {
       const s = STATUS[statusVon(v)];
@@ -1739,7 +1787,7 @@
     if (!$('uebersicht').hidden) uebersichtScroll = scrollY;
     $('uebersicht').hidden = true; $('platzseite').hidden = true; $('videoseite').hidden = false; app.classList.add('auf-video'); PH = null;
     if (AKT !== v) {
-      AKT = v; playerLaden(v); videoKopf(v); weitereZeichnen(); antwortAuf = null;
+      AKT = v; SICHT = null; playerLaden(v); videoKopf(v); weitereZeichnen(); antwortAuf = null;
       // Neues Video: Kommentarliste nach oben, offenes Blatt wieder auf die Mitte (zu bleibt zu, wie bei Reels)
       $('blatt-scroll').scrollTop = 0; if (BLATT.stand === 'offen') BLATT.stand = 'mitte';
     } else if (autoStart) {
@@ -1865,11 +1913,35 @@
     viewer.classList.add('pausiert'); viewer.classList.remove('still-gesprungen'); viewer.classList.toggle('schon-gelaufen', gelaufen === v.nr); $('weiter').hidden = true;
     $('zeit-chip').classList.add('an'); $('zeit-chip-text').textContent = zeitK(t || 0); tcUhr();
   }
+  // Langer Titel am Handy (nur mit Versionsknopf, Titel links): passt er nicht, einmal bis zum Ende wandern und zurück (CSS titel-lauf)
+  function titelLauf() {
+    const h = $('v-titel'), lauf = h.querySelector('.lauf'); if (!lauf) return;
+    h.classList.remove('faehrt', 'ueber'); clearTimeout(titelLauf.m);
+    titelLauf.m = setTimeout(() => {  // nach dem Zeichnen messen (Versionsknopf da, Breite fest)
+      const zuviel = lauf.scrollWidth - h.clientWidth;
+      if (zuviel <= 2 || getComputedStyle(h).whiteSpace !== 'nowrap') return;
+      h.classList.add('ueber'); h.style.setProperty('--weg', -(zuviel + 30) + 'px');
+      h.style.setProperty('--dauer', Math.min(11, 2.6 + (zuviel + 30) / 42).toFixed(1) + 's');
+      clearTimeout(titelLauf.u); titelLauf.u = setTimeout(() => titelFahrt(h, lauf), 700);
+    }, 120);
+  }
+  // Einmal hin und zurück. Links weich nur, solange der Anfang aus dem Bild ist (14 % bis 92 % der Zeit), sonst wäre der erste Buchstabe blass
+  function titelFahrt(h, lauf) {
+    h.classList.remove('faehrt', 'unterwegs'); void lauf.offsetWidth; h.classList.add('faehrt');
+    const d = parseFloat(h.style.getPropertyValue('--dauer')) * 1000 || 6000;
+    clearTimeout(titelFahrt.a); clearTimeout(titelFahrt.b);
+    titelFahrt.a = setTimeout(() => h.classList.add('unterwegs'), d * .14);
+    titelFahrt.b = setTimeout(() => h.classList.remove('unterwegs'), d * .92);
+  }
+  $('v-titel').addEventListener('animationend', () => $('v-titel').classList.remove('faehrt', 'unterwegs'));
+  $('v-titel').addEventListener('click', () => { const h = $('v-titel'), l = h.querySelector('.lauf'); if (l && h.classList.contains('ueber')) titelFahrt(h, l); });
+  addEventListener('resize', () => { clearTimeout(titelLauf.r); titelLauf.r = setTimeout(titelLauf, 200); });
   function videoKopf(v) {
-    $('v-titel').textContent = v.titel; $('v-titel').title = v.titel;
+    v = quelle(v);
+    $('v-titel').innerHTML = `<span class="lauf">${esc(v.titel)}</span>`; $('v-titel').title = v.titel; titelLauf();
     ['dl', 'dl-rund', 'fehler-dl'].forEach(id => { $(id).href = v.download || '#'; $(id).hidden = !v.download; }); $('dl-groesse').textContent = mb(v.groesse);
   }
-  $('nochmal').addEventListener('click', () => playerLaden(AKT, { weg: 'native', t: mv ? mv.currentTime : 0, auto: true }));
+  $('nochmal').addEventListener('click', () => playerLaden(quelle(), { weg: 'native', t: mv ? mv.currentTime : 0, auto: true }));
   // Weiter, zurück, „Mehr aus“ und Wischen gehen nur über fertige Videos, Platzhalter haben keinen Player (10.12.2026)
   const naechstes = r => { const vs = fertige(), i = vs.indexOf(AKT); return vs[(i + r + vs.length) % vs.length]; };
   function weitereZeichnen() {
@@ -1877,29 +1949,46 @@
     const reihe = [...vs.slice(i + 1), ...vs.slice(0, i)];
     $('weitere-raster').innerHTML = reihe.map((v, n) => kachel(v, n === 0 ? '<span class="naechstes">Als Nächstes</span>' : '', '', true)).join('');
     $('weitere').hidden = !reihe.length;  // Projekt mit nur einem Video (z.B. ein YouTube Video): kein leeres "Mehr aus"
-    wechslerZeichnen();
+    versionZeichnen();
   }
 
-  // Video wechseln am Rechner (Ole, 20.11.2026, Entwurf B von vier): oben rechts „‹ 2 von 5 ›“ und die Tasten N und P.
-  // Sichtbar nur am Desktop mit Maus (CSS), am Handy wischt man seitlich. Das Video gleitet seitlich raus wie beim Wischen,
-  // das nächste läuft gleich los. Nach dem letzten kommt wieder das erste, wie beim Wischen
-  function wechslerZeichnen() {
-    const vs = fertige(), n = vs.length, i = vs.indexOf(AKT);
-    $('vw').classList.toggle('da', n > 1);
-    $('vw-zahl').innerHTML = `<span>${i + 1} <i>von ${n}</i></span>`; $('vw-zahl').dataset.breit = `${n} von ${n}`;
-    const ueber = [['vw-vor', 1], ['vw-zurueck', -1]].find(([id]) => $(id).matches(':hover'));
-    ueber ? tippZeigen(ueber[1]) : tippWeg();  // Maus noch auf dem Pfeil: Karte zeigt gleich das neue nächste Video
+  // Versionen (seit 10.12.2026, Ole: „oben die Version auswählen, V1 und alle Versionen durchklicken, standardmäßig die neueste“).
+  // AKT bleibt das Video (Kommentare, Status, Nummer), SICHT ist die gewählte ältere Version (null = neueste). quelle() ist, was der
+  // Player spielt. Kommentare merken sich ihre Version, Marker zeigen nur die der angesehenen (ältere ohne Angabe überall).
+  // Video wechseln am Rechner seither nur noch mit den Tasten: Pfeil hoch und runter, N und P (vorher „‹ 2 von 5 ›“, 20.11.2026)
+  let SICHT = null;
+  const versionen = v => v && !v.platzhalter ? [...(v.versionen || []), { version: v.version || 1, aktualisiert: v.aktualisiert, neueste: true }] : [];
+  const sichtNr = () => SICHT || (AKT && AKT.version) || 1;
+  const mehrVersionen = () => versionen(AKT).length > 1;
+  function quelle(v = AKT) {
+    if (!v || !SICHT || SICHT === v.version) return v;
+    const x = (v.versionen || []).find(x => x.version === SICHT);
+    return x ? { ...v, ...x, download: x.download || null, groesse: x.groesse || null } : v;
   }
-  function tippWeg() { $('vw-tipp').hidden = true; }
-  function tippZeigen(r) {
-    if (!P || fertige().length < 2 || !AKT) return;
-    const v = naechstes(r), t = $('vw-tipp');
-    t.classList.toggle('quer', (v.seitenverhaeltnis || .5625) > 1);
-    t.querySelector('img').src = bild(v, 240);
-    t.querySelector('small').textContent = r > 0 ? 'Als Nächstes · Taste N' : 'Davor · Taste P';
-    t.querySelector('b').textContent = v.titel;
-    t.hidden = false;
+  function versionZeichnen() {
+    const vs = versionen(AKT), n = sichtNr(), mehr = vs.length > 1, alt = mehr && n !== (AKT.version || 1);
+    const warMehr = $('vf').classList.contains('mehr');
+    $('vf').classList.toggle('mehr', mehr); $('vf').classList.toggle('alt', alt); $('vf').hidden = !AKT;
+    if (warMehr !== mehr) titelLauf();  // Titel steht jetzt links bzw. wieder mittig: neu messen
+    $('vf-text').textContent = 'V' + n; $('vf-knopf').disabled = !mehr;
+    $('vf-knopf').title = mehr ? 'Version wählen' : 'Bisher gibt es nur diese Version';
+    $('vf-menue').innerHTML = '<div class="m-kopf">Version</div>' + [...vs].reverse().map(x => `<button type="button" role="menuitemradio" aria-checked="${x.version === n}" data-version="${x.version}"><span class="vf-nr">V${x.version}</span><div><b>${x.neueste ? 'Neueste' : 'Frühere Version'}</b><span>${x.aktualisiert ? aktualisiertVon(x) : ''}</span></div>${x.version === n ? icon('check') : ''}</button>`).join('');
+    const h = $('alt-hinweis'); h.hidden = !alt;
+    if (alt) h.innerHTML = `Ältere Version V${n}<b>Zur neuesten (V${AKT.version || 1})</b>`;
   }
+  function versionWaehlen(n) {
+    if (!AKT) return; menueZu();
+    const neu = n === (AKT.version || 1) ? null : n; if (neu === SICHT) return;
+    const lief = mv && !mv.paused; SICHT = neu;
+    playerLaden(quelle(), { auto: lief }); videoKopf(quelle()); versionZeichnen(); zeichnen();
+  }
+  $('vf-knopf').addEventListener('click', e => {
+    e.stopPropagation(); if (!mehrVersionen()) return; const m = $('vf-menue'), auf = m.hidden; menueZu();
+    if (auf) { versionZeichnen(); m.hidden = false; $('vf-knopf').setAttribute('aria-expanded', 'true'); }
+  });
+  $('vf-menue').addEventListener('click', e => { const b = e.target.closest('[data-version]'); if (b) versionWaehlen(+b.dataset.version); });
+  $('alt-hinweis').addEventListener('click', e => { e.stopPropagation(); if (AKT) versionWaehlen(AKT.version || 1); });
+  function tippWeg() {}
   let wechselSperre = 0;
   function videoWechseln(r) {
     if (!P || fertige().length < 2 || !AKT || imVollbild() || geste || Date.now() < wechselSperre) return;
@@ -1908,12 +1997,6 @@
     const d = r > 0 ? -30 : 30;  // wie ein kurzer Wisch, wischEnde schiebt den Rest und lädt das neue Video
     wischZiehen(d, 'X'); requestAnimationFrame(() => wischEnde(d, -r, false, 'X'));
   }
-  [['vw-vor', 1], ['vw-zurueck', -1]].forEach(([id, r]) => {
-    const k = $(id);
-    k.addEventListener('click', () => videoWechseln(r));
-    k.addEventListener('mouseenter', () => tippZeigen(r)); k.addEventListener('focus', () => tippZeigen(r));
-    k.addEventListener('mouseleave', tippWeg); k.addEventListener('blur', tippWeg);
-  });
   $('weiter').addEventListener('click', () => { autoStart = true; gehe(videoLink(naechstes(1))); });
 
   // Status oben und im Blatt (seit 10.12.2026 vier Stufen, Kunden sehen ihn nur). Galerie Links zeigen keinen Status (CSS)
@@ -1940,7 +2023,7 @@
     const v = P && P.videos.find(x => String(x.nr) === menue.dataset.fuer); menueZu();
     if (v) statusSetzen(v, b.dataset.status);
   }));
-  document.addEventListener('click', e => { if (!e.target.closest('.status-wahl, .st-menue, [data-st]')) menueZu(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.status-wahl, .st-menue, [data-st], .vf')) menueZu(); });
 
   // Teilen (seit 13.11.2026 ein eigenes Fenster, Ole): der Link steht sichtbar da, darunter ein großer Kopieren Knopf.
   // Auf der Videoseite wahlweise ab der aktuellen Stelle. Das Teilen Menü des Geräts gibt es bewusst nicht mehr (Ole)
@@ -1981,6 +2064,13 @@
     clearTimeout(kopiertZurueck.u); kopiertZurueck.u = setTimeout(kopiertZurueck, 2400);
   });
   $('teilen-zu').addEventListener('click', () => teilenD.close());
+  // Enter kopiert (Ole, 10.12.2026: „Pop-up mit Link kopieren, dann einfach Enter drücken“). Liegt der Fokus auf einem anderen Knopf
+  // (Schließen), macht Enter das, was dieser Knopf tut. Gehaltene Taste zählt einmal
+  teilenD.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest('button') && e.target !== kopierKnopf) return;
+    e.preventDefault(); if (!e.repeat) kopierKnopf.click();
+  });
   teilenD.addEventListener('click', e => {   // Klick neben das Fenster schließt es
     if (e.target !== teilenD) return; const r = teilenD.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) teilenD.close();
@@ -2034,7 +2124,7 @@
     return `<div class="km-text${k.darf_bearbeiten ? ' eigen' : ''}"${k.darf_bearbeiten ? ` data-bearbeiten="${k.id}" title="Zum Ändern klicken"` : ''}>${vorne}${textHtml(k.text)}</div>`;
   }
   function kopfzeile(k, mitHaken) {
-    return `<div class="km-kopf">${ava(k)}<b>${esc(k.name)}</b>${k.rolle === 'team' ? '<span class="rolle">Stagecraft</span>' : ''}<span class="wann">${wann(k.erstellt)}</span>${k.bearbeitet ? '<span class="bearb">bearbeitet</span>' : ''}
+    return `<div class="km-kopf">${ava(k)}<b>${esc(k.name)}</b>${k.rolle === 'team' ? '<span class="rolle">Stagecraft</span>' : ''}${k.version && mehrVersionen() && !k.antwort_auf ? `<span class="ver" title="Geschrieben zu Version ${k.version}">V${k.version}</span>` : ''}<span class="wann">${wann(k.erstellt)}</span>${k.bearbeitet ? '<span class="bearb">bearbeitet</span>' : ''}
       ${mitHaken ? `<button class="haken" data-haken title="${k.erledigt ? 'Wieder öffnen' : 'Als erledigt markieren'}" aria-label="${k.erledigt ? 'Wieder öffnen' : 'Als erledigt markieren'}">${icon('check')}</button>` : ''}</div>`;
   }
   function karte(k, antworten) {
@@ -2068,7 +2158,7 @@
     // Marker auf der Leiste
     const leiste = $('zeitleiste'); leiste.querySelectorAll('.marker').forEach(m => m.remove());
     const dauer = (mv && isFinite(mv.duration) && mv.duration) || AKT.dauer || 60;
-    oben.filter(k => k.zeit != null).forEach(k => {
+    oben.filter(k => k.zeit != null && (!k.version || !mehrVersionen() || k.version === sichtNr())).forEach(k => {
       const [c, ct] = farbe(k), m = document.createElement('button'), p = Math.min(100, k.zeit / dauer * 100);
       m.className = 'marker' + (k.erledigt ? ' erledigt' : '') + (p < 15 ? ' links' : p > 85 ? ' rechts' : '');
       m.dataset.id = k.id; m.style.left = p + '%'; m.style.setProperty('--c', c); m.style.setProperty('--ct', ct);
@@ -2253,7 +2343,7 @@
     const mitZeit = $('zeit-chip').classList.contains('an');
     $('senden').disabled = true;
     try {
-      const k = await api('kommentare', { method: 'POST', body: { video: AKT.id, zeit: mitZeit && mv ? zeitRund(mv.currentTime) : null, text, name } });
+      const k = await api('kommentare', { method: 'POST', body: { video: AKT.id, zeit: mitZeit && mv ? zeitRund(mv.currentTime) : null, text, name, version: sichtNr() } });
       K.kommentare.push(k); neuId = k.id; eingabe.value = ''; feldHoehe(); $('feld').classList.remove('voll');
       if (filter === 'erledigt') { filter = 'alle'; $('filter').querySelectorAll('button').forEach(x => x.classList.toggle('an', x.dataset.f === 'alle')); }
       zeichnen(); uebersichtSpaeter(); toast('Kommentar gespeichert');
@@ -2392,7 +2482,7 @@
     gesteStart(e, 'kopf');
   });
   $('flaeche').addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || !P || fertige().length < 2 || imVollbild() || e.target.closest('.video-fehler, .weiter, .wischen')) return;
+    if (e.pointerType === 'mouse' || !e.isPrimary || !P || fertige().length < 2 || imVollbild() || e.target.closest('.video-fehler, .weiter, .wischen, .alt-hinweis')) return;
     const hoch = WISCHEN_ZWISCHEN_VIDEOS && imBlatt(), seitlich = SEITLICH_WISCHEN && e.clientX > 20 && e.clientX < innerWidth - 20;
     if (!hoch && !seitlich) return;
     gesteStart(e, 'flaeche');
@@ -2706,7 +2796,7 @@
       if (zurueck) EINST_SEITE = 'haupt';
       if (n.dataset.nativ !== QUALI) {
         QUALI = n.dataset.nativ; const lief = !mv.paused; mv.pause(); wechselZeigen(true, QUALI === 'auto' ? 'Auto' : stufeText(QUALI));
-        playerLaden(AKT, { weg: 'native', t: mv.currentTime, auto: lief, tempo: mv.playbackRate, wechsel: true });
+        playerLaden(quelle(), { weg: 'native', t: mv.currentTime, auto: lief, tempo: mv.playbackRate, wechsel: true });
         const neu = mv, fertig = () => { if (mv === neu) wechselZeigen(false); };
         neu.addEventListener(lief ? 'playing' : 'canplay', fertig, { once: true }); setTimeout(fertig, 15000);
         toast('Qualität: ' + (QUALI === 'auto' ? 'Auto' : stufeText(QUALI)));
@@ -3038,6 +3128,7 @@
     if (dieses) {
       html += `<div class="abschnitt">${dieses.platzhalter ? 'Dieser Platzhalter' : 'Dieses Video'}</div>` + zeile('umbenennen', 'rename', 'Umbenennen', esc(dieses.titel))
         + (istPipeline() ? zeile('posting', 'timer', 'Posting Datum', dieses.posting ? postingText(dieses.posting) : 'Noch offen') : '')
+        + zeile('version', 'repeat', 'Neue Version hochladen', dieses.platzhalter ? 'Das fertige Video aus dem Drive' : `Jetzt V${dieses.version || 1} · Drive Link zur neuen Datei`, laeuft ? ' disabled' : '')
         + (aufVideo && /^https:\/\/drive\.google\.com\//.test(AKT.drive || '') ? `<a role="menuitem" href="${esc(AKT.drive)}" target="_blank" rel="noopener">${icon('folder')}<span><b>Im Drive öffnen</b><small>Die Datei dieses Videos</small></span></a>` : '')
         + zeile('entfernen', 'remove', 'Von der Seite nehmen', '', ' class="gefahr"') + '<hr><div class="abschnitt">Ganzer Link</div>';
     }
@@ -3085,6 +3176,7 @@
     if (aktion === 'kategorien') return ordnenStart();
     if (aktion === 'posting' && diesesVideo()) return postingFenster(diesesVideo());
     if (aktion === 'platzhalter') return platzhalterFenster();
+    if (aktion === 'version' && diesesVideo()) return versionFenster(diesesVideo());
     if (aktion === 'bearbeiten') {
       let D; try { D = await adminApi('uebersicht'); } catch (err) { return toast(err.message); }
       const p = D.projekte.find(x => x.code === CODE); if (!p) return toast('Diesen Link gibt es im Dashboard nicht');
@@ -3224,6 +3316,28 @@
     setTimeout(() => f.elements.titel.focus(), 60);
   }
   // Auftrag (Videos hinzufügen, Drive abgleichen) verfolgen: Fortschritt im Fenster, Punkt am Knopf, am Ende Meldung und neu laden
+  // Neue Version (seit 10.12.2026): Drive Link zur Datei, sie nimmt den Platz ein (Nummer, Link, Status, Kommentare bleiben)
+  function versionFenster(v) {
+    const jetzt = v.version || 1;
+    vFenster(`<h3>Neue Version hochladen</h3><p class="wer">${esc(v.titel)}${v.platzhalter ? ' · Platzhalter' : ` · jetzt V${jetzt}`}</p>
+      <form id="v-version">
+        <label class="v-feld"><span>Drive Link zur neuen Videodatei</span><input name="quelle" required autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/file/d/…"></label>
+        <p class="klein">${v.platzhalter ? 'Das Video nimmt den Platz des Platzhalters ein. Nummer, Link, Posting Datum und Kommentare bleiben, der Status geht auf Zur Freigabe.'
+          : `Sie wird die neueste Version auf demselben Platz (V${jetzt + 1}, oder die Nummer aus dem Dateinamen). Nummer, Link, Status und Kommentare bleiben, V${jetzt} bleibt oben wählbar.`} Bis Mux fertig ist, läuft die bisherige.</p>
+        <button type="submit" class="kopieren">Hochladen</button>
+      </form>
+      <div class="v-lauf" hidden><span class="kreis"></span><div><b>Neue Version wird eingesetzt</b><small data-lauf-text>startet</small></div></div>`);
+    const f = $('v-version');
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const knopf = f.querySelector('[type=submit]');
+      knopf.disabled = true; knopf.textContent = 'Startet …';
+      try {
+        const a = await adminApi(`projekt/${CODE}/video/${v.nr}/version`, { method: 'POST', body: { quelle: f.elements.quelle.value.trim() } });
+        f.hidden = true; vDialog.querySelector('.v-lauf').hidden = false; auftragFolgen(a.id, 'version');
+      } catch (err) { knopf.disabled = false; knopf.textContent = 'Hochladen'; toast(err.message); }
+    });
+    setTimeout(() => f.elements.quelle.focus(), 60);
+  }
   async function auftragFolgen(id, art) {
     VJOB = { id, art }; laufZeigen();
     for (let fehlversuche = 0; fehlversuche < 40;) {
@@ -3237,10 +3351,12 @@
         if (lauf) { lauf.classList.add('fehler'); lauf.querySelector('b').textContent = 'Nicht geklappt'; text.textContent = t; } else toast(t);
         return;
       }
-      const ergebnis = art === 'drive' ? String(a.zuletzt || '').replace(/^Drive geprüft:\s*/, '') : 'Die neuen Videos sind auf der Seite';
+      const ergebnis = art === 'drive' ? String(a.zuletzt || '').replace(/^Drive geprüft:\s*/, '')
+        : art === 'version' ? (/Mux arbeitet noch/.test(a.zuletzt || '') ? 'Eingesetzt. Bis Mux fertig ist, läuft die bisherige Version' : 'Die neue Version ist auf der Seite')
+        : 'Die neuen Videos sind auf der Seite';
       const satz = ergebnis.charAt(0).toUpperCase() + ergebnis.slice(1);
       if (lauf) { lauf.classList.add('fertig'); lauf.querySelector('b').textContent = 'Fertig'; text.textContent = satz; } else toast(satz);
-      if (art === 'dazu' || !/alles aktuell/.test(ergebnis)) setTimeout(() => { if (vDialog.open) vDialog.close(); seiteNeu(); }, 1600);
+      if (art === 'dazu' || art === 'version' || !/alles aktuell/.test(ergebnis)) setTimeout(() => { if (vDialog.open) vDialog.close(); seiteNeu(); }, 1600);
       return;
     }
     VJOB = null; laufZeigen(); toast('Keine Verbindung zum Dashboard, der Auftrag läuft weiter');
