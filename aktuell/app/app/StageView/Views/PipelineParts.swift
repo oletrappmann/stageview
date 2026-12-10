@@ -22,43 +22,82 @@ extension Store {
 
 // MARK: Platzhalter Bild
 
-/// Platzhalter wie im Web (.sv-zeichen, Ole 10.12.2026): kein Zeichen mehr, ein gestrichelter freier Platz und darin groß der Status
-/// (Unbearbeitet, In Bearbeitung). Die Schrift wächst mit dem Bild, unter 90 pt Breite (Listen, Kalender) bleibt nur der Rahmen
+/// Platzhalter wie im Web (.sv-zeichen, Ole 10.12.2026 abends nach seiner Vorlage „so in der Art, aber im Dark Mode“): dunkle Fläche mit
+/// weichem Licht, oben das Stagecraft Logo, in der Mitte ein Ring (dreht sich bei In Bearbeitung), darunter groß der Status
+/// (der Satz darunter ist unnötig, Ole). Alles wächst mit dem Bild; unter 150 pt ohne Logo, unter 80 pt nur der Ring
 struct PlaceholderSign: View {
-    var word: String? = nil
+    var status: ReviewStatus? = nil
+
+    private static let ink = Color(UIColor(hex: 0xF3F2EE))
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, short = min(g.size.width, g.size.height)
-            let radius = min(18, max(5, short * 0.075)), line: CGFloat = w < 90 ? 1.5 : 2
+            let w = g.size.width, h = g.size.height
             ZStack {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color(UIColor(hex: 0xF3F2EE)).opacity(0.28),
-                                  style: StrokeStyle(lineWidth: line, dash: [line * 3.5, line * 2.5]))
-                if let word, w >= 90 {
-                    Text(word)
-                        .font(.system(size: min(34, max(13, w * 0.13)), weight: .bold))
-                        .tracking(-0.3)
-                        .foregroundStyle(Color(UIColor(hex: 0xF3F2EE)).opacity(0.72))
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.7)
-                        .padding(w * 0.1)
+                RadialGradient(stops: [.init(color: Color(UIColor(hex: 0x2C2C29)), location: 0),
+                                       .init(color: Color(UIColor(hex: 0x1D1D1B)), location: 0.62),
+                                       .init(color: Color(UIColor(hex: 0x161615)), location: 1)],
+                               center: .center, startRadius: 0, endRadius: max(w, h) * 0.62)
+                if w >= 150 {
+                    VStack {
+                        Image("StagecraftLogo").resizable().renderingMode(.template).scaledToFit()
+                            .frame(width: w * 0.44)
+                            .foregroundStyle(Self.ink.opacity(0.78))
+                            .padding(.top, h * 0.08)
+                        Spacer(minLength: 0)
+                    }
                 }
+                VStack(spacing: 0) {
+                    PlaceholderRing(spinning: status == .editing, lineWidth: w < 80 ? 2 : max(2, w * 0.011))
+                        .frame(width: w < 80 ? w * 0.4 : min(50, w * 0.13), height: w < 80 ? w * 0.4 : min(50, w * 0.13))
+                        .padding(.bottom, w < 80 ? 0 : w * 0.07)
+                    if w >= 80, let status {
+                        Text(status.title)
+                            .font(.system(size: min(40, max(15, w * 0.12)), weight: .bold))
+                            .tracking(-0.035 * min(40, max(15, w * 0.12)))
+                            .foregroundStyle(Self.ink)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .padding(.horizontal, w * 0.08)
             }
-            .frame(width: g.size.width, height: g.size.height)
+            .frame(width: w, height: h)
         }
         .accessibilityHidden(true)
     }
 }
 
-/// Vorschaubild eines Videos oder der freie Platz eines Platzhalters (mit Status, wenn das Bild groß genug ist)
+/// Ring in der Mitte des Platzhalters: leise und still bei Unbearbeitet, mit drehendem Bogen bei In Bearbeitung (wie .sv-ring im Web)
+private struct PlaceholderRing: View {
+    let spinning: Bool
+    let lineWidth: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: lineWidth)
+            if spinning {
+                TimelineView(.animation(paused: reduceMotion)) { t in
+                    let turn = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1
+                    Circle().trim(from: 0, to: 0.27)
+                        .stroke(Color(UIColor(hex: 0xF3F2EE)).opacity(0.88), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(turn * 360 - 90))
+                }
+            }
+        }
+        .padding(lineWidth / 2)
+    }
+}
+
+/// Vorschaubild eines Videos oder die dunkle Vorschau eines Platzhalters (mit Status, wenn das Bild groß genug ist)
 struct VideoThumb: View {
     let video: Video
     var width = 360
     var status: ReviewStatus? = nil
 
     var body: some View {
-        if video.placeholder { PlaceholderSign(word: (status ?? video.status).title) } else { RemoteImage(url: video.thumbnail(width: width)) }
+        if video.placeholder { PlaceholderSign(status: status ?? video.status) } else { RemoteImage(url: video.thumbnail(width: width)) }
     }
 }
 
@@ -425,7 +464,7 @@ struct PlaceholderSheet: View {
                 let review = project.code.map(ReviewStore.of)
                 let status = review?.status(of: video) ?? video.status
                 VStack(spacing: 16) {
-                    PlaceholderSign(word: status.title)
+                    PlaceholderSign(status: status)
                         .aspectRatio(video.portrait ? 4 / 5 : 16 / 9, contentMode: .fit)
                         .frame(maxWidth: 300)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

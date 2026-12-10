@@ -531,11 +531,11 @@ struct ClientPage: View {
         .accessibilityIdentifier("kachel-\(video.nr)")
     }
 
-    /// Bild einer Kachel: Platzhalter als gestrichelter Platz mit Status, Querformat in der Hochkant Kachel ganz mit weichem Grund dahinter
+    /// Bild einer Kachel: Platzhalter als dunkle Vorschau mit Status, Querformat in der Hochkant Kachel ganz mit weichem Grund dahinter
     @ViewBuilder
     private func picture(_ video: Video, kind: Kind) -> some View {
         if video.placeholder {
-            PlaceholderSign(word: status(video).title)
+            PlaceholderSign(status: status(video))
         } else if kind == .normal && !video.portrait {
             GeometryReader { g in
                 ZStack {

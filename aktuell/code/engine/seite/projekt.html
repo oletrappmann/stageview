@@ -133,7 +133,7 @@
     box-shadow: 0 0 0 .5px rgba(255,255,255,.06), 0 18px 36px -18px rgba(0,0,0,.8); transition: transform .5s var(--kurve); }
   @media (hover: hover) { .kachel .k-link:hover .bild { transform: translateY(-4px); } }
   .kachel .bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .25s; }
-  .kachel .k-link:hover .bild img { transform: scale(1.035); }
+  .kachel .k-link:hover .bild img:not(.sv-logo) { transform: scale(1.035); }
   .kachel .bewegt { opacity: 0; }
   /* Querformat in der 3:4 Kachel: das ganze Bild, dahinter dasselbe Bild groß und weich (13.11.2026) */
   .kachel .bild.quer img.still, .kachel .bild.quer img.bewegt { object-fit: contain; }
@@ -216,16 +216,23 @@
     .z-liste.cd .zeile > * { grid-area: auto; align-self: center; }
     .z-liste.cd .akt { font-size: 12.5px; }
   }
-  /* Platzhalter (Ole, 10.12.2026): kein Zeichen mehr, ein gestrichelter freier Platz und darin groß der Status (Unbearbeitet, In Bearbeitung).
-     Die Schrift wächst mit der Kachel (cqw). Wo das Bild zu klein für ein Wort ist (Liste, Kalender), bleibt nur der Rahmen */
-  .sv-zeichen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 10%;
-    border: 2px dashed rgba(243,242,238,.26); border-radius: inherit; background: transparent; container-type: inline-size; text-align: center; }
-  .sv-zeichen span { font-size: clamp(15px, 13cqw, 34px); line-height: 1.08; font-weight: 700; letter-spacing: -.02em; color: rgba(243,242,238,.72);
-    text-wrap: balance; overflow-wrap: anywhere; }
-  .bild:has(> .sv-zeichen), .daum:has(> .sv-zeichen), .mini:has(> .sv-zeichen), .o-bild:has(> .sv-zeichen), .p-zeichen { background: transparent !important; box-shadow: none !important; }
-  .daum .sv-zeichen, .termin .mini .sv-zeichen { border-width: 1.5px; padding: 0; }
-  .termin .mini .sv-zeichen { border-width: 1px; }
-  .daum .sv-zeichen span, .termin .mini .sv-zeichen span { display: none; }
+  /* Platzhalter (Ole, 10.12.2026 abends, nach seiner Vorlage „so in der Art, aber im Dark Mode“): dunkle Fläche mit weichem Licht in der Mitte,
+     oben das Stagecraft Logo, in der Mitte ein Ring (dreht sich bei In Bearbeitung, steht bei Unbearbeitet), darunter groß der Status (Ole: der Satz darunter
+     ist unnötig). Alles wächst mit der Kachel (cqw). Kleine Bilder (Liste, Kalender) nur Fläche und Ring */
+  .sv-zeichen { position: absolute; inset: 0; container-type: inline-size; display: flex; align-items: center; justify-content: center; text-align: center;
+    border-radius: inherit; background: radial-gradient(95% 60% at 50% 50%, #2C2C29 0%, #1D1D1B 62%, #161615 100%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.09); }
+  .sv-zeichen img.sv-logo, .kachel .bild .sv-zeichen img.sv-logo, .daum .sv-zeichen img.sv-logo, .termin .mini .sv-zeichen img.sv-logo { position: absolute; inset: 8% auto auto 50%;
+    transform: translateX(-50%); width: 44%; height: auto; object-fit: contain; filter: invert(1); opacity: .78; transition: none; }
+  .sv-mitte { display: flex; flex-direction: column; align-items: center; padding: 0 8%; }
+  .sv-ring { display: block; width: 13cqw; height: 13cqw; max-width: 50px; max-height: 50px; box-sizing: border-box; border-radius: 50%;
+    border: max(2px, 1.1cqw) solid rgba(243,242,238,.14); margin-bottom: 7cqw; }
+  .st-bearbeitung .sv-ring { border-top-color: rgba(243,242,238,.88); border-right-color: rgba(243,242,238,.88); animation: sv-dreh 1.1s linear infinite; }
+  @keyframes sv-dreh { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .st-bearbeitung .sv-ring { animation: none; } }
+  .sv-mitte b { font-size: clamp(15px, 12cqw, 40px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; color: #F3F2EE; text-wrap: balance; }
+  @container (max-width: 150px) { .sv-logo { display: none; } }
+  @container (max-width: 80px) { .sv-mitte b { display: none; } .sv-mitte { padding: 0; } .sv-ring { width: 40cqw; height: 40cqw; margin: 0; border-width: 2px; } }
+  .termin .mini .sv-ring { border-width: 1.5px; }
   /* Kalender (nur Pipeline): Monat mit den Videos am Posting Tag, darunter „Noch ohne Posting Datum“, am Handy eine Tagesliste */
   .kal { background: linear-gradient(180deg, #232321, #1D1D1B); border-radius: 24px; padding: 8px 14px 16px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
@@ -329,11 +336,10 @@
   /* Status Menü an einer Kachel oder Zeile (fest auf dem Bildschirm, damit es nicht abgeschnitten wird) */
   .status-menue.st-menue { position: fixed; top: 0; left: 0; right: auto; width: 290px; z-index: 60; }
   .status-menue .m-kopf { font-size: 12px; font-weight: 600; color: var(--leise); padding: 6px 12px 4px; }
-  /* Platzhalter Seite /<code>/<nr>: kein Player, großer gestrichelter Platz mit Status, Titel, Status, Hinweis */
+  /* Platzhalter Seite /<code>/<nr>: kein Player, große dunkle Vorschau mit Status, Titel, Status, Hinweis */
   .p-buehne { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 560px; margin: 0 auto; padding: 26px 20px 30px; }
   .p-zeichen { position: relative; width: min(232px, 54vw); aspect-ratio: 3 / 4; border-radius: 24px; overflow: hidden;
     box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 30px 60px -24px rgba(0,0,0,.85); }
-  .p-zeichen .sv-zeichen { border-width: 2.5px; }
   .p-buehne h2 { margin: 26px 0 14px; font-size: clamp(24px, 5.4cqw, 34px); line-height: 1.12; letter-spacing: -.03em; font-weight: 650; text-wrap: balance; }
   .p-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
   .p-post { font-size: 14px; color: var(--muted); }
@@ -1456,7 +1462,8 @@
     const m = /(?:^|[\s._-])v(\d{1,2})$/i.exec(String(v.titel || '').trim()); return m ? 'V' + m[1] : ''; };
   const aktualisiertVon = v => { const d = v.aktualisiert ? new Date(v.aktualisiert) : null; return d && !isNaN(d) ? tagText(d) : ''; };
   // StageView Zeichen für Platzhalter (Play Pfeil auf Waldgrün), ohne Nummer und Titel, überall gleich
-  const zeichen = v => `<div class="sv-zeichen"><span>${v ? STATUS[statusVon(v)].t : ''}</span></div>`;
+  const zeichen = v => { const k = v ? statusVon(v) : 'unbearbeitet';
+    return `<div class="sv-zeichen st-${k}"><img class="sv-logo" src="/logo.svg" alt="" aria-hidden="true"><span class="sv-mitte"><i class="sv-ring"></i><b>${STATUS[k].t}</b></span></div>`; };
 
   // ---------- Übersicht
   const querVideo = v => !v.platzhalter && (v.seitenverhaeltnis || .5625) > 1;
