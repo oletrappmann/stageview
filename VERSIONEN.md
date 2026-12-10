@@ -55,3 +55,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-07_0340 | Daten |
 | 2026-12-08_0340 | Daten |
 | 2026-12-09_0340 | Daten, Code |
+| 2026-12-10_0340 | Daten |
