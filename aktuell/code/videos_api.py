@@ -839,6 +839,38 @@ class Fehler(Exception):
         self.code, self.text = code, text
 
 
+# ---------- Wartungsarbeiten (seit 10.12.2026, Ole: „StageView für alle Nutzer außer Ole sperren, nur das Dashboard und die App“)
+# Liegt ~/.hermes/data/stageview/wartung.json da, kommen ins Admin Dashboard und in die App nur die Zugänge aus "erlaubt"
+# (Standard nur Ole, Zugang tess). Alle anderen sehen „Wartungsarbeiten“ (503 mit wartung: true), angemeldete Sitzungen
+# bleiben bestehen und gehen nach der Wartung von selbst weiter. Kundenseiten, Kommentare der Kunden und der Befehl stageview
+# (Team Schlüssel X-Team, TESS, Alfred) laufen weiter. Schalten nur mit `stageview wartung an|aus|status` auf VPS 2.
+WARTUNG_DATEI = DATEN / "wartung.json"
+WARTUNG_TEXT = "Wartungsarbeiten: StageView wird gerade überarbeitet. Gleich geht es weiter."
+_wartung = [0.0, None]
+
+
+def wartung():
+    """Stand der Wartung ({erlaubt, text, seit}) oder None. Liest die Datei höchstens alle 3 Sekunden."""
+    t = time.time()
+    if t - _wartung[0] > 3:
+        try:
+            d = json.loads(WARTUNG_DATEI.read_text(encoding="utf-8")) if WARTUNG_DATEI.exists() else None
+        except Exception:
+            d = {}  # kaputte Datei: lieber gesperrt lassen als offen
+        if isinstance(d, dict):
+            erlaubt = [str(z) for z in d.get("erlaubt") or []] or ["tess"]
+            d = {**d, "erlaubt": erlaubt, "text": str(d.get("text") or WARTUNG_TEXT)[:300]}
+        else:
+            d = None
+        _wartung[:] = [t, d]
+    return _wartung[1]
+
+
+class Wartung(Fehler):
+    def __init__(self, w):
+        super().__init__(503, w["text"])
+
+
 class Api(BaseHTTPRequestHandler):
     server_version = "videos-api"
     sys_version = ""
@@ -890,7 +922,10 @@ class Api(BaseHTTPRequestHandler):
 
     def admin_sitzung(self):
         if not hasattr(self, "_sitzung"):
-            self._sitzung = sitzung_pruefen(self.sitzung_token()) if (self.headers.get("Cookie") or "").find(COOKIE + "=") >= 0 else None
+            wer = sitzung_pruefen(self.sitzung_token()) if (self.headers.get("Cookie") or "").find(COOKIE + "=") >= 0 else None
+            w = wartung() if wer else None
+            self._gesperrt = w if w and wer["zugang"] not in w["erlaubt"] else None  # Wartungsarbeiten (10.12.2026)
+            self._sitzung = None if self._gesperrt else wer
         return self._sitzung
 
     def autor(self):
@@ -917,6 +952,7 @@ class Api(BaseHTTPRequestHandler):
     def verarbeiten(self, methode):
         try:
             self.__dict__.pop("_sitzung", None)  # Sitzung pro Anfrage neu ansehen
+            self.__dict__.pop("_gesperrt", None)
             teile = [t for t in self.path.split("?")[0].split("/") if t]
             if teile[:2] == ["api", "admin"]:
                 return self.admin(methode, teile[2:])
@@ -941,7 +977,7 @@ class Api(BaseHTTPRequestHandler):
                 return self.antwort(200, self.fehler(projekt, ids, self.koerper()))
             raise Fehler(404, "unbekannt")
         except Fehler as f:
-            self.antwort(f.code, {"fehler": f.text})
+            self.antwort(f.code, {"fehler": f.text, **({"wartung": True} if isinstance(f, Wartung) else {})})
         except Exception as e:  # nie Details nach außen
             print("Fehler:", type(e).__name__, e, flush=True)
             self.antwort(500, {"fehler": "intern"})
@@ -966,6 +1002,9 @@ class Api(BaseHTTPRequestHandler):
             zugang, pw = str(d.get("zugang") or ""), str(d.get("passwort") or "")[:200]
             if zugang not in zugaenge():
                 raise Fehler(400, "Diesen Zugang gibt es hier nicht.")
+            w = wartung()
+            if w and zugang not in w["erlaubt"]:  # Wartungsarbeiten: erst gar nicht bei der Brücke anmelden
+                raise Wartung(w)
             if not pw:
                 raise Fehler(400, "Passwort fehlt.")
             geraet = re.sub(r"[^\w .'-]", "", str(d.get("geraet") or "")).removeprefix("Browser").strip()[:20]
@@ -994,6 +1033,8 @@ class Api(BaseHTTPRequestHandler):
                 sitzung_vergessen(token)
             return self.antwort(200, {"ok": True}, {"Set-Cookie": f"{COOKIE}=; Path=/api/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"})
         if not self.ist_team():
+            if getattr(self, "_gesperrt", None):
+                raise Wartung(self._gesperrt)
             raise Fehler(401, "Bitte anmelden")
         if methode == "GET" and rest == ["ich"]:  # „Verwalten“ auf den Kundenseiten zeigt sich nur mit Anmeldung (26.11.2026)
             return self.antwort(200, {"ich": self.admin_sitzung()})
@@ -1036,7 +1077,7 @@ class Api(BaseHTTPRequestHandler):
             return self.antwort(200, drive_ordner(rest[1]))
         if methode == "GET" and rest == ["uebersicht"]:
             ich = self.admin_sitzung()
-            return self.antwort(200, {**uebersicht(), "ich": ich or {"zugang": "team", "name": "Team"}})
+            return self.antwort(200, {**uebersicht(), "ich": ich or {"zugang": "team", "name": "Team"}, "wartung": bool(wartung())})
         if len(rest) >= 2 and rest[0] == "auftrag" and not (AUFTRAG_RE.match(rest[1]) and (DATEN / "auftraege" / f"{rest[1]}.json").exists()):
             raise Fehler(404, "Auftrag unbekannt")
         if methode == "GET" and len(rest) == 2 and rest[0] == "auftrag":

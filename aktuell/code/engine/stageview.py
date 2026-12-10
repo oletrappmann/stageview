@@ -17,6 +17,10 @@ Daten (nur auf VPS 2, ~/.hermes/data/stageview/):
   nummern.json                pro Code: Video → feste Nummer für /<code>/<nr> (wird nie neu vergeben)
 Schlüssel: Mux in ~/.hermes/stageview.env (MUX_TOKEN_ID, MUX_TOKEN_SECRET), Team Schlüssel für Kommentare in
 ~/.hermes/videos-api.env. Google Drive über das Konto des Agents ($HERMES_HOME/google_token.json).
+
+Wartungsarbeiten (seit 10.12.2026): `stageview wartung an|aus|status` sperrt Admin Dashboard und StageView App für alle
+außer Ole (StageView sperren, Wartung, Wartungsmodus, Wartungsseite, gesperrt, nur Ole, wieder freigeben, entsperren).
+Kundenseiten laufen weiter. Datei ~/.hermes/data/stageview/wartung.json, gelesen vom Dienst videos-api.
 """
 import argparse
 import base64
@@ -500,6 +504,39 @@ def kunden_liste():
 
 def kunde_aus_liste(kid):
     return next((k for k in kunden_liste() if k["id"] == kid), None) or fehler(f"Kunde nicht gefunden: {kid} (stageview kunden)")
+
+
+def b_wartung(a):
+    """Wartungsarbeiten (10.12.2026, Ole: „StageView für alle Nutzer außer Ole sperren, Dashboard und App“). Schreibt oder
+    löscht DATEN/wartung.json, der Dienst videos-api liest sie alle 3 Sekunden, kein Neustart nötig."""
+    datei, namen = DATEN / "wartung.json", {"tess": "Ole", "alfred": "Jonas"}
+    if a.was == "an":
+        erlaubt = [z.strip().lower() for z in (a.erlaubt or "tess").split(",") if z.strip()]
+        erlaubt = ["tess" if z == "ole" else "alfred" if z == "jonas" else z for z in erlaubt]
+        d = {"erlaubt": erlaubt, "seit": datetime.now().astimezone().isoformat(timespec="seconds")}
+        if a.text:
+            d["text"] = a.text.strip()[:300]
+        tmp = datei.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(datei)
+        print(f"Wartung an: Admin Dashboard und App nur für {', '.join(namen.get(z, z) for z in erlaubt)}. Kundenseiten laufen weiter.")
+        print("Ausschalten: stageview wartung aus")
+    elif a.was == "aus":
+        if datei.exists():
+            datei.unlink()
+            print("Wartung aus: alle kommen wieder rein (Dashboard und App laden in höchstens 30 Sekunden von selbst neu).")
+        else:
+            print("Wartung war nicht an.")
+    else:
+        try:
+            d = json.loads(datei.read_text(encoding="utf-8")) if datei.exists() else None
+        except Exception:
+            d = {}
+        if d is None:
+            print("Wartung aus: alle kommen rein.")
+        else:
+            erlaubt = d.get("erlaubt") or ["tess"]
+            print(f"Wartung an seit {d.get('seit', '?')}: nur {', '.join(namen.get(z, z) for z in erlaubt)}." + (f" Text: {d['text']}" if d.get("text") else ""))
 
 
 def b_kunden(a):
@@ -2726,6 +2763,10 @@ def main():
     p.set_defaults(f=b_offline)
     p = sub.add_parser("wiederherstellen", help="gelöschten Link aus dem Archiv zurückholen, ohne Angabe die Liste der gelöschten")
     p.add_argument("projekt", nargs="?", help="Code, Link oder Archiv Datei"); p.set_defaults(f=b_wiederherstellen)
+    p = sub.add_parser("wartung", help="Wartungsarbeiten: Admin Dashboard und App nur für Ole (an), wieder für alle (aus), Stand (status)")
+    p.add_argument("was", nargs="?", choices=["an", "aus", "status"], default="status")
+    p.add_argument("--erlaubt", help="wer trotzdem rein darf, Komma getrennt (Standard ole, z.B. ole,jonas)")
+    p.add_argument("--text", help="eigener Text auf der Wartungsseite"); p.set_defaults(f=b_wartung)
     p = sub.add_parser("bauen", help="Seiten neu bauen (alle oder eins)"); p.add_argument("projekt", nargs="?"); p.set_defaults(f=b_bauen)
     p = sub.add_parser("mux", help="alle Videos bei Mux mit Status und Stufe"); p.add_argument("--aufraeumen", action="store_true", help="ältere Fassungen löschen")
     p.add_argument("--ja", action="store_true"); p.set_defaults(f=b_mux)

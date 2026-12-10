@@ -1,5 +1,6 @@
 #!/bin/sh
 # StageView (videos.stagecraft.media), Quelle: Stagecraft OS, Skill stagecraft-stageview, eingespielt mit engine/installieren.sh
+# Befehle: neu, dazu, liste, neueste, kommentare, status, freigabe, bauen … und wartung an|aus|status = StageView Wartungsarbeiten (StageView sperren, Wartungsmodus, Admin Dashboard und StageView App nur für Ole, wieder freigeben). Nicht die Server Wartung von VPS 1.
 exec /home/hermes/.local/bin/hermes-python -I -c "
 import os, sys, runpy
 os.environ.pop(\"PYTHONHOME\", None); os.environ.pop(\"PYTHONPATH\", None); os.environ.pop(\"VIRTUAL_ENV\", None)

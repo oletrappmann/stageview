@@ -290,6 +290,15 @@
   .anmelde-fehler { min-height: 20px; margin: 10px 2px 0; font-size: 13.5px; color: var(--text); }
   .anmelde-fehler:not(:empty)::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C4855A; margin-right: 8px; vertical-align: 1px; }
   .anmelde-karte.wackelt { animation: wackeln .38s; }
+  /* Wartungsarbeiten (10.12.2026, `stageview wartung an`): nur Ole kommt rein, alle anderen sehen diese Karte, die Seite fragt alle 30 s nach */
+  .wartung-symbol { width: 64px; height: 64px; margin: 0 auto 22px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: #D9C3A5; }
+  .wartung-symbol svg { width: 28px; height: 28px; display: block; }
+  #wartung h1 { margin-bottom: 14px; }
+  .wartung-text { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 0 auto 28px; max-width: 320px; }
+  .wartung-anders { font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; -webkit-user-select: none; user-select: none; }
+  .wartung-anders:hover { color: var(--text); }
+  .admin-marke.wartung-an { background: #C4855A; }
+  .sl-logo:has(.wartung-an:not([hidden])) .admin-marke:not(.wartung-an) { display: none; }  /* „Wartung“ statt „Admin“, beides passt nicht in die Leiste */
   @keyframes wackeln { 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
   /* Konto oben rechts: Bild der angemeldeten Person, Menü mit Abmelden */
   .konto-knopf { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--panel-2); flex: none; transition: box-shadow .2s; }
@@ -591,10 +600,20 @@
     </form>
   </section>
 
+  <!-- ================= Wartungsarbeiten (10.12.2026): `stageview wartung an`, ins Dashboard kommt dann nur Ole -->
+  <section class="anmeldung" id="wartung" hidden>
+    <div class="anmelde-karte">
+      <div class="wartung-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+      <h1>Wartungsarbeiten</h1>
+      <p class="wartung-text" id="wartung-text">StageView wird gerade überarbeitet. Gleich geht es weiter.</p>
+      <button type="button" class="wartung-anders" data-abmelden>Mit anderem Konto anmelden</button>
+    </div>
+  </section>
+
   <!-- ================= Dashboard (Aufbau B): Seitenleiste mit Menü, Kunden und Konto, daneben die Liste -->
   <div class="rahmen" id="dashboard" hidden>
     <aside class="seitenleiste" aria-label="Menü">
-      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span></div>
+      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span><span class="admin-marke wartung-an" id="wartung-an" title="Wartungsarbeiten: nur du kommst gerade rein" hidden>Wartung</span></div>
       <button type="button" class="neu-gross" data-neu data-i="plus">Neuer Link</button>
       <nav class="sl-gruppe" id="sl-ansichten" aria-label="Ansichten"></nav>
       <div class="sl-gruppe" id="sl-kunden" role="group" aria-label="Kunden"></div>
@@ -736,12 +755,14 @@
 
   // Anmeldung über die Brücke der TESS App, danach steckt die Sitzung in einem HttpOnly Cookie (das Skript sieht sie nie)
   class NichtAngemeldet extends Error {}
+  class Wartung extends Error {}  // Wartungsarbeiten (10.12.2026): der Server lässt gerade nur Ole rein
   async function api(pfad, opt = {}) {
     const kopf = {};
     if (opt.body) kopf['Content-Type'] = 'application/json';
     const r = await fetch('/api/admin/' + pfad, { method: opt.method || 'GET', headers: kopf, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store', credentials: 'same-origin' });
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) throw new NichtAngemeldet();
+    if (r.status === 503 && d.wartung) throw new Wartung(d.fehler);
     if (!r.ok) throw new Error(d.fehler || 'Das hat nicht geklappt');
     return d;
   }
@@ -820,23 +841,28 @@
     try {
       D = await api('uebersicht');
       freigabeDrueber();
-      zeigen('dashboard'); zeichnen(); kontoZeichnen();
+      zeigen('dashboard'); zeichnen(); kontoZeichnen(); $('wartung-an').hidden = !D.wartung;
       if (OFFEN && $('projekt-dialog').open && !dialogBeschaeftigt()) projektZeichnen();
       // „Im Dashboard öffnen“ von einer Kundenseite (26.11.2026): /admin#link=<code> öffnet gleich das Fenster dieses Links
       const ziel = location.hash.match(/^#link=([a-z0-9]{6})$/);
       if (ziel) { history.replaceState(null, '', location.pathname); const p = D.projekte.find(x => x.code === ziel[1]); if (p) projektAuf(p.schluessel); }
     } catch (e) {
       if (e instanceof NichtAngemeldet) { D = null; return zeigen('anmeldung'); }
-      if (!still) toast(e.message || 'Keine Verbindung', true);
+      if (e instanceof Wartung) { D = null; wartungZeigen(e.message); }  // weiter alle 30 s nachfragen, danach geht es von selbst weiter
+      else if (!still) toast(e.message || 'Keine Verbindung', true);
     }
     // Läuft ein Auftrag, alle 4 s nachsehen, sonst alle 30 s (nur wenn die Seite sichtbar ist)
     const laeuft = D && D.auftraege.some(a => a.laeuft);
     ladeUhr = setTimeout(() => { if (!document.hidden) laden(true); }, laeuft ? 4000 : 30000);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && D) laden(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (D || !$('wartung').hidden)) laden(true); });
+  function wartungZeigen(text) {
+    $('wartung-text').textContent = String(text || '').replace(/^Wartungsarbeiten:\s*/, '') || 'StageView wird gerade überarbeitet. Gleich geht es weiter.';
+    zeigen('wartung');
+  }
 
   function zeigen(was) {
-    $('anmeldung').hidden = was !== 'anmeldung'; $('dashboard').hidden = was !== 'dashboard';
+    $('anmeldung').hidden = was !== 'anmeldung'; $('dashboard').hidden = was !== 'dashboard'; $('wartung').hidden = was !== 'wartung';
     $('kopf-knoepfe').hidden = was !== 'dashboard'; $('fuss-global').hidden = was === 'dashboard';
     $('app').classList.toggle('im-dashboard', was === 'dashboard');
     if (was === 'anmeldung') { const z = lies('sc-admin-zugang'); if (z) zugangWaehlen(z); }
@@ -927,6 +953,7 @@
       catch { throw new Error('Keine Verbindung, bitte nochmal versuchen.'); }
       const d = await r.json().catch(() => ({}));
       if (r.status === 401) throw new Error('Passwort falsch.');
+      if (r.status === 503 && d.wartung) { feld.value = ''; return wartungZeigen(d.fehler); }
       if (!r.ok) throw new Error(d.fehler || `Der Server antwortet nicht (Fehler ${r.status}).`);
       merke('sc-admin-zugang', WAHL); feld.value = '';
       await laden();
