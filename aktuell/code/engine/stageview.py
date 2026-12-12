@@ -1043,8 +1043,27 @@ def status_von(d, v):
 # ---------------------------------------------------------------- Karten für die TESS App (seit 16.11.2026)
 # Ole: eigene Karten für StageView Anfragen bei TESS und Alfred. Mit --karte gibt stageview den fertigen ```karte Block aus,
 # der Agent übernimmt ihn unverändert. So stimmen Vorschaubilder, Zahlen und Links immer (Aussehen: TESS_APP StageViewCards.swift)
+def karte_ausgeben(daten) -> str:
+    """Kartenblock für die TESS App (12.12.2026, Ole: „Custom UI Elemente … brauchen extrem lange, um gebaut zu werden“).
+    Große Karten (ab 400 Zeichen) liegen unter ~/.hermes/data/karten, ausgegeben wird nur die Kennung: der Agent schreibt den
+    Block sonst Zeichen für Zeichen ab (39 Videos: 56 s), die Brücke der TESS App setzt die ganze Karte wieder ein. Darüber steht
+    der Inhalt zum Lesen, damit der Agent weiß, was drin ist."""
+    text = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
+    if len(text) >= 400:
+        try:
+            ordner = Path.home() / ".hermes" / "data" / "karten"
+            ordner.mkdir(parents=True, exist_ok=True)
+            kennung = "k" + hashlib.sha256(text.encode()).hexdigest()[:12]
+            (ordner / f"{kennung}.json").write_text(text)
+            return ("Inhalt der Karte, nur zum Lesen: " + text + "\nIn die Antwort gehört nur dieser kurze Kartenblock, genau so:\n"
+                    "```karte\n" + json.dumps({"ref": kennung}) + "\n```")
+        except OSError:
+            pass
+    return "```karte\n" + text + "\n```"
+
+
 def karte_drucken(daten):
-    print("```karte\n" + json.dumps(daten, ensure_ascii=False, separators=(",", ":")) + "\n```")
+    print(karte_ausgeben(daten))
 
 
 def mux_bild(v, breite, hoehe):
