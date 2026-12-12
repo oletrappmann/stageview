@@ -121,8 +121,10 @@ enum ReviewStatus: String, CaseIterable, Identifiable {
         case .online: "checkmark.circle.fill"
         }
     }
-    /// Sortierung „Status“: Online zuerst, Unbearbeitet am Ende (wie im Web)
+    /// Sortierung „Status“ (Ole, 12.12.2026, Standard im Pipeline Link): der geringste Status vorn, also Zur Freigabe, dann Online.
+    /// Unbearbeitet und In Bearbeitung stehen immer ganz unten, auch umgekehrt sortiert (wie im Web)
     var rank: Int { ReviewStatus.allCases.firstIndex(of: self) ?? 0 }
+    var inProgress: Bool { self == .unedited || self == .editing }
 }
 
 /// Art eines Links (seit 10.12.2026): Pipeline Link mit Platzhaltern, Status und Posting Datum, oder Galerie Link nur mit fertigen
@@ -374,15 +376,22 @@ struct Project: Decodable, Identifiable, Hashable {
     var driveNote: String?
     /// Pipeline oder Galerie (seit 10.12.2026), fehlt die Art, ist es eine Galerie
     var kind: LinkKind = .gallery
+    /// Online aus Metricool (seit 12.12.2026): Schalter pro Pipeline Link, stündlich von 8 bis 22 Uhr setzt der Server gepostete
+    /// Videos auf Online und übernimmt das Posting Datum. Ruht ein Link von selbst (fertig, alt, lange nichts), steht hier seit wann und warum
+    var onlineAuto = false
+    var onlineRest: OnlineRest?
+    /// Wann zuletzt geprüft wurde (2026-12-12T15:45)
+    var onlineCheckedAt: String?
 
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
         case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, gruppen, dreh, angelegt, stand, letzte, videos, wartend, kommentare
-        case drive_weg, drive_hinweis, art
+        case drive_weg, drive_hinweis, art, online_auto, online_ruht, online_check
     }
 
     private struct Gone: Decodable { var titel: String? }
+    private struct Check: Decodable { var am: String? }
 
     init(key: String, code: String?, title: String, customer: String, company: String = "", videos: [Video], openComments: [OpenComment] = [],
          lastActivity: String? = nil, created: String? = nil, waiting: Int = 0, kind: LinkKind = .gallery) {
@@ -413,6 +422,23 @@ struct Project: Decodable, Identifiable, Hashable {
         driveGone = c.lenient(.drive_weg, [Lenient<Gone>]()).compactMap { $0.value?.titel }.filter { !$0.isEmpty }
         driveNote = c.lenient(.drive_hinweis)
         kind = (c.lenient(.art) as String?) == "pipeline" ? .pipeline : .gallery
+        onlineAuto = c.lenient(.online_auto, false)
+        onlineRest = c.lenient(.online_ruht)
+        onlineCheckedAt = (c.lenient(.online_check) as Check?)?.am
+    }
+
+    /// Erklärung unter dem Schalter, wie im Dashboard (onlineText in admin.html)
+    var onlineText: String {
+        if !onlineAuto, let rest = onlineRest {
+            return "Ruht seit \(rest.shortDay) (\(rest.reason)). Einschalten prüft wieder stündlich."
+        }
+        if !onlineAuto { return "Aus. „Jetzt prüfen“ geht trotzdem." }
+        var text = "Setzt gepostete Videos auf Online und übernimmt das Posting Datum aus Metricool, stündlich von 8 bis 22 Uhr. Fertige Links ruhen von selbst."
+        if let am = onlineCheckedAt, am.count >= 16 {
+            let a = Array(am)
+            text += " Zuletzt \(String(a[8...9])).\(String(a[5...6])). \(String(a[11...15])) Uhr."
+        }
+        return text
     }
 
     var customerName: String { customer.isEmpty ? "Ohne Kunde" : customer }
@@ -452,6 +478,46 @@ struct Project: Decodable, Identifiable, Hashable {
             : [real > 0 ? Plural.count(real, "Video", "Videos") : "", ph > 0 ? Plural.count(ph, "Platzhalter", "Platzhalter") : ""]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         return [customerName, company, count].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// Warum ein Link nicht mehr stündlich in Metricool nachsieht (online_ruht: {seit, grund})
+struct OnlineRest: Decodable, Hashable {
+    var since: String
+    var reason: String
+    enum CodingKeys: String, CodingKey { case seit, grund }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        since = c.lenient(.seit, "")
+        reason = c.lenient(.grund, "")
+    }
+    /// 12.12.
+    var shortDay: String {
+        let a = Array(since)
+        return a.count >= 10 ? "\(String(a[8...9])).\(String(a[5...6]))." : since
+    }
+}
+
+/// Antwort von „Online prüfen“ (POST admin/projekt/<code>/online)
+struct OnlineResult: Decodable {
+    struct Item: Decodable { var titel: String? }
+    var set: Int
+    var posting: Int
+    var missing: [String]
+    enum CodingKeys: String, CodingKey { case gesetzt, posting, offen }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        set = c.lenient(.gesetzt, [Lenient<Item>]()).count
+        posting = c.lenient(.posting, [Lenient<Item>]()).count
+        missing = c.lenient(.offen, [Lenient<Item>]()).compactMap { $0.value?.titel }
+    }
+    /// Satz wie der Hinweis im Dashboard
+    var summary: String {
+        var parts: [String] = []
+        if set > 0 { parts.append(Plural.count(set, "Video jetzt online", "Videos jetzt online")) }
+        if posting > 0 { parts.append(Plural.count(posting, "Posting Datum übernommen", "Posting Daten übernommen")) }
+        if !missing.isEmpty { parts.append("nicht rausgegangen: " + missing.map { "„\($0)“" }.joined(separator: ", ")) }
+        return parts.isEmpty ? "Alles aktuell, nichts Neues in Metricool" : parts.joined(separator: " · ")
     }
 }
 

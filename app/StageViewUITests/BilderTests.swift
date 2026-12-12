@@ -471,6 +471,41 @@ final class BilderTests: XCTestCase {
 
     /// Pipeline Link und Galerie Link in der App (10.12.2026): Kundenansicht Liste, Raster, Kalender, Verwalten mit Platzhaltern,
     /// Art Schalter, Platzhalter Fenster, Posting Datum, Neuer Link als Pipeline
+    /// Sortierrichtung mit zwei Pfeilen und Online aus Metricool (12.12.2026)
+    func testOnline() {
+        var a = app("kundenansicht:8jberw")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["ansicht-liste"].firstMatch.tap()
+        bild("o01-kunde-sortierung", warten: 1.2)
+        a.buttons["richtung-auf"].firstMatch.tap()
+        bild("o02-kunde-umgekehrt", warten: 1.2)
+        a.terminate()
+
+        a = XCUIApplication()
+        a.launchEnvironment["SV_DEMO"] = "kundenansicht:8jberw"
+        a.launchEnvironment["SV_DEMO_DATEI"] = daten
+        a.launchArguments += ["-sv.kunde.sortierung.2", "neu", "-sv.kunde.richtung.auf", "YES"]
+        a.launch()
+        bild("o03-kunde-lang", warten: 3)
+        a.terminate()
+
+        a = app("projekt:8jberw")
+        bild("o04-verwalten", warten: 3)
+        a.swipeUp()
+        bild("o05-verwalten-videos", warten: 1.2)
+        a.buttons["online-pruefen"].firstMatch.tap()
+        bild("o06-pruefen-laeuft", warten: 0.3)
+        bild("o07-pruefen-fertig", warten: 1.5)
+        a.terminate()
+
+        a = app("bearbeiten:8jberw")
+        bild("o08-einstellungen", warten: 3)
+        let schalter = a.switches["online-schalter"].firstMatch
+        schalter.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        bild("o09-einstellungen-aus", warten: 1.5)
+        a.terminate()
+    }
+
     func testPipeline() {
         var a = app("kundenansicht:8jberw")
         Thread.sleep(forTimeInterval: 3)
