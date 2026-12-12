@@ -166,10 +166,33 @@ extension PostingDay {
     }
 }
 
+/// „Posting Mo 14.12. · 17:00“ unter Kacheln und Zeilen der Kundenansicht, mit grünem Kalender Haken, wenn der Termin aus
+/// Metricool kommt (wie im Web .geplant)
+struct PostingLine: View {
+    let posting: String?
+    var planned = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(PostingDay.long(posting).map { "Posting " + $0 } ?? "Posting noch offen").lineLimit(1)
+            if planned {
+                Image(systemName: "calendar.badge.checkmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.approved)
+                    .accessibilityLabel("In Metricool geplant")
+            }
+        }
+        .font(.system(size: 12.5))
+        .foregroundStyle(posting == nil ? Palette.faint : Palette.muted)
+    }
+}
+
 /// Posting Datum als kleine Kapsel (nur Pipeline Links). Tipp öffnet das Fenster zum Ändern
 struct PostingChip: View {
     let posting: String?
     var compact = false
+    /// In Metricool geplant: Kalender mit Haken in Grün (seit 12.12.2026 abends)
+    var planned = false
     let action: () -> Void
 
     var body: some View {
@@ -178,7 +201,8 @@ struct PostingChip: View {
             action()
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                Image(systemName: planned ? "calendar.badge.checkmark" : "calendar").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(planned ? Palette.approved : (posting == nil ? Palette.faint : Palette.muted))
                 Text(PostingDay.long(posting).map { compact ? $0 : "Posting " + $0 } ?? (compact ? "Posting offen" : "Posting noch offen"))
                     .lineLimit(1)
             }
@@ -190,7 +214,7 @@ struct PostingChip: View {
             .fixedSize()
         }
         .buttonStyle(PressStyle(scale: 0.94))
-        .accessibilityLabel(posting == nil ? "Posting Datum setzen" : "Posting \(PostingDay.long(posting) ?? ""), ändern")
+        .accessibilityLabel(posting == nil ? "Posting Datum setzen" : "Posting \(PostingDay.long(posting) ?? "")\(planned ? ", in Metricool geplant" : ""), ändern")
         .accessibilityIdentifier("posting-knopf")
     }
 }
@@ -455,7 +479,7 @@ struct PlaceholderSheet: View {
                     }
                     HStack(spacing: 8) {
                         StatusPill(status: status) { choosingStatus = video }
-                        PostingChip(posting: video.posting) { posting = store.ref(project, video) }
+                        PostingChip(posting: video.posting, planned: video.showsPlanned(status)) { posting = store.ref(project, video) }
                     }
                     Text([.pending, .online].contains(status)
                          ? "Das Video ist hier noch nicht hochgeladen. Sobald es da ist, kann der Kunde es ansehen."

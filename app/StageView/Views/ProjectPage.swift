@@ -817,11 +817,12 @@ struct ProjectPage: View {
                     // Status und Posting Datum nur im Pipeline Link, unter dem Titel, damit er Platz hat (wie Status Menü und Chip im
                     // Dashboard). Tipp auf die Zeile spielt weiter das Video
                     if project.isPipeline {
+                        let st = project.code.map { ReviewStore.of($0).status(of: video) } ?? video.status
                         HStack(spacing: 6) {
-                            StatusPill(status: project.code.map { ReviewStore.of($0).status(of: video) } ?? video.status) {
+                            StatusPill(status: st) {
                                 choosingStatus = video
                             }
-                            PostingChip(posting: video.posting, compact: true) { postingFor = store.ref(project, video) }
+                            PostingChip(posting: video.posting, compact: true, planned: video.showsPlanned(st)) { postingFor = store.ref(project, video) }
                         }
                         .padding(.top, 3)
                     }
@@ -859,7 +860,7 @@ struct ProjectPage: View {
             }
             if project.isPipeline {
                 Button { postingFor = store.ref(project, video) } label: {
-                    Label { Text("Posting Datum"); Text(PostingDay.long(video.posting) ?? "noch offen") } icon: { Image(systemName: "calendar") }
+                    Label { Text("Posting Datum"); Text((PostingDay.long(video.posting) ?? "noch offen") + (video.showsPlanned(video.status) ? " · in Metricool geplant" : "")) } icon: { Image(systemName: "calendar") }
                 }
             }
             if let link = project.videoLink(video), !video.placeholder {

@@ -597,10 +597,7 @@ struct ClientPage: View {
                         Haptics.select()
                         postingFor = store.ref(project, video)
                     } label: {
-                        Text(PostingDay.long(video.posting).map { "Posting " + $0 } ?? "Posting noch offen")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(video.posting == nil ? Palette.faint : Palette.muted)
-                            .lineLimit(1)
+                        PostingLine(posting: video.posting, planned: video.showsPlanned(status(video)))
                             .padding(.leading, 3)
                     }
                     .buttonStyle(.plain)
@@ -655,7 +652,7 @@ struct ClientPage: View {
         }
         if project.isPipeline {
             Button { postingFor = store.ref(project, video) } label: {
-                Label { Text("Posting Datum"); Text(PostingDay.long(video.posting) ?? "noch offen") } icon: { Image(systemName: "calendar") }
+                Label { Text("Posting Datum"); Text((PostingDay.long(video.posting) ?? "noch offen") + (video.showsPlanned(status(video)) ? " · in Metricool geplant" : "")) } icon: { Image(systemName: "calendar") }
             }
         }
         StatusMenuItems(project: project, video: video)
@@ -714,10 +711,7 @@ struct ClientPage: View {
                             Haptics.select()
                             postingFor = store.ref(project, video)
                         } label: {
-                            Text(PostingDay.long(video.posting).map { "Posting " + $0 } ?? "Posting noch offen")
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(video.posting == nil ? Palette.faint : Palette.muted)
-                                .lineLimit(1)
+                            PostingLine(posting: video.posting, planned: video.showsPlanned(status(video)))
                         }
                         .buttonStyle(.plain)
                     }
