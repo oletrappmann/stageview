@@ -467,6 +467,7 @@
   .po:hover { background: rgba(255,255,255,.09); }
   .po svg { color: var(--muted); }
   .po.offen { color: var(--leise); font-weight: 500; }
+  .po.geplant svg { color: #93AA98; }
   .po input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: 0; padding: 0; margin: 0; cursor: pointer; color-scheme: dark; font-size: 16px; }
   .po.mit-weg { padding-right: 3px; }
   .po-weg { position: relative; z-index: 2; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); --s: 14px; margin-left: 1px; }
@@ -1407,7 +1408,8 @@
     const statusKnopf = v => { const s = STATUS[statusVon(v)];
       return p.code ? `<button type="button" class="st" style="--c:${s.c}" data-status-menue="${v.nr}" aria-haspopup="menu" aria-label="Status von Video ${v.nr}: ${s.t}"><i class="punkt"></i>${s.t}${icon('chevron-down')}</button>`
         : `<span class="st" style="--c:${s.c}"><i class="punkt"></i>${s.t}</span>`; };
-    const postingChip = v => p.code ? `<label class="po${v.posting ? ' mit-weg' : ' offen'}" title="Posting Datum">${icon('kal')}<span>${v.posting ? esc(postingText(v.posting)) : 'Posting offen'}</span><input type="date" value="${esc(String(v.posting || '').slice(0, 10))}" data-posting="${v.nr}" aria-label="Posting Datum von Video ${v.nr}">${v.posting ? `<button type="button" class="po-weg" data-posting-weg="${v.nr}" title="Posting Datum entfernen" aria-label="Posting Datum von Video ${v.nr} entfernen">${icon('x-mark')}</button>` : ''}</label>` : '';
+    const geplant = v => v.posting_geplant && v.posting && v.status !== 'online';  // Datum aus einem Plan in Metricool (seit 12.12.2026 abends)
+    const postingChip = v => p.code ? `<label class="po${v.posting ? ' mit-weg' : ' offen'}${geplant(v) ? ' geplant' : ''}" title="${geplant(v) ? 'In Metricool geplant, das Datum kommt von dort' : 'Posting Datum'}">${icon('kal')}<span>${v.posting ? esc(postingText(v.posting)) + (geplant(v) ? ' · Metricool' : '') : 'Posting offen'}</span><input type="date" value="${esc(String(v.posting || '').slice(0, 10))}" data-posting="${v.nr}" aria-label="Posting Datum von Video ${v.nr}">${v.posting ? `<button type="button" class="po-weg" data-posting-weg="${v.nr}" title="Posting Datum entfernen" aria-label="Posting Datum von Video ${v.nr} entfernen">${icon('x-mark')}</button>` : ''}</label>` : '';
     const vZeile = v => {
       const meta = [v.platzhalter ? 'Platzhalter' : zeit(v.dauer), v.versionen ? 'V' + (v.version || 1) : '', v.offen ? `<span class="offen">${mehrzahl(v.offen, 'offener Kommentar', 'offene Kommentare')}</span>` : ''].filter(Boolean).join(' · ');
       return `<li class="v-zeile${mitKat ? ' mit-griff' : ''}${v.neu ? ' neu' : ''}" data-nr="${v.nr}">

@@ -1,6 +1,6 @@
 #!/bin/sh
 # StageView (videos.stagecraft.media), Quelle: Stagecraft OS, Skill stagecraft-stageview, eingespielt mit engine/installieren.sh
-# Befehle: neu, dazu, liste, neueste, kommentare, status, freigabe, bauen … und wartung an|aus|status = StageView Wartungsarbeiten (StageView sperren, Wartungsmodus, Admin Dashboard und StageView App nur für Ole, wieder freigeben). Nicht die Server Wartung von VPS 1. online-check = Online aus Metricool (gepostete Videos auf Online setzen, Status online prüfen, Posting Datum aus Metricool, nur Pipeline Links, Schalter projekt --online-auto an|aus).
+# Befehle: neu (--art galerie|pipeline, --platzhalter), dazu, liste, neueste, zeigen, kommentare, status, freigabe CODE NR unbearbeitet|bearbeitung|freigabe|online (Status setzen), platzhalter (Pipeline Link, Platzhalter dazu), posting CODE NR DATUM|weg (Posting Datum), version CODE NR --quelle (neue Version V2, V3), projekt CODE --art pipeline|galerie (Pipeline Link, Galerie Link), kategorien, drive-abgleich, bauen … und wartung an|aus|status = StageView Wartungsarbeiten (StageView sperren, Wartungsmodus, Admin Dashboard und StageView App nur für Ole, wieder freigeben). Nicht die Server Wartung von VPS 1. online-check = Online aus Metricool (gepostete Videos auf Online setzen, Status online prüfen, Posting Datum aus Metricool, nur Pipeline Links, Schalter projekt --online-auto an|aus).
 exec /home/hermes/.local/bin/hermes-python -I -c "
 import os, sys, runpy
 os.environ.pop(\"PYTHONHOME\", None); os.environ.pop(\"PYTHONPATH\", None); os.environ.pop(\"VIRTUAL_ENV\", None)

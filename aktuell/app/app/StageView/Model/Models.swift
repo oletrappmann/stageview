@@ -249,10 +249,16 @@ struct Video: Decodable, Identifiable, Hashable {
     var version: Int?
     /// Wie viele frühere Versionen es gibt (die Liste selbst steht in der öffentlichen projekt.json)
     var olderVersions = 0
+    /// Posting Datum kommt aus einem Plan in Metricool (seit 12.12.2026 abends, posting_geplant)
+    var planned = false
 
     enum CodingKeys: String, CodingKey {
         case nr, id, titel, playback_id, dauer, seitenverhaeltnis, posting, format, status, offen, kommentare, fps, gruppe, platzhalter, version, versionen
+        case posting_geplant
     }
+
+    /// Zeichen „In Metricool geplant“ am Datum: nur solange das Video nicht online ist (wie im Web)
+    func showsPlanned(_ status: ReviewStatus) -> Bool { planned && posting != nil && status != .online }
 
     init(nr: Int, id: String, title: String, playbackID: String?, duration: Double, aspect: Double, posting: String? = nil,
          format: String? = nil, status: ReviewStatus = .pending, open: Int = 0, comments: Int = 0, placeholder: Bool = false, version: Int? = nil) {
@@ -271,6 +277,7 @@ struct Video: Decodable, Identifiable, Hashable {
         let ar = c.number(.seitenverhaeltnis) ?? 0.5625
         aspect = ar > 0.1 && ar < 10 ? ar : 0.5625
         posting = (c.lenient(.posting) as String?).flatMap { $0.isEmpty ? nil : $0 }
+        planned = c.lenient(.posting_geplant, false)
         format = c.lenient(.format)
         placeholder = c.lenient(.platzhalter, false)
         status = ReviewStatus(c.lenient(.status), placeholder: placeholder)

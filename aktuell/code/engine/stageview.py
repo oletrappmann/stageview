@@ -945,6 +945,7 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
         vergeben.add(s)
         eintraege.append({"id": schl, "nr": feste[schl], "slug": s, "titel": v.get("titel") or "Video",
                           "format": v.get("format", ""), "posting": v.get("posting"), **daten,
+                          **({"posting_geplant": True} if v.get("posting_metricool") and v.get("posting") else {}),
                           **({"gruppe": v["gruppe"]} if v.get("gruppe") else {})})
     schreiben_json(DATEN / "nummern.json", nummern)
     if groessen_neu:
@@ -1069,6 +1070,11 @@ def stand_von(code):
         return {"kommentare": [], "status": {}}
 
 
+# Höchstens so viele Videos in der Karte (12.12.2026): der Agent schreibt den Kartenblock Zeichen für Zeichen ab, bei 39 Videos
+# (13.000 Zeichen) brauchte TESS Schnell 56 s und die App zeigte so lange nur das erste Wort. Alles Weitere öffnet der Link.
+KARTE_VIDEOS = 8
+
+
 def link_karte(p, code, mit_videos):
     """Eintrag für die stageview Karte und, falls gewünscht, die Videos darunter."""
     vids = lesen_json(WEB / code / "projekt.json", {}).get("videos", []) if code else []
@@ -1082,10 +1088,17 @@ def link_karte(p, code, mit_videos):
     bilder = [mux_bild(v, 180, 320) for v in vids[:4]] if hoch and len(vids) > 1 else [mux_bild(vids[0], 640, 360)] if vids else []
     eintrag = {"titel": p.get("titel") or "", "kunde": p.get("kunde") or "", "link": f"{BASIS_URL}/{code}", "bilder": bilder,
                "format": "hoch" if hoch else "quer", "videos": len(vids), "freigegeben": werte.count("online"),
-               "aenderung": werte.count("bearbeitung"), "offen": sum(offen.values()), "datum": kurzdatum(p.get("angelegt"))}
+               "aenderung": werte.count("bearbeitung"), "offen": sum(offen.values()), "datum": kurzdatum(p.get("angelegt")),
+               # seit 12.12.2026 (TESS App ab Version 36): Art und die vier Stufen, freigegeben/aenderung bleiben für ältere Apps
+               "linkart": "pipeline" if p.get("art") == "pipeline" else "galerie",
+               "stufen": {k: werte.count(k) for k in STATUS}}
     videos = [{"nr": v["nr"], "titel": v["titel"], "link": f"{BASIS_URL}/{code}/{v['nr']}",
                "bild": mux_bild(v, 90, 160) if ist_hoch(v) else mux_bild(v, 160, 90), "format": "hoch" if ist_hoch(v) else "quer",
-               "status": w, "offen": offen.get(v["id"], 0)} for v, w in zip(vids, werte)] if mit_videos and len(vids) > 1 else []
+               "status": w, "offen": offen.get(v["id"], 0),
+               **({"platzhalter": True} if v.get("platzhalter") else {}), **({"posting": v["posting"]} if v.get("posting") else {})}
+              for v, w in zip(vids, werte)][:KARTE_VIDEOS] if mit_videos and len(vids) > 1 else []
+    if len(videos) < len(vids) and videos:
+        eintrag["weitere"] = len(vids) - len(videos)
     return eintrag, videos
 
 
@@ -1407,6 +1420,15 @@ def kontext_text(code, v, ordner, ana, tr, kommentare):
 
 
 # ---------------------------------------------------------------- Befehle
+def art_text(p):
+    """Art des Links für TESS, Alfred und Claude (12.12.2026, Ole: „dass TESS und Alfred … alles einsehen“)."""
+    if p.get("art") != "pipeline":
+        return "Galerie Link"
+    if p.get("online_auto") is False:
+        return "Pipeline Link · Online aus Metricool " + ("ruht" if p.get("online_ruht") else "aus")
+    return "Pipeline Link · Online aus Metricool an"
+
+
 def b_liste(a):
     """Alle Links, das neueste zuerst. --kunde Justus nur seine, --neueste 1 nur der letzte, --videos mit jedem Video Link und Drive Datei
     (16.11.2026, Ole: TESS und Alfred sollen auf „den neuesten Link“ oder „alle Links von Justus“ sofort antworten können)."""
@@ -1431,7 +1453,7 @@ def b_liste(a):
         code = codes.get(s, "")
         datum = (p.get("angelegt") or "")[:10]
         datum = f", angelegt {datum[8:10]}.{datum[5:7]}.{datum[:4]}" if datum else ""
-        print(f"{code or '------'}  {BASIS_URL}/{code}  {p.get('titel')} · {p.get('kunde')}  ({len(p.get('videos', []))} {'Video' if len(p.get('videos', [])) == 1 else 'Videos'}{datum})  [{s}]")
+        print(f"{code or '------'}  {BASIS_URL}/{code}  {p.get('titel')} · {p.get('kunde')}  ({len(p.get('videos', []))} {'Video' if len(p.get('videos', [])) == 1 else 'Videos'}{datum}, {'Pipeline' if p.get('art') == 'pipeline' else 'Galerie'})  [{s}]")
         if a.videos and code:
             for v in lesen_json(WEB / code / "projekt.json", {}).get("videos", []):
                 print(f"     {v['nr']:>3}  {BASIS_URL}/{code}/{v['nr']}  {v['titel']}" + (f"  [{v['gruppe']}]" if v.get("gruppe") else "")
@@ -1444,7 +1466,7 @@ def b_zeigen(a):
     code = code_fuer(s, False)
     pj = lesen_json(WEB / code / "projekt.json", {}) if code else {}
     nr = {v["id"]: v["nr"] for v in pj.get("videos", [])}
-    print(f"{p.get('titel')} · {p.get('kunde')} {('· ' + p['firma']) if p.get('firma') else ''}\nLink: {BASIS_URL}/{code}\nSchlüssel: {s}")
+    print(f"{p.get('titel')} · {p.get('kunde')} {('· ' + p['firma']) if p.get('firma') else ''}\nLink: {BASIS_URL}/{code}\nSchlüssel: {s}\nArt: {art_text(p)}")
     for v in p.get("videos", []):
         k = v.get("drive") or v.get("id") or v.get("playback_id")
         art = "Platzhalter  " if v.get("platzhalter") else f"V{versionen_kette(v)[1]}  " if v.get("drive") else ""
@@ -2717,6 +2739,7 @@ def b_posting(a):
                     v["posting"] = wert
                 else:
                     v.pop("posting", None)
+                v.pop("posting_metricool", None)
         schreiben_json(projekt_datei(s), p)
         melden(bauen(s))
     print(f"{ziel['titel']}: Posting {wert[8:10] + '.' + wert[5:7] + '.' + wert[:4] + ('' if wert.endswith('T00:00') else ' ' + wert[11:]) if wert else 'entfernt'}")
@@ -2950,7 +2973,7 @@ def b_status(a):
     code = code_fuer(schluessel_fuer(a.projekt), False)
     if a.karte:
         eintrag, videos = link_karte(lesen_json(projekt_datei(schluessel_fuer(a.projekt)), {}), code, True)
-        return karte_drucken({"art": "stageview", "titel": "Freigabe Stand", "eintraege": [eintrag], "videos": videos})
+        return karte_drucken({"art": "stageview", "titel": "Stand", "eintraege": [eintrag], "videos": videos})
     pj, d = projekt_json(code), api(code)
     offen = {}
     for k in d["kommentare"]:
@@ -2992,18 +3015,26 @@ RUHE_FERTIG_TAGE = 7       # alle Videos online und nichts mehr geplant: nach 7 
 RUHE_ALT_TAGE = 60         # Link älter als 60 Tage und seit 45 Tagen kein Treffer mehr: ruht
 RUHE_OHNE_TREFFER_TAGE = 45
 NICHT_RAUS_STUNDEN = 2     # Posting Datum so lange vorbei und nicht online: für TESS
+NICHT_GEPLANT_STUNDEN = 48 # Posting Datum so bald, aber in Metricool nichts eingeplant: für TESS (seit 12.12.2026 abends)
+OHNE_DATEI_TAGE = 21       # Posts ohne passende Datei im Drive: so weit zurück zeigt der Lauf sie TESS zum Zuordnen
+METRICOOL_ZUORDNUNGEN = DATEN / "metricool-zuordnungen.jsonl"  # Protokoll: wer welchen Post welchem Video zugeordnet hat (Wochenbericht)
+METRICOOL_IGNORIERT = DATEN / "metricool-ignoriert.json"  # Posts, die zu keinem Video gehören (TESS oder Ole), {id: {grund, von, am}}
 
 
 def online_an(p):
     return p.get("art") == "pipeline" and p.get("online_auto") is not False
 
 
-def metricool_marke(p):
+def kunde_eintrag(p):
     k = next((x for x in kunden() if p.get("kunde_ordner") and x.get("key") == p.get("kunde_ordner")), None)
     if not k:
         reg = next((r for r in register_kunden() if r.get("ordner") == p.get("kunde_ordner")), {})
         k = next((x for x in kunden() if reg and x.get("kunde_id") == reg.get("id")), None)
-    return (k or {}).get("metricool_brand_id")
+    return k or {}
+
+
+def metricool_marke(p):
+    return kunde_eintrag(p).get("metricool_brand_id")
 
 
 class MetricoolGroessen:
@@ -3044,7 +3075,21 @@ def post_kurz(q, groessen):
     return {"id": q.get("id"), "zeit": zeit, "trial": (q.get("instagramData") or {}).get("type") == "TRIAL_REEL",
             "links": {x.get("network"): x.get("publicUrl") for x in prov if x.get("publicUrl")},
             "status": sorted({x.get("status") or "" for x in prov}), "text": (q.get("text") or "")[:120],
+            "caption": (q.get("text") or "")[:600], "netze": sorted({x.get("network") or "" for x in prov} - {""}),
+            "video": bool(re.search(r"\.(mp4|mov|m4v)(\?|$)", ((q.get("media") or [""])[0] or "").lower())),
             "groesse": groessen((q.get("media") or [""])[0])}
+
+
+def metricool_treffer(v, posts):
+    """Posts eines Videos: gleiche Datei (Größe, auch frühere Versionen) oder von TESS bzw. Ole zugeordnet (metricool_posts, seit
+    12.12.2026 abends: für Posts mit einer Datei, die nicht im Drive liegt)"""
+    gr, eigene = video_groessen(v), {str(x) for x in (v.get("metricool_posts") or [])}
+    return [q for q in posts if (q["groesse"] and q["groesse"] in gr) or str(q.get("id")) in eigene]
+
+
+def video_schluessel(v):
+    """Kennung eines Videos wie in projekt.json: Drive ID, beim Platzhalter seine eigene id"""
+    return v.get("drive") or (v.get("id") if v.get("platzhalter") else None)
 
 
 def video_groessen(v):
@@ -3061,16 +3106,15 @@ def online_pruefen(s, posts, trocken=False):
     d = api(code)
     pj = projekt_json(code)
     nr_von = {v["id"]: v["nr"] for v in pj["videos"]}
-    erg = {"schluessel": s, "code": code, "titel": p.get("titel"), "kunde": p.get("kunde"), "gesetzt": [], "posting": [], "offen": []}
-    posting_neu = {}
+    erg = {"schluessel": s, "code": code, "titel": p.get("titel"), "kunde": p.get("kunde"), "gesetzt": [], "posting": [], "offen": [],
+           "nicht_geplant": [], "unfertig_geplant": [], "plan_weg": [], "ohne_post": []}
+    posting_neu, geplant_neu = {}, {}
+    jetzt_t = jetzt.strftime("%Y-%m-%dT%H:%M")
     for v in p.get("videos", []):
-        if v.get("platzhalter") or not v.get("drive"):
+        vid = video_schluessel(v)
+        if not vid or vid not in nr_von:
             continue
-        vid = v["drive"]
-        if vid not in nr_von:
-            continue
-        gr = video_groessen(v)
-        treffer = [q for q in posts if q["groesse"] and q["groesse"] in gr]
+        treffer = metricool_treffer(v, posts)
         feed = [q for q in treffer if not q["trial"]]
         basis = feed or treffer  # ein Trial zählt nur, wenn die Datei nie als Feed Post geplant ist (Trial Reel Dateien)
         online = [q for q in basis if q["links"]]
@@ -3090,24 +3134,46 @@ def online_pruefen(s, posts, trocken=False):
         if ziel and v.get("posting") != ziel:
             posting_neu[vid] = ziel
             erg["posting"].append({"nr": nr, "titel": v.get("titel"), "vorher": v.get("posting"), "jetzt": ziel})
+        # Posting Datum aus Metricool (gepostet oder geplant): Zeichen „In Metricool geplant“ auf Seite, Dashboard und App
+        if bool(ziel) != bool(v.get("posting_metricool")):
+            geplant_neu[vid] = bool(ziel)
+        kurz = {"nr": nr, "titel": v.get("titel"), "status": st, "platzhalter": bool(v.get("platzhalter"))}
+        if v.get("posting_metricool") and not basis and st != "online":  # war geplant, ist aus Metricool verschwunden
+            erg["plan_weg"].append({**kurz, "posting": v.get("posting")})
+        if not basis and st != "online":
+            erg["ohne_post"].append({**kurz, "posting": v.get("posting")})  # Kandidaten für Posts ohne passende Datei
+            pz0 = v.get("posting")
+            if pz0 and jetzt_t <= pz0 <= (jetzt + timedelta(hours=NICHT_GEPLANT_STUNDEN)).strftime("%Y-%m-%dT%H:%M"):
+                erg["nicht_geplant"].append({**kurz, "posting": pz0})
+        kommend = [q for q in basis if not q["links"] and q["zeit"] >= jetzt_t]
+        if kommend and st in ("unbearbeitet", "bearbeitung"):  # eingeplant, aber noch nicht fertig geschnitten
+            q0 = min(kommend, key=lambda q: q["zeit"])
+            erg["unfertig_geplant"].append({**kurz, "posting": q0["zeit"], "post": q0.get("id")})
         # Für TESS: Posting vorbei, aber nicht online (Post hängt, ist fehlgeschlagen oder fehlt in Metricool)
         pz = posting_neu.get(vid) or v.get("posting")
         if not online and st != "online" and pz and pz <= (jetzt - timedelta(hours=NICHT_RAUS_STUNDEN)).strftime("%Y-%m-%dT%H:%M"):
             erg["offen"].append({"nr": nr, "titel": v.get("titel"), "posting": pz,
                                  "grund": ("Post in Metricool ohne Link, Status " + "/".join(sorted({x for q in basis for x in q["status"]})))
                                  if basis else "kein Post mit dieser Datei in Metricool"})
+    erg["treffer_ids"] = sorted({str(q.get("id")) for v in p.get("videos", []) if video_schluessel(v) for q in metricool_treffer(v, posts)})
     if not trocken:
         with Sperre():
             p = lesen_json(projekt_datei(s), {})
             for v in p.get("videos", []):
-                if v.get("drive") in posting_neu:
-                    v["posting"] = posting_neu[v["drive"]]
+                k = video_schluessel(v)
+                if k in posting_neu:
+                    v["posting"] = posting_neu[k]
+                if k in geplant_neu:
+                    if geplant_neu[k]:
+                        v["posting_metricool"] = True
+                    else:
+                        v.pop("posting_metricool", None)
             if erg["gesetzt"] or posting_neu:  # zuletzt etwas Neues aus Metricool (für die Ruhe Regel)
                 p["online_letzter_treffer"] = jetzt.strftime("%Y-%m-%d")
             p["online_check"] = {"am": jetzt.strftime("%Y-%m-%dT%H:%M"), "gesetzt": len(erg["gesetzt"]), "posting": len(erg["posting"]),
                                  "offen": len(erg["offen"])}
             schreiben_json(projekt_datei(s), p)
-            if posting_neu:
+            if posting_neu or geplant_neu:
                 bauen(s)
     return erg
 
@@ -3144,6 +3210,100 @@ def ruhe_pruefen(s, trocken=False):
     return grund
 
 
+def ohne_datei_finden(projekte, posts_je_marke, ergebnisse, heute):
+    """Video Posts in Metricool (letzte OHNE_DATEI_TAGE Tage und geplant), die zu keinem Video eines Pipeline Links des Kunden
+    passen, meist weil die Datei so nicht im Drive liegt (neu exportiert, direkt hochgeladen). TESS ordnet sie über Titel, Caption
+    und Transkript selbst zu (`stageview metricool-zuordnen`), im Zweifel fragt sie Ole (Ole, 12.12.2026 abends)."""
+    ignoriert = lesen_json(METRICOOL_IGNORIERT, {})
+    grenze = (heute - timedelta(days=OHNE_DATEI_TAGE)).strftime("%Y-%m-%dT%H:%M")
+    aus_lauf = {e.get("schluessel"): e for e in ergebnisse if not e.get("fehler") and not e.get("hinweis")}
+    raus = []
+    for marke, posts in posts_je_marke.items():
+        alle_links = {s: p for s, p in projekte.items() if code_fuer(s, False) and metricool_marke(p) == marke}
+        links = {s: p for s, p in alle_links.items() if p.get("art") == "pipeline"}
+        bekannt = set()
+        for s, p in alle_links.items():  # auch Galerie und ruhende Links: ihre Posts sind zugeordnet, nicht „ohne Datei“
+            bekannt |= {str(q.get("id")) for v in p.get("videos", []) if video_schluessel(v) for q in metricool_treffer(v, posts)}
+        offen = [q for q in posts if q["video"] and q["zeit"] >= grenze and str(q.get("id")) not in bekannt
+                 and str(q.get("id")) not in ignoriert]
+        if not offen:
+            continue
+        kandidaten = [{"link": f"{BASIS_URL}/{e['code']}/{o['nr']}", "code": e["code"], "link_titel": e.get("titel"), **o}
+                      for s, e in aus_lauf.items() if s in links for o in e.get("ohne_post", [])]
+        k = next((x for x in kunden() if x.get("metricool_brand_id") == marke), {})
+        # Trial und Feed Post mit derselben Caption sind ein Video: zusammen als ein Eintrag
+        gruppen = {}
+        for q in sorted(offen, key=lambda q: q["zeit"]):
+            schl = re.sub(r"\W+", " ", q["caption"].lower()).strip()[:80] or str(q.get("id"))
+            gruppen.setdefault(schl, []).append(q)
+        for qs in gruppen.values():
+            raus.append({"posts": [{"id": str(q.get("id")), "zeit": q["zeit"], "trial": q["trial"], "netze": q["netze"],
+                                    "status": q["status"], "links": q["links"]} for q in qs],
+                         "marke": marke, "kunde": next(iter(links.values()), {}).get("kunde") or k.get("name"),
+                         "caption": qs[0]["caption"], "kandidaten": kandidaten})
+    return raus
+
+
+def b_metricool_zuordnen(a):
+    """Post aus Metricool von Hand einem Video zuordnen (TESS oder Ole), wenn die Datei nicht im Drive liegt. Danach prüft der Link
+    sofort neu (Online, Posting Datum). --weg nimmt die Zuordnung wieder heraus."""
+    s = schluessel_fuer(a.projekt)
+    code = code_fuer(s, False)
+    pj = projekt_json(code)
+    ziel = next((v for v in pj["videos"] if str(v["nr"]) == str(a.nr)), None) or fehler(f"Video {a.nr} nicht im Projekt")
+    pid = str(a.post).strip()
+    if not re.fullmatch(r"\d{3,}", pid):
+        fehler("Post ID aus Metricool bitte als Zahl (steht in stageview online-check --alle --json unter ohne_datei)")
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        for v in p["videos"]:
+            if video_schluessel(v) == ziel["id"]:
+                ids = [str(x) for x in (v.get("metricool_posts") or [])]
+                if a.weg:
+                    ids = [x for x in ids if x != pid]
+                elif pid not in ids:
+                    ids.append(pid)
+                if ids:
+                    v["metricool_posts"] = ids
+                else:
+                    v.pop("metricool_posts", None)
+                if a.weg:
+                    v.pop("posting_metricool", None)
+        schreiben_json(projekt_datei(s), p)
+    if not a.weg:  # zugeordnet heißt: gehört zu einem Video, nicht mehr ignoriert
+        ign = lesen_json(METRICOOL_IGNORIERT, {})
+        if ign.pop(pid, None) is not None:
+            schreiben_json(METRICOOL_IGNORIERT, ign)
+    with open(METRICOOL_ZUORDNUNGEN, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"am": datetime.now(BERLIN).strftime("%Y-%m-%dT%H:%M"), "code": code, "nr": ziel["nr"], "titel": ziel.get("titel"),
+                            "post": pid, "von": a.von or "TESS", "weg": bool(a.weg)}, ensure_ascii=False) + "\n")
+    print(f"Post {pid} {'gehört nicht mehr zu' if a.weg else 'gehört jetzt zu'} Video {ziel['nr']} „{ziel.get('titel')}“ ({BASIS_URL}/{code}/{ziel['nr']})")
+    marke = metricool_marke(lesen_json(projekt_datei(s), {}))
+    if marke and lesen_json(projekt_datei(s), {}).get("art") == "pipeline":
+        heute = datetime.now(BERLIN).replace(tzinfo=None)
+        groessen = MetricoolGroessen()
+        posts = [post_kurz(q, groessen) for q in metricool_posts(marke, heute - timedelta(days=180), heute + timedelta(days=60))]
+        groessen.sichern()
+        e = online_pruefen(s, posts)
+        for g in e["gesetzt"]:
+            print(f"  Online gesetzt: {g['titel']} ({g['link']})")
+        for g in e["posting"]:
+            print(f"  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt']}")
+
+
+def b_metricool_ignorieren(a):
+    """Post aus Metricool gehört zu keinem Video in StageView (z.B. Bild, Karussell, Video ohne Link): TESS fragt nicht mehr danach."""
+    ign = lesen_json(METRICOOL_IGNORIERT, {})
+    pid = str(a.post).strip()
+    if a.weg:
+        ign.pop(pid, None)
+        print(f"Post {pid} wird wieder geprüft")
+    else:
+        ign[pid] = {"grund": a.grund or "", "von": a.von or "TESS", "am": datetime.now(BERLIN).strftime("%Y-%m-%dT%H:%M")}
+        print(f"Post {pid} gehört zu keinem Video, wird nicht mehr gemeldet")
+    schreiben_json(METRICOOL_IGNORIERT, ign)
+
+
 def b_online_check(a):
     if not a.projekt and not a.alle:
         fehler("Link angeben oder --alle")
@@ -3168,7 +3328,9 @@ def b_online_check(a):
             if marke not in posts_je_marke:
                 roh = metricool_posts(marke, heute - timedelta(days=180), heute + timedelta(days=60))
                 posts_je_marke[marke] = [post_kurz(q, groessen) for q in roh]
-            ergebnisse.append(online_pruefen(s, posts_je_marke[marke], a.trocken))
+            e = online_pruefen(s, posts_je_marke[marke], a.trocken)
+            e["kalender_abgleich"] = bool(kunde_eintrag(p).get("data_source"))  # Notion Content Kalender fragt „nicht in Metricool“ schon
+            ergebnisse.append(e)
             if a.alle:
                 grund = ruhe_pruefen(s, a.trocken)
                 if grund:
@@ -3176,8 +3338,10 @@ def b_online_check(a):
         except (Exception, SystemExit) as e:  # noqa: BLE001  ein Link mit Fehler hält die anderen nicht auf
             ergebnisse.append({"schluessel": s, "code": code_fuer(s, False), "titel": p.get("titel"), "kunde": p.get("kunde"),
                                "fehler": str(e)[:300] or "Fehler"})
+    ohne_datei = ohne_datei_finden(projekte, posts_je_marke, ergebnisse, heute) if a.alle else []
     groessen.sichern()
-    lauf = {"am": heute.strftime("%Y-%m-%dT%H:%M"), "trocken": bool(a.trocken), "links": ergebnisse, "ruhen": ruhen}
+    lauf = {"am": heute.strftime("%Y-%m-%dT%H:%M"), "trocken": bool(a.trocken), "links": ergebnisse, "ruhen": ruhen,
+            "ohne_datei": ohne_datei}
     if not a.trocken:
         with open(ONLINE_PROTOKOLL, "a", encoding="utf-8") as f:
             f.write(json.dumps(lauf, ensure_ascii=False) + "\n")
@@ -3198,10 +3362,19 @@ def b_online_check(a):
             print(f"  {g['nr']:>3}  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt']}")
         for g in e["offen"]:
             print(f"  {g['nr']:>3}  NICHT ONLINE: {g['titel']} (Posting {g['posting']}, {g['grund']})")
-        if not (e["gesetzt"] or e["posting"] or e["offen"]):
+        for g in e.get("nicht_geplant", []):
+            print(f"  {g['nr']:>3}  NICHT EINGEPLANT: {g['titel']} (Posting {g['posting']}, in Metricool nichts)")
+        for g in e.get("unfertig_geplant", []):
+            print(f"  {g['nr']:>3}  GEPLANT, ABER {g['status'].upper()}: {g['titel']} (Metricool {g['posting']})")
+        for g in e.get("plan_weg", []):
+            print(f"  {g['nr']:>3}  PLAN WEG: {g['titel']} (war {g['posting']}, in Metricool nicht mehr)")
+        if not (e["gesetzt"] or e["posting"] or e["offen"] or e.get("nicht_geplant") or e.get("unfertig_geplant") or e.get("plan_weg")):
             print("  nichts zu tun")
     for r in ruhen:
         print(f"Prüfung ruht jetzt: {r['titel']} ({r['grund']}), wieder an: stageview projekt {r['code']} --online-auto an")
+    for o in ohne_datei:
+        print(f"Post ohne passende Datei: {o['kunde']} {o['posts'][0]['zeit']} (Posts {', '.join(x['id'] for x in o['posts'])}): "
+              f"{o['caption'][:70].replace(chr(10), ' ')}")
     if a.trocken:
         print("(Trockenlauf, nichts geändert)")
 
@@ -3410,6 +3583,13 @@ def main():
     p = sub.add_parser("online-check", help="Metricool Abgleich: gepostete Videos auf Online, Posting Datum aus Metricool (nur Pipeline Links, Schalter an)")
     p.add_argument("projekt", nargs="?"); p.add_argument("--alle", action="store_true", help="alle Pipeline Links mit Schalter an, ruhige Links schalten sich ab")
     p.add_argument("--trocken", action="store_true"); p.add_argument("--json", action="store_true"); p.set_defaults(f=b_online_check)
+    p = sub.add_parser("metricool-zuordnen", help="Post aus Metricool einem Video zuordnen, wenn die Datei nicht im Drive liegt (TESS, Ole)")
+    p.add_argument("projekt"); p.add_argument("nr"); p.add_argument("post", help="Post ID aus Metricool")
+    p.add_argument("--von", help="wer zuordnet (TESS, Ole)")
+    p.add_argument("--weg", action="store_true", help="Zuordnung wieder heraus"); p.set_defaults(f=b_metricool_zuordnen)
+    p = sub.add_parser("metricool-ignorieren", help="Post aus Metricool gehört zu keinem Video in StageView, nicht mehr melden")
+    p.add_argument("post"); p.add_argument("--grund"); p.add_argument("--von")
+    p.add_argument("--weg", action="store_true", help="wieder prüfen"); p.set_defaults(f=b_metricool_ignorieren)
     p = sub.add_parser("platzhalter", help="Platzhalter zu einem Link (Pipeline): ein Titel pro Angabe")
     p.add_argument("projekt"); p.add_argument("titel", nargs="+"); p.add_argument("--gruppe", help="Kategorie")
     p.add_argument("--json", action="store_true", help="neue Einträge als JSON (für das Dashboard)"); p.set_defaults(f=b_platzhalter)

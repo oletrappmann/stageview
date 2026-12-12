@@ -506,6 +506,7 @@ def uebersicht():
         pj = lies_json(WEB / code / "projekt.json", None) if code and CODE_RE.match(code) else None
         videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "gruppe": v.get("gruppe"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
+                   **({"posting_geplant": True} if v.get("posting_geplant") else {}),  # seit 12.12.2026: Datum kommt aus Metricool
                    "status": status_neu(status.get((code, v["id"])), v.get("platzhalter")), "offen": offen.get((code, v["id"]), 0),
                    "kommentare": gesamt.get((code, v["id"]), 0), **({"platzhalter": True} if v.get("platzhalter") else {}),
                    **({"version": v["version"]} if v.get("version") else {}),
