@@ -534,6 +534,15 @@
   .art-seg small { display: block; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--muted); margin-top: 1px; }
   .art-seg button:disabled { cursor: default; }
   .art-block { margin-bottom: 18px; }
+  /* Kleiner Schalter (iOS Art), zuerst für „Online aus Metricool“ (Ole, 12.12.2026) */
+  .schalter { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12);
+    transition: background .25s; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .schalter::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35);
+    transition: transform .3s cubic-bezier(.34,1.3,.5,1); }
+  .schalter[aria-checked="true"] { background: var(--akzent); }
+  .schalter[aria-checked="true"]::after { transform: translateX(18px); }
+  .schalter:disabled { opacity: .5; }
+  .reihe .knoepfe-r { display: flex; align-items: center; gap: 10px; flex: none; }
   .art-block > span { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 8px 2px; }
   .art-block .hilfe { margin: 8px 4px 0; }
 
@@ -1429,6 +1438,7 @@
         <button type="button" class="pille hell klein${DAZU === 'videos' ? ' an' : ''}" data-dazu="videos" aria-expanded="${DAZU === 'videos'}">${icon('plus', 17)}Videos dazu</button>
         ${pipe ? `<button type="button" class="pille klein${DAZU === 'platzhalter' ? ' an' : ''}" data-dazu="platzhalter" aria-expanded="${DAZU === 'platzhalter'}">${icon('plus', 17)}Platzhalter dazu</button>` : ''}
         <button type="button" class="pille klein${driveLaeuft ? ' dreht' : ''}" data-drive-abgleich${driveLaeuft ? ' disabled' : ''}>${icon('drive', 17)}${driveLaeuft ? 'Wird abgeglichen …' : 'Drive abgleichen'}</button>
+        ${pipe ? `<button type="button" class="pille klein" data-online-pruefen title="In Metricool nachsehen, welche Videos online sind">${icon('check', 17)}Online prüfen</button>` : ''}
         ${p.videos.length && !mitKat ? `<button type="button" class="pille klein" data-kat-neu>${icon('ordner', 17)}Kategorie</button>` : ''}</div>` : ''}
       ${p.code && DAZU === 'videos' ? `<form class="dazu" id="dazu-form">
         <input class="feld-e" name="quellen" required placeholder="Drive Link zu Ordner oder Video" autocomplete="off" spellcheck="false" autocapitalize="off">
@@ -1467,6 +1477,9 @@
       ${p.code ? `<div class="abstand"></div>
       <div class="reihe"><div><b>Drive abgleichen</b><small>Holt neue Videos aus dem Ordner${pipe ? ' und ersetzt Platzhalter mit gleichem Namen' : ''}. Läuft sonst alle 5 Minuten von selbst.</small></div>
         <button type="button" class="pille klein${driveLaeuft ? ' dreht' : ''}" data-drive-abgleich${driveLaeuft ? ' disabled' : ''}>${icon('drive', 17)}${driveLaeuft ? 'Läuft …' : 'Abgleichen'}</button></div>
+      ${pipe ? `<div class="reihe"><div><b>Online aus Metricool</b><small>${onlineText(p)}</small></div>
+        <div class="knoepfe-r"><button type="button" class="pille klein" data-online-pruefen>Jetzt prüfen</button>
+        <button type="button" class="schalter" role="switch" aria-checked="${!!p.online_auto}" aria-label="Online aus Metricool" data-online-schalter></button></div></div>` : ''}
       <div class="reihe gefahr"><div><b>Link löschen</b><small>Die Seite ist danach für alle weg, auch für den Kunden. Videos im Drive und bei Mux und alle Kommentare bleiben gespeichert.</small></div>
         <button type="button" class="pille kupfer klein" data-link-loeschen${laufend.length ? ' disabled title="Erst, wenn der Auftrag fertig ist"' : ''}>Löschen</button></div>` : ''}`;
     inhalt.innerHTML = REITER === 'kommentare' ? kommentareReiter : REITER === 'einstellungen' ? einstellungenReiter : videosReiter;
@@ -1475,6 +1488,36 @@
     inhalt.scrollTop = oben;
     daumen();
   }
+  // ---------- Online aus Metricool (Ole, 12.12.2026): Schalter pro Pipeline Link, Knopf „Online prüfen“
+  function onlineText(p) {
+    const c = p.online_check, am = c && c.am ? ` Zuletzt ${c.am.slice(8, 10)}.${c.am.slice(5, 7)}. ${c.am.slice(11)} Uhr.` : '';
+    if (!p.online_auto && p.online_ruht) return `Ruht seit ${p.online_ruht.seit.slice(8, 10)}.${p.online_ruht.seit.slice(5, 7)}. (${esc(p.online_ruht.grund)}). Einschalten prüft wieder stündlich.`;
+    if (!p.online_auto) return 'Aus. „Jetzt prüfen“ geht trotzdem.';
+    return 'Setzt gepostete Videos auf Online und übernimmt das Posting Datum aus Metricool, stündlich von 8 bis 22 Uhr. Fertige Links ruhen von selbst.' + am;
+  }
+  document.addEventListener('click', async e => {
+    const sw = e.target.closest('[data-online-schalter]');
+    if (sw && !sw.disabled) {
+      const p = projekt(OFFEN), an = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(an)); sw.disabled = true;
+      try { await api('projekt/' + p.code, { method: 'POST', body: { online_auto: an } }); p.online_auto = an; if (an) p.online_ruht = null; toast(an ? 'Online aus Metricool ist an' : 'Online aus Metricool ist aus'); }
+      catch (err) { sw.setAttribute('aria-checked', String(!an)); toast(err.message, true); }
+      sw.disabled = false; await laden(true); projektZeichnen();
+      return;
+    }
+    const b = e.target.closest('[data-online-pruefen]'); if (!b || b.disabled) return;
+    const p = projekt(OFFEN), text = b.innerHTML; b.disabled = true; b.classList.add('dreht');
+    try {
+      const r = await api(`projekt/${p.code}/online`, { method: 'POST', body: {} });
+      const teile = [];
+      if (r.gesetzt.length) teile.push(mehrzahl(r.gesetzt.length, 'Video jetzt online', 'Videos jetzt online'));
+      if (r.posting.length) teile.push(mehrzahl(r.posting.length, 'Posting Datum übernommen', 'Posting Daten übernommen'));
+      if (r.offen.length) teile.push(`nicht rausgegangen: ${r.offen.map(o => '„' + o.titel + '“').join(', ')}`);
+      toast(teile.length ? teile.join(' · ') : 'Alles aktuell, nichts Neues in Metricool', r.offen.length > 0);
+      await laden(true); projektZeichnen();
+    } catch (err) { toast(err.message, true); }
+    b.disabled = false; b.classList.remove('dreht'); b.innerHTML = text;
+  });
   const artSchalter = (art, wo, gesperrt) => `<div class="seg art-seg" role="group" aria-label="Art des Links"><span class="daumen" aria-hidden="true"></span>${Object.entries(ARTEN).map(([k, a]) =>
     `<button type="button" data-art-wahl="${k}" data-wo="${wo}" aria-pressed="${k === art}"${gesperrt ? ' disabled' : ''}>${icon(a.i)}<span><b>${a.t}</b><small>${a.erkl}</small></span></button>`).join('')}</div>`;
 

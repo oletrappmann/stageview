@@ -112,7 +112,11 @@
   .sortier-knopf .leise { color: var(--muted); }
   .sortier-knopf svg { color: var(--muted); }
   .sortier-menue { width: 290px; }
-  .wz .sortier-wahl { margin-left: auto; }
+  .wz .sortier-gruppe { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+  /* Richtung der Sortierung (Ole, 12.12.2026): zwei Pfeile, von oben nach unten oder umgekehrt, Wahl merkt sich das Gerät */
+  .seg.richtung { padding: 3px; }
+  .seg.richtung button { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .seg.richtung .daumen { top: 3px; bottom: 3px; left: 3px; }
   .sortier-menue button svg { color: var(--akzent); }
   @container app (max-width: 420px) { .seg button { padding: 0 12px 0 10px; gap: 6px; } .sortier-knopf .leise { display: none; } }
   /* Inhalt: Abschnitte pro Kategorie (seit 17.11.2026), im Raster mit Überschrift und Linie, in der Liste als Karten mit Tiefe */
@@ -1154,7 +1158,11 @@
         <button type="button" data-ansicht="liste" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Liste</button>
         <button type="button" data-ansicht="kalender" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Kalender</button>
       </div>
-      <div class="status-wahl sortier-wahl" id="sortier-wahl"><button type="button" class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
+      <div class="sortier-gruppe" id="sortier-gruppe"><div class="status-wahl sortier-wahl" id="sortier-wahl"><button type="button" class="pille sortier-knopf" id="sortier-knopf" aria-haspopup="menu"><span class="leise">Sortiert nach</span> <span id="sortier-text">Posting Datum</span><span data-i="chevron-down"></span></button><div class="status-menue sortier-menue" id="sortier-menue" role="menu" hidden></div></div>
+        <div class="seg richtung" role="group" aria-label="Richtung der Sortierung" id="richtung-seg"><span class="daumen" aria-hidden="true"></span>
+          <button type="button" data-richtung="ab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg></button>
+          <button type="button" data-richtung="auf" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg></button>
+        </div></div>
     </div>
     <main class="ue-inhalt" id="raster"></main>
     <div class="o-leiste" id="o-leiste" hidden><span class="o-text" id="o-text">Kategorien ordnen <i>· Videos ziehen oder antippen</i></span><select id="o-ziel" aria-label="Ausgewählte Videos verschieben nach" hidden></select><button type="button" class="o-ab" id="o-abbrechen">Abbrechen</button><button type="button" class="o-fertig" id="o-fertig">Fertig</button></div>
@@ -1514,29 +1522,42 @@
     return `<div class="z-liste cd" style="--sp:${spalten}"><div class="spalten"><span>Video</span>${sp.vers ? '<span class="re">Version</span>' : ''}${sp.akt ? '<span class="re">Aktualisiert</span>' : ''}${sp.laenge ? '<span class="re">Länge</span>' : ''}</div>${vs.map(v => zeile(v, sp)).join('')}</div>`;
   }
   // Sortierung über den Videos (Ole, 13.11.2026), Wahl merkt sich das Gerät. Galerie ohne Posting und Status
+  // r: Bedeutung der beiden Pfeile (von oben nach unten = so wie beschrieben, von unten nach oben = umgekehrt)
+  // Standard im Pipeline Link ist Status (Ole, 12.12.2026): der geringste Status vorn, Unbearbeitet und In Bearbeitung immer ganz unten
   const SORT_PIPELINE = {
-    posting: { t: 'Posting Datum', h: 'So, wie die Videos rausgehen' },
-    neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst' },
-    name: { t: 'Name', h: 'Von A bis Z' },
-    status: { t: 'Status', h: 'Online zuerst, Unbearbeitet am Ende' },
+    status: { t: 'Status', h: 'Zur Freigabe zuerst, Unfertiges am Ende', r: ['Zur Freigabe oben', 'Online oben'] },
+    posting: { t: 'Posting Datum', h: 'So, wie die Videos rausgehen', r: ['Frühestes Posting oben', 'Spätestes Posting oben'] },
+    neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst', r: ['Neue Videos oben', 'Ältere Videos oben'] },
+    name: { t: 'Name', h: 'Von A bis Z', r: ['Von A bis Z', 'Von Z bis A'] },
   };
   const SORT_GALERIE = {
-    reihe: { t: 'Reihenfolge', h: 'So, wie die Videos im Link stehen' },
-    neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst' },
-    name: { t: 'Name', h: 'Von A bis Z' },
+    reihe: { t: 'Reihenfolge', h: 'So, wie die Videos im Link stehen', r: ['Wie im Link', 'Umgekehrt'] },
+    neu: { t: 'Zuletzt hinzugefügt', h: 'Neue Videos zuerst', r: ['Neue Videos oben', 'Ältere Videos oben'] },
+    name: { t: 'Name', h: 'Von A bis Z', r: ['Von A bis Z', 'Von Z bis A'] },
   };
+  let umgekehrt = lies('sc-richtung') === 'auf';
   const sortArten = () => istPipeline() ? SORT_PIPELINE : SORT_GALERIE;
   let sortWahl = lies('sc-sortierung');
-  const sortierung = () => sortArten()[sortWahl] ? sortWahl : (istPipeline() ? 'posting' : 'reihe');
+  const standardSortierung = () => istPipeline() ? 'status' : 'reihe';
+  const sortierung = () => sortArten()[sortWahl] ? sortWahl : standardSortierung();
+  const unfertig = v => ['unbearbeitet', 'bearbeitung'].includes(statusVon(v));
   function sortiert(vs = sichtbar()) {
     const reihe = new Map(P.videos.map((v, i) => [v, i])), liste = [...vs], s = sortierung();  // P.videos: Reihenfolge im Link
     const nachReihe = (a, b) => reihe.get(a) - reihe.get(b);
     if (s === 'neu') liste.sort((a, b) => (b.nr || 0) - (a.nr || 0));  // Nummern werden beim Hinzufügen fortlaufend vergeben
     else if (s === 'name') liste.sort((a, b) => a.titel.localeCompare(b.titel, 'de', { sensitivity: 'base', numeric: true }));
-    else if (s === 'status') liste.sort((a, b) => STATUS_REIHE.indexOf(statusVon(b)) - STATUS_REIHE.indexOf(statusVon(a)) || nachReihe(a, b));
+    else if (s === 'status') {  // Zur Freigabe, Online, dann Unbearbeitet und In Bearbeitung ganz unten
+      const rang = v => (unfertig(v) ? 10 : 0) + STATUS_REIHE.indexOf(statusVon(v));
+      liste.sort((a, b) => rang(a) - rang(b) || nachReihe(a, b));
+    }
     else if (s === 'posting') liste.sort((a, b) => (a.posting || '9999').localeCompare(b.posting || '9999') || nachReihe(a, b));
     else liste.sort(nachReihe);
-    return liste;
+    if (!umgekehrt) return liste;
+    // Umgekehrt: Videos ohne Posting Datum bleiben beim Posting Datum trotzdem am Ende
+    if (s === 'posting') { const mit = liste.filter(v => v.posting), ohne = liste.filter(v => !v.posting); return [...mit.reverse(), ...ohne]; }
+    // Beim Status bleiben Unbearbeitet und In Bearbeitung immer ganz unten
+    if (s === 'status') return [...liste.filter(v => !unfertig(v)).reverse(), ...liste.filter(unfertig)];
+    return liste.reverse();
   }
   $('sortier-knopf').addEventListener('click', e => {
     e.stopPropagation(); const m = $('sortier-menue');
@@ -1548,7 +1569,11 @@
   });
   $('sortier-menue').addEventListener('click', e => {
     const b = e.target.closest('[data-sortierung]'); if (!b) return; e.stopPropagation(); menueZu();
-    sortWahl = b.dataset.sortierung; merke('sc-sortierung', sortWahl === (istPipeline() ? 'posting' : 'reihe') ? null : sortWahl); uebersichtZeichnen();
+    sortWahl = b.dataset.sortierung; merke('sc-sortierung', sortWahl === standardSortierung() ? null : sortWahl); uebersichtZeichnen();
+  });
+  $('richtung-seg').addEventListener('click', e => {
+    const b = e.target.closest('[data-richtung]'); if (!b || (b.dataset.richtung === 'auf') === umgekehrt) return;
+    umgekehrt = b.dataset.richtung === 'auf'; merke('sc-richtung', umgekehrt ? 'auf' : null); menueZu(); uebersichtZeichnen();
   });
   // Ansichten (Ole, 10.12.2026): sobald ein fertiges Video im Link ist, ist Raster Standard und steht links. Nur Platzhalter: Liste.
   // Springt von selbst um, die Wahl wird nicht gemerkt. Kalender nur im Pipeline Link
@@ -1562,8 +1587,13 @@
     (st === 'raster' ? ['raster', 'liste', 'kalender'] : ['liste', 'raster', 'kalender']).forEach(k => seg.appendChild(seg.querySelector(`[data-ansicht=${k}]`)));
     seg.querySelector('[data-ansicht=kalender]').hidden = !istPipeline();
     seg.querySelectorAll('[data-ansicht]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ansicht === ansicht)));
-    $('sortier-wahl').hidden = ansicht === 'kalender';
+    $('sortier-gruppe').hidden = ansicht === 'kalender';
     $('sortier-text').textContent = sortArten()[sortierung()].t;
+    const rt = sortArten()[sortierung()].r;
+    $('richtung-seg').querySelectorAll('[data-richtung]').forEach((b, i) => {
+      const an = (b.dataset.richtung === 'auf') === umgekehrt;
+      b.setAttribute('aria-pressed', String(an)); b.title = rt[i]; b.setAttribute('aria-label', rt[i]);
+    });
     daumen();
   }
   // Gleitender Daumen im Umschalter: beim ersten Mal ohne Bewegung an seinen Platz

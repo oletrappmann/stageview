@@ -19,10 +19,20 @@ enum ClientSort: String, CaseIterable {
         case .reihe: "So, wie die Videos im Link stehen"
         case .neu: "Neue Videos zuerst"
         case .name: "Von A bis Z"
-        case .status: "Online zuerst, Unbearbeitet am Ende"
+        case .status: "Zur Freigabe zuerst, Unfertiges am Ende"
         }
     }
-    static func options(_ kind: LinkKind) -> [ClientSort] { kind == .pipeline ? [.posting, .neu, .name, .status] : [.reihe, .neu, .name] }
+    /// Bedeutung der beiden Pfeile (Ole, 12.12.2026): von oben nach unten = so wie beschrieben, von unten nach oben = umgekehrt
+    var directions: (down: String, up: String) {
+        switch self {
+        case .posting: ("Frühestes Posting oben", "Spätestes Posting oben")
+        case .reihe: ("Wie im Link", "Umgekehrt")
+        case .neu: ("Neue Videos oben", "Ältere Videos oben")
+        case .name: ("Von A bis Z", "Von Z bis A")
+        case .status: ("Zur Freigabe oben", "Online oben")
+        }
+    }
+    static func options(_ kind: LinkKind) -> [ClientSort] { kind == .pipeline ? [.status, .posting, .neu, .name] : [.reihe, .neu, .name] }
 }
 
 /// Ansichten der Übersicht (Ole, 10.12.2026): Raster und Liste, im Pipeline Link dazu der Kalender
@@ -64,8 +74,12 @@ struct ClientPage: View {
     @State private var choosingStatus: Video?
     @State private var postingFor: VideoRef?
     @State private var versionFor: VideoRef?
-    @AppStorage("sv.kunde.sortierung") private var sortRaw = ClientSort.posting.rawValue
+    /// Standard im Pipeline Link ist seit 12.12.2026 Status (Ole), deshalb ein neuer Schlüssel: alte Wahl zählt nicht mehr
+    @AppStorage("sv.kunde.sortierung.2") private var sortRaw = ""
+    /// Richtung der Sortierung (Ole, 12.12.2026: „zwei Pfeile, von oben nach unten oder von unten nach oben“), gemerkt pro Gerät
+    @AppStorage("sv.kunde.richtung.auf") private var reversed = false
     @Namespace private var segSpace
+    @Namespace private var arrowSpace
     @Environment(\.zoomSpace) private var zoom
 
     private var project: Project? { store.project(key) }
@@ -173,6 +187,7 @@ struct ClientPage: View {
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: closed)
         .animation(.easeOut(duration: 0.25), value: sortRaw)
+        .animation(.easeOut(duration: 0.25), value: reversed)
     }
 
     /// Gewählte Ansicht. Den Kalender zeigt die App nicht mehr (Ole, 10.12.2026: „auf der Handy App die Kalender View gar nicht erst anzeigen“),
@@ -247,29 +262,82 @@ struct ClientPage: View {
             }
             .padding(4)
             .glassEffect(.regular, in: .capsule)
-            HStack {
-                if project.code != nil && project.shownVideos.count > 1 && chosen != .kalender {
-                    Button {
-                        Haptics.select()
-                        ordering = true
-                    } label: {
-                        Label("Kategorien", systemImage: "folder")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Palette.text)
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("kunde-kategorien")
-                }
-                Spacer()
-                if chosen != .kalender { sortMenu(project) }
+            // Passt nicht alles in eine Reihe, wird zuerst „Kategorien“ zum Symbol, dann fällt „Sortiert nach“ weg
+            ViewThatFits(in: .horizontal) {
+                sortRow(project, chosen: chosen, compactCategories: false, compactSort: false)
+                sortRow(project, chosen: chosen, compactCategories: true, compactSort: false)
+                sortRow(project, chosen: chosen, compactCategories: true, compactSort: true)
             }
         }
     }
 
-    private func sortMenu(_ project: Project) -> some View {
+    private func sortRow(_ project: Project, chosen: ClientView, compactCategories: Bool, compactSort: Bool) -> some View {
+        HStack(spacing: 8) {
+            if project.code != nil && project.shownVideos.count > 1 && chosen != .kalender {
+                Button {
+                    Haptics.select()
+                    ordering = true
+                } label: {
+                    Group {
+                        if compactCategories {
+                            Image(systemName: "folder").frame(width: 36)
+                        } else {
+                            Label("Kategorien", systemImage: "folder").padding(.horizontal, 14)
+                        }
+                    }
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Palette.text)
+                    .frame(height: 36)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .accessibilityLabel("Kategorien")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("kunde-kategorien")
+            }
+            Spacer(minLength: 0)
+            if chosen != .kalender {
+                sortMenu(project, compact: compactSort)
+                directionSwitch(project)
+            }
+        }
+    }
+
+    /// Zwei Pfeile neben der Sortierung wie im Web (.seg.richtung): runter = so wie beschrieben, hoch = umgekehrt, gleitender Daumen
+    private func directionSwitch(_ project: Project) -> some View {
+        let texts = sort(project).directions
+        return HStack(spacing: 0) {
+            ForEach([false, true], id: \.self) { up in
+                let on = reversed == up
+                Button {
+                    guard !on else { return }
+                    Haptics.select()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { reversed = up }
+                } label: {
+                    Image(systemName: up ? "arrow.up" : "arrow.down")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(on ? Palette.text : Palette.muted)
+                        .frame(width: 32, height: 30)
+                        .background {
+                            if on {
+                                Capsule()
+                                    .fill(LinearGradient(colors: [.white.opacity(0.24), .white.opacity(0.13)], startPoint: .top, endPoint: .bottom))
+                                    .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                                    .matchedGeometryEffect(id: "richtung", in: arrowSpace)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(up ? texts.up : texts.down)
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+                .accessibilityIdentifier(up ? "richtung-auf" : "richtung-ab")
+            }
+        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private func sortMenu(_ project: Project, compact: Bool = false) -> some View {
         let now = sort(project)
         return Menu {
             ForEach(ClientSort.options(project.kind), id: \.self) { option in
@@ -287,8 +355,8 @@ struct ClientPage: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text("Sortiert nach").foregroundStyle(Palette.muted)
-                Text(now.title).foregroundStyle(Palette.text)
+                if !compact { Text("Sortiert nach").foregroundStyle(Palette.muted) }
+                Text(now.title).foregroundStyle(Palette.text).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.muted).padding(.leading, 2)
             }
             .font(.system(size: 14, weight: .medium))
@@ -307,19 +375,35 @@ struct ClientPage: View {
     private func sorted(_ videos: [Video], _ project: Project) -> [Video] {
         let order = Dictionary(project.videos.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         let byOrder = { (a: Video, b: Video) in (order[a.id] ?? 0) < (order[b.id] ?? 0) }
-        switch sort(project) {
-        case .reihe: return videos.sorted(by: byOrder)
-        case .neu: return videos.sorted { $0.nr > $1.nr }
-        case .name: return videos.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        case .status: return videos.sorted { a, b in
-            let x = status(a).rank, y = status(b).rank
-            return x != y ? x > y : byOrder(a, b)
-        }
-        case .posting: return videos.sorted { a, b in
-            let x = a.posting ?? "9999", y = b.posting ?? "9999"
-            return x != y ? x < y : byOrder(a, b)
-        }
-        }
+        let mode = sort(project)
+        let list: [Video] = {
+            switch mode {
+            case .reihe: return videos.sorted(by: byOrder)
+            case .neu: return videos.sorted { $0.nr > $1.nr }
+            case .name: return videos.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            case .status:
+                // Fertiges nach Status aufsteigend (Zur Freigabe, Online), Unbearbeitet und In Bearbeitung dahinter
+                let done = videos.filter { !status($0).inProgress }.sorted { a, b in
+                    let x = status(a).rank, y = status(b).rank
+                    return x != y ? x < y : byOrder(a, b)
+                }
+                let open = videos.filter { status($0).inProgress }.sorted { a, b in
+                    let x = status(a).rank, y = status(b).rank
+                    return x != y ? x < y : byOrder(a, b)
+                }
+                return done + open
+            case .posting: return videos.sorted { a, b in
+                let x = a.posting ?? "9999", y = b.posting ?? "9999"
+                return x != y ? x < y : byOrder(a, b)
+            }
+            }
+        }()
+        guard reversed else { return list }
+        // Umgekehrt: Videos ohne Posting Datum bleiben beim Posting Datum trotzdem am Ende (wie im Web)
+        if mode == .posting { return list.filter { $0.posting != nil }.reversed() + list.filter { $0.posting == nil } }
+        // Beim Status bleiben Unbearbeitet und In Bearbeitung immer ganz unten (Ole, 12.12.2026)
+        if mode == .status { return list.filter { !status($0).inProgress }.reversed() + list.filter { status($0).inProgress } }
+        return list.reversed()
     }
 
     /// Kategorien als Abschnitte (Raster: Überschrift mit Linie, Liste: jede Kategorie eine Karte), die Sortierung gilt darin

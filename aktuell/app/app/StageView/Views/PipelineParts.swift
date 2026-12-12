@@ -51,7 +51,7 @@ struct PlaceholderSign: View {
                     // In der Liste (48 pt) klein mit Silbentrennung (Ole: „bei der Liste muss auch der Text stehen“), darunter kein Wort
                     if w >= 36, let status {
                         let size = w < 80 ? 9 : min(40, max(15, w * 0.12))
-                        Text(status.title.replacingOccurrences(of: "bearbeit", with: "bear\u{00AD}beit").replacingOccurrences(of: "Bearbeit", with: "Bear\u{00AD}beit"))
+                        Text(status.title.replacingOccurrences(of: "bearbeit", with: "bear\u{00AD}beit").replacingOccurrences(of: "Bearbeit", with: "Bear\u{00AD}beit").replacingOccurrences(of: "Freigabe", with: "Frei\u{00AD}gabe"))
                             .font(.system(size: size, weight: .bold))
                             .tracking(w < 80 ? -0.1 : -0.035 * size)
                             .foregroundStyle(Self.ink)

@@ -54,6 +54,8 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
   GET    /api/admin/projekt/<code>/video/<nr>/marker?format=edl|json&start=01:00:00:00   Kommentare als Marker für DaVinci
                                               (seit 23.11.2026): bildgenau mit der Bildrate des Videos, offen rot, erledigt grün
   POST   /api/admin/projekt/<code>/dazu       {quellen, titel}      Auftrag
+  POST   /api/admin/projekt/<code>/online     Metricool Abgleich sofort (seit 12.12.2026, Knopf „Online prüfen“): {gesetzt, posting, offen}.
+                                              Schalter im Projekt: POST projekt/<code> {online_auto: true|false}
   POST   /api/admin/projekt/<code>/drive      Auftrag (seit 22.11.2026, Knopf „Drive abgleichen“): neue Videos aus dem Ordner dazu,
                                               nicht mehr vorhandene aus (das läuft sonst alle 5 Minuten von selbst, stageview
                                               drive-abgleich --alle im Cron von hermes). Ausgeblendete stehen in der Übersicht unter drive_weg
@@ -519,6 +521,9 @@ def uebersicht():
             "videos": videos, "gruppen": (pj or {}).get("gruppen") or [], "wartend": max(0, len(d.get("videos", [])) - len(videos)),
             "drive_weg": [{"titel": w.get("titel") or "", "am": w.get("weg_am")} for w in d.get("drive_weg") or []],
             "drive_hinweis": d.get("drive_hinweis"),
+            # Online aus Metricool (seit 12.12.2026): Schalter (fehlt = an), Ruhe vom Lauf, letzter Abgleich
+            "online_auto": d.get("art") == "pipeline" and d.get("online_auto") is not False,
+            "online_ruht": d.get("online_ruht"), "online_check": d.get("online_check"),
             "kommentare": [{**k, "nr": nr.get(k["video"])} for k in neueste.get(code, []) if k["video"] in nr]})
     return {"projekte": projekte, "kunden": kundenliste(definitionen), "auftraege": auftraege(), "jetzt": jetzt()}
 
@@ -1189,6 +1194,8 @@ class Api(BaseHTTPRequestHandler):
                 args.append(f"--darstellung={d['darstellung']}")
             if d.get("art") in ("pipeline", "galerie"):  # seit 10.12.2026, löscht nie etwas
                 args.append(f"--art={d['art']}")
+            if isinstance(d.get("online_auto"), bool):  # seit 12.12.2026: Online aus Metricool an oder aus
+                args.append(f"--online-auto={'an' if d['online_auto'] else 'aus'}")
             for feld, laenge in (("titel", 120), ("kunde", 80), ("firma", 80), ("hinweis", 400)):
                 if feld in d:
                     wert = sauber(d.get(feld), laenge)
@@ -1231,6 +1238,16 @@ class Api(BaseHTTPRequestHandler):
             schluessel = next((s for s, c in lies_json(DATEN / "codes.json", {}).items() if c == code), "")
             projekt_titel = lies_json(DATEN / "projekte" / f"{schluessel}.json", {}).get("titel") or code
             return self.antwort(202, auftrag_starten("dazu", projekt_titel + (f" · {titel}" if titel else ""), args, code))
+        if rest[2:] == ["online"]:  # seit 12.12.2026, Knopf „Online prüfen“: Metricool Abgleich sofort (dauert wenige Sekunden)
+            raus = stageview("online-check", code, "--json", zeit=240)
+            try:
+                lauf = json.loads(raus.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                raise Fehler(500, "Der Abgleich hat nicht geantwortet")
+            e = (lauf.get("links") or [{}])[0]
+            if e.get("fehler") or e.get("hinweis"):
+                raise Fehler(400, e.get("fehler") or e.get("hinweis"))
+            return self.antwort(200, {"ok": True, "gesetzt": e.get("gesetzt", []), "posting": e.get("posting", []), "offen": e.get("offen", [])})
         if rest[2:] == ["drive"]:
             if any(a.get("laeuft") and a.get("code") == code and a.get("art") == "drive" for a in auftraege()):
                 raise Fehler(409, "Der Drive Abgleich läuft für diesen Link schon")

@@ -390,6 +390,9 @@ struct ProjectPage: View {
                     .padding(.horizontal, 4)
             }
             .padding(.top, 6)
+            if project.isPipeline && project.code != nil {
+                onlineBox(project).padding(.top, 22)
+            }
             ProjectSettingsForm(project: project)
                 .id([project.title, project.company, project.note, project.customer, project.customerFolder].joined(separator: "|"))
                 .padding(.top, 22)
@@ -617,12 +620,72 @@ struct ProjectPage: View {
     /// Überschrift der Videoliste: Videos und Platzhalter (seit 10.12.2026 ohne den Schalter „Alle freigegeben“)
     private func videosTitle(_ project: Project) -> some View {
         let real = project.shownVideos.filter { !$0.placeholder }.count, ph = project.shownVideos.count - real
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("Videos").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Palette.text)
-            Text("\(project.shownVideos.count)").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.muted)
-            Spacer()
-            if ph > 0 {
-                Text(real == 0 ? "nur Platzhalter" : "\(real) fertig · \(ph) Platzhalter").font(.system(size: 13)).foregroundStyle(Palette.muted)
+        let count = ph > 0 ? (real == 0 ? "nur Platzhalter" : "\(real) fertig · \(ph) Platzhalter") : nil
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Videos").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Palette.text)
+                    Text("\(project.shownVideos.count)").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                // Online aus Metricool (seit 12.12.2026): im Pipeline Link sofort nachsehen, was schon gepostet ist
+                if project.isPipeline && project.code != nil {
+                    onlineButton(project, title: "Online prüfen", id: "online-pruefen")
+                } else if let count {
+                    Text(count).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                }
+            }
+            if project.isPipeline && project.code != nil, let count {
+                Text(count).font(.system(size: 13)).foregroundStyle(Palette.muted)
+            }
+        }
+    }
+
+    /// Kleine Pille „Online prüfen“ bzw. „Jetzt prüfen“, dreht sich, solange Metricool gefragt wird
+    private func onlineButton(_ project: Project, title: String, id: String) -> some View {
+        let busy = store.isCheckingOnline(project)
+        return Button {
+            Haptics.select()
+            Task { await store.checkOnline(project) }
+        } label: {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "checkmark.circle").font(.system(size: 14, weight: .semibold)) }
+                Text(busy ? "Prüft …" : title)
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.text)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(Palette.surface, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+        .disabled(busy)
+        .accessibilityIdentifier(id)
+    }
+
+    /// Online aus Metricool im Reiter Einstellungen (nur Pipeline Link): Schalter, Erklärung mit Stand, „Jetzt prüfen“
+    private func onlineBox(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Online aus Metricool").font(.label).foregroundStyle(Palette.muted).padding(.leading, 4)
+            CardBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle(isOn: Binding(get: { project.onlineAuto }, set: { on in
+                        Haptics.select()
+                        Task { await store.setOnlineAuto(project, on) }
+                    })) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Automatisch auf Online").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
+                            Text(project.onlineText)
+                                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Palette.approved)
+                    .disabled(store.isBusy("online-auto-\(project.code ?? "")"))
+                    .accessibilityIdentifier("online-schalter")
+                    onlineButton(project, title: "Jetzt prüfen", id: "online-jetzt")
+                }
             }
         }
     }

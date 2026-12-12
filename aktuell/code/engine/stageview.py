@@ -53,8 +53,9 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 HIER = Path(__file__).resolve().parent
 SEITE = HIER / "seite"
@@ -65,6 +66,7 @@ OS_PFAD = Path(os.environ.get("STAGEVIEW_OS", Path.home() / "workspace" / "stage
 SKILLS = OS_PFAD / "plugins" / "stagecraft-team" / "skills"
 API = os.environ.get("STAGEVIEW_API", "http://127.0.0.1:8652/api")
 BASIS_URL = "https://videos.stagecraft.media"
+BERLIN = ZoneInfo("Europe/Berlin")
 DRIVE_DL = "https://drive.usercontent.google.com/download?id={}&export=download&confirm=t"
 LOGO_VORSCHAU = "vorschau-stagecraft.png"
 # Tab Icon und App Icon (seit 16.11.2026, Ole wählte Entwurf 02.04: das Stagecraft A als Play Pfeil auf Waldgrün im Verlauf)
@@ -2570,6 +2572,12 @@ def b_projekt_titel(a):
                 p["art"] = "pipeline"
             else:
                 p.pop("art", None)
+        if getattr(a, "online_auto", None):  # seit 12.12.2026: Online aus Metricool an oder aus (wieder an hebt die Ruhe auf)
+            for feld in ("online_ruht", "online_fertig_seit"):
+                p.pop(feld, None)
+            p["online_auto"] = a.online_auto == "an"
+            if p["online_auto"]:
+                p["online_letzter_treffer"] = datetime.now(BERLIN).strftime("%Y-%m-%d")
         if getattr(a, "darstellung", None):  # seit 17.11.2026: abschnitte (Standard) oder youtube (Langvideo groß, Shorts daneben)
             if a.darstellung == "youtube":
                 p["darstellung"] = "youtube"
@@ -2967,6 +2975,237 @@ def b_freigabe(a):
     print(f"{v['titel']}: {STATUS[a.status]}")
 
 
+# ---------------------------------------------------------------- Online aus Metricool (seit 12.12.2026)
+# Ole: „Knopf bei StageView, dass er selber checkt, ob Videos online sind … selber den Status auf Online setzen, aber nur Pipeline
+# Links und nur da, wo die Funktion aktiviert ist“, „mit einem Script, aber TESS einmal am Tag drüberschauen“, „zu alte oder klar
+# inaktive Links abschalten für die Performance“. Ohne KI: Zuordnung über die Dateigröße (Metricool speichert die Drive Datei
+# bytegleich, an Clemens am 12.12.2026 alle 37 Posts geprüft), auch über frühere Versionen. Setzt nur auf Online und das Posting
+# Datum aus Metricool, setzt nie zurück. Feld am Projekt: online_auto (fehlt = an, false = aus), online_ruht {seit, grund} wenn der
+# Lauf ihn selbst abgeschaltet hat, online_fertig_seit, online_letzter_treffer, online_check {am, gesetzt, posting, offen}.
+# Stündlich 8 bis 22 Uhr (Cron von hermes, `online-check --alle`), Bericht für TESS in data/stageview/online-check.json.
+METRICOOL_BEFEHL = Path.home() / ".local" / "bin" / "metricool"
+GROESSEN_DATEI = DATEN / "metricool-groessen.json"
+GROESSEN_SOCIAL = HAUS / "data" / "social" / "metricool-groessen.json"  # gleicher Cache des Content Boards, nur gelesen
+ONLINE_BERICHT = DATEN / "online-check.json"
+ONLINE_PROTOKOLL = DATEN / "online-check.jsonl"
+RUHE_FERTIG_TAGE = 7       # alle Videos online und nichts mehr geplant: nach 7 Tagen ruht die Prüfung
+RUHE_ALT_TAGE = 60         # Link älter als 60 Tage und seit 45 Tagen kein Treffer mehr: ruht
+RUHE_OHNE_TREFFER_TAGE = 45
+NICHT_RAUS_STUNDEN = 2     # Posting Datum so lange vorbei und nicht online: für TESS
+
+
+def online_an(p):
+    return p.get("art") == "pipeline" and p.get("online_auto") is not False
+
+
+def metricool_marke(p):
+    k = next((x for x in kunden() if p.get("kunde_ordner") and x.get("key") == p.get("kunde_ordner")), None)
+    if not k:
+        reg = next((r for r in register_kunden() if r.get("ordner") == p.get("kunde_ordner")), {})
+        k = next((x for x in kunden() if reg and x.get("kunde_id") == reg.get("id")), None)
+    return (k or {}).get("metricool_brand_id")
+
+
+class MetricoolGroessen:
+    """Dateigröße der Videos in Metricool (HEAD, einmal pro URL, ändert sich nie)."""
+    def __init__(self):
+        self.cache = {**lesen_json(GROESSEN_SOCIAL, {}), **lesen_json(GROESSEN_DATEI, {})}
+        self.neu = False
+
+    def __call__(self, url):
+        if not (url or "").startswith("http"):
+            return None
+        if url not in self.cache or not self.cache[url]:
+            try:
+                r = urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=20)
+                self.cache[url] = int(r.headers.get("Content-Length") or 0) or None
+            except Exception:  # noqa: BLE001  beim nächsten Lauf nochmal
+                return None
+            self.neu = True
+        return self.cache[url]
+
+    def sichern(self):
+        if self.neu:
+            schreiben_json(GROESSEN_DATEI, {u: g for u, g in self.cache.items() if g})
+
+
+def metricool_posts(marke, von, bis):
+    r = subprocess.run([str(METRICOOL_BEFEHL), "posts", str(marke), von.strftime("%Y-%m-%d"), bis.strftime("%Y-%m-%d"), "--json"],
+                       capture_output=True, text=True, timeout=240)
+    if r.returncode:
+        raise RuntimeError(f"Metricool: {(r.stderr or r.stdout).strip()[:200]}")
+    d = json.loads(r.stdout or "[]")
+    return d if isinstance(d, list) else d.get("posts") or d.get("data") or []
+
+
+def post_kurz(q, groessen):
+    zeit = ((q.get("publicationDate") or {}).get("dateTime") or "")[:16]
+    prov = q.get("providers") or []
+    return {"id": q.get("id"), "zeit": zeit, "trial": (q.get("instagramData") or {}).get("type") == "TRIAL_REEL",
+            "links": {x.get("network"): x.get("publicUrl") for x in prov if x.get("publicUrl")},
+            "status": sorted({x.get("status") or "" for x in prov}), "text": (q.get("text") or "")[:120],
+            "groesse": groessen((q.get("media") or [""])[0])}
+
+
+def video_groessen(v):
+    frueher = [x for x in (v.get("versionen") or []) + (v.get("vorher") or []) if isinstance(x, dict)]  # vorher kann auch nur Drive IDs haben
+    g = {v.get("groesse")} | {x.get("groesse") for x in frueher}
+    return {int(x) for x in g if x}
+
+
+def online_pruefen(s, posts, trocken=False):
+    """Ein Pipeline Link gegen die Metricool Posts seines Kunden. Gibt zurück, was gesetzt wurde und was offen ist."""
+    p = lesen_json(projekt_datei(s), {})
+    code = code_fuer(s, False)
+    jetzt = datetime.now(BERLIN).replace(tzinfo=None)
+    d = api(code)
+    pj = projekt_json(code)
+    nr_von = {v["id"]: v["nr"] for v in pj["videos"]}
+    erg = {"schluessel": s, "code": code, "titel": p.get("titel"), "kunde": p.get("kunde"), "gesetzt": [], "posting": [], "offen": []}
+    posting_neu = {}
+    for v in p.get("videos", []):
+        if v.get("platzhalter") or not v.get("drive"):
+            continue
+        vid = v["drive"]
+        if vid not in nr_von:
+            continue
+        gr = video_groessen(v)
+        treffer = [q for q in posts if q["groesse"] and q["groesse"] in gr]
+        feed = [q for q in treffer if not q["trial"]]
+        basis = feed or treffer  # ein Trial zählt nur, wenn die Datei nie als Feed Post geplant ist (Trial Reel Dateien)
+        online = [q for q in basis if q["links"]]
+        st = status_von(d, {"id": vid})
+        nr = nr_von[vid]
+        if treffer:
+            erg.setdefault("treffer", 0)
+            erg["treffer"] += 1
+        if online and st != "online":
+            erg["gesetzt"].append({"nr": nr, "titel": v.get("titel"), "zeit": min(q["zeit"] for q in online),
+                                   "link": next(iter(sorted(online, key=lambda q: q["zeit"])[0]["links"].values()))})
+            if not trocken:
+                api(code, "status", "POST", {"video": vid, "status": "online", "name": "Metricool"})
+        ziel = (min(q["zeit"] for q in online) if online else
+                min((q["zeit"] for q in basis if q["zeit"] >= jetzt.strftime("%Y-%m-%dT%H:%M")), default=None) or
+                (min(q["zeit"] for q in basis) if basis else None))
+        if ziel and v.get("posting") != ziel:
+            posting_neu[vid] = ziel
+            erg["posting"].append({"nr": nr, "titel": v.get("titel"), "vorher": v.get("posting"), "jetzt": ziel})
+        # Für TESS: Posting vorbei, aber nicht online (Post hängt, ist fehlgeschlagen oder fehlt in Metricool)
+        pz = posting_neu.get(vid) or v.get("posting")
+        if not online and st != "online" and pz and pz <= (jetzt - timedelta(hours=NICHT_RAUS_STUNDEN)).strftime("%Y-%m-%dT%H:%M"):
+            erg["offen"].append({"nr": nr, "titel": v.get("titel"), "posting": pz,
+                                 "grund": ("Post in Metricool ohne Link, Status " + "/".join(sorted({x for q in basis for x in q["status"]})))
+                                 if basis else "kein Post mit dieser Datei in Metricool"})
+    if not trocken:
+        with Sperre():
+            p = lesen_json(projekt_datei(s), {})
+            for v in p.get("videos", []):
+                if v.get("drive") in posting_neu:
+                    v["posting"] = posting_neu[v["drive"]]
+            if erg["gesetzt"] or posting_neu:  # zuletzt etwas Neues aus Metricool (für die Ruhe Regel)
+                p["online_letzter_treffer"] = jetzt.strftime("%Y-%m-%d")
+            p["online_check"] = {"am": jetzt.strftime("%Y-%m-%dT%H:%M"), "gesetzt": len(erg["gesetzt"]), "posting": len(erg["posting"]),
+                                 "offen": len(erg["offen"])}
+            schreiben_json(projekt_datei(s), p)
+            if posting_neu:
+                bauen(s)
+    return erg
+
+
+def ruhe_pruefen(s, trocken=False):
+    """Link klar fertig oder inaktiv: Prüfung ruht (online_auto false plus online_ruht). Der Link selbst bleibt online."""
+    p = lesen_json(projekt_datei(s), {})
+    code = code_fuer(s, False)
+    heute = datetime.now(BERLIN).date()
+    d, pj = api(code), projekt_json(code)
+    echte = [v for v in pj["videos"] if not v.get("platzhalter")]
+    alle_online = bool(echte) and not any(v.get("platzhalter") for v in pj["videos"]) and all(status_von(d, v) == "online" for v in echte)
+    zukunft = any((v.get("posting") or "") > datetime.now(BERLIN).strftime("%Y-%m-%dT%H:%M") for v in pj["videos"])
+    grund = None
+    with Sperre():
+        p = lesen_json(projekt_datei(s), {})
+        if alle_online and not zukunft:
+            seit = p.get("online_fertig_seit") or heute.isoformat()
+            p["online_fertig_seit"] = seit
+            if (heute - datetime.fromisoformat(seit).date()).days >= RUHE_FERTIG_TAGE:
+                grund = f"alle Videos online seit {RUHE_FERTIG_TAGE} Tagen"
+        else:
+            p.pop("online_fertig_seit", None)
+        angelegt = (p.get("angelegt") or "")[:10]
+        letzter = p.get("online_letzter_treffer") or angelegt
+        if not grund and angelegt and (heute - datetime.fromisoformat(angelegt).date()).days >= RUHE_ALT_TAGE \
+                and letzter and (heute - datetime.fromisoformat(letzter).date()).days >= RUHE_OHNE_TREFFER_TAGE and not zukunft:
+            grund = f"älter als {RUHE_ALT_TAGE} Tage und seit {RUHE_OHNE_TREFFER_TAGE} Tagen nichts Neues in Metricool"
+        if grund and not trocken:
+            p["online_auto"] = False
+            p["online_ruht"] = {"seit": heute.isoformat(), "grund": grund}
+        if not trocken:
+            schreiben_json(projekt_datei(s), p)
+    return grund
+
+
+def b_online_check(a):
+    if not a.projekt and not a.alle:
+        fehler("Link angeben oder --alle")
+    projekte = alle_projekte()
+    if a.projekt:
+        s = schluessel_fuer(a.projekt)
+        if projekte[s].get("art") != "pipeline":
+            fehler("Nur Pipeline Links prüfen Metricool (stageview projekt CODE --art pipeline)")
+        ziele = [s]
+    else:
+        ziele = [s for s, p in projekte.items() if online_an(p) and code_fuer(s, False)]
+    groessen, posts_je_marke, ergebnisse, ruhen = MetricoolGroessen(), {}, [], []
+    heute = datetime.now(BERLIN).replace(tzinfo=None)
+    for s in ziele:
+        p = projekte[s]
+        marke = metricool_marke(p)
+        if not marke:
+            ergebnisse.append({"schluessel": s, "code": code_fuer(s, False), "titel": p.get("titel"), "kunde": p.get("kunde"),
+                               "hinweis": "übersprungen, Kunde hat keine Metricool Marke (kunden.json)"})
+            continue
+        try:
+            if marke not in posts_je_marke:
+                roh = metricool_posts(marke, heute - timedelta(days=180), heute + timedelta(days=60))
+                posts_je_marke[marke] = [post_kurz(q, groessen) for q in roh]
+            ergebnisse.append(online_pruefen(s, posts_je_marke[marke], a.trocken))
+            if a.alle:
+                grund = ruhe_pruefen(s, a.trocken)
+                if grund:
+                    ruhen.append({"schluessel": s, "code": code_fuer(s, False), "titel": p.get("titel"), "grund": grund})
+        except (Exception, SystemExit) as e:  # noqa: BLE001  ein Link mit Fehler hält die anderen nicht auf
+            ergebnisse.append({"schluessel": s, "code": code_fuer(s, False), "titel": p.get("titel"), "kunde": p.get("kunde"),
+                               "fehler": str(e)[:300] or "Fehler"})
+    groessen.sichern()
+    lauf = {"am": heute.strftime("%Y-%m-%dT%H:%M"), "trocken": bool(a.trocken), "links": ergebnisse, "ruhen": ruhen}
+    if not a.trocken:
+        with open(ONLINE_PROTOKOLL, "a", encoding="utf-8") as f:
+            f.write(json.dumps(lauf, ensure_ascii=False) + "\n")
+        if a.alle:  # Bericht für TESS (täglicher Blick): letzter Lauf mit allem, was offen ist
+            schreiben_json(ONLINE_BERICHT, lauf)
+    if a.json:
+        return print(json.dumps(lauf, ensure_ascii=False))
+    if not ziele:
+        print("Kein Pipeline Link mit eingeschaltetem Online Abgleich")
+    for e in ergebnisse:
+        print(f"{e.get('titel')} · {e.get('kunde')}  {BASIS_URL}/{e.get('code')}")
+        if e.get("fehler") or e.get("hinweis"):
+            print(f"  FEHLER: {e['fehler']}" if e.get("fehler") else f"  {e['hinweis']}")
+            continue
+        for g in e["gesetzt"]:
+            print(f"  {g['nr']:>3}  Online gesetzt: {g['titel']} ({g['zeit'][8:10]}.{g['zeit'][5:7]}. {g['zeit'][11:]}, {g['link']})")
+        for g in e["posting"]:
+            print(f"  {g['nr']:>3}  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt']}")
+        for g in e["offen"]:
+            print(f"  {g['nr']:>3}  NICHT ONLINE: {g['titel']} (Posting {g['posting']}, {g['grund']})")
+        if not (e["gesetzt"] or e["posting"] or e["offen"]):
+            print("  nichts zu tun")
+    for r in ruhen:
+        print(f"Prüfung ruht jetzt: {r['titel']} ({r['grund']}), wieder an: stageview projekt {r['code']} --online-auto an")
+    if a.trocken:
+        print("(Trockenlauf, nichts geändert)")
+
+
 # Drive
 def zeile(f):
     art = "Ordner" if ist_ordner(f) else (mb(int(f.get("size") or 0)) or f["mimeType"].split("/")[-1])
@@ -3166,7 +3405,11 @@ def main():
     p.add_argument("--kunde-id", dest="kunde_id", help="Kunde aus `stageview kunden` zuteilen")
     p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
     p.add_argument("--art", choices=["pipeline", "galerie"], help="Pipeline Link oder Galerie Link (löscht nie etwas)")
+    p.add_argument("--online-auto", dest="online_auto", choices=["an", "aus"], help="Online aus Metricool für diesen Pipeline Link an oder aus")
     p.set_defaults(f=b_projekt_titel)
+    p = sub.add_parser("online-check", help="Metricool Abgleich: gepostete Videos auf Online, Posting Datum aus Metricool (nur Pipeline Links, Schalter an)")
+    p.add_argument("projekt", nargs="?"); p.add_argument("--alle", action="store_true", help="alle Pipeline Links mit Schalter an, ruhige Links schalten sich ab")
+    p.add_argument("--trocken", action="store_true"); p.add_argument("--json", action="store_true"); p.set_defaults(f=b_online_check)
     p = sub.add_parser("platzhalter", help="Platzhalter zu einem Link (Pipeline): ein Titel pro Angabe")
     p.add_argument("projekt"); p.add_argument("titel", nargs="+"); p.add_argument("--gruppe", help="Kategorie")
     p.add_argument("--json", action="store_true", help="neue Einträge als JSON (für das Dashboard)"); p.set_defaults(f=b_platzhalter)

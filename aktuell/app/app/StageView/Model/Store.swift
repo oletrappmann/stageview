@@ -497,6 +497,48 @@ final class Store {
         await ClientLayouts.shared.load(code)
     }
 
+    /// Online aus Metricool an oder aus (seit 12.12.2026, Schalter im Reiter Einstellungen wie im Dashboard). An weckt auch einen
+    /// ruhenden Link wieder auf
+    func setOnlineAuto(_ project: Project, _ on: Bool) async {
+        guard let code = project.code, project.onlineAuto != on else { return }
+        if var o = overview, let i = o.projects.firstIndex(where: { $0.key == project.key }) {
+            o.projects[i].onlineAuto = on
+            if on { o.projects[i].onlineRest = nil }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+        }
+        _ = await run("online-auto-\(code)", done: on ? "Online aus Metricool ist an" : "Online aus Metricool ist aus") {
+            try await API.post("admin/projekt/\(code)", ["online_auto": on])
+        }
+        await refresh()
+    }
+
+    /// „Online prüfen“: sieht sofort in Metricool nach, setzt Gepostetes auf Online und übernimmt Posting Daten (dauert wenige Sekunden)
+    func checkOnline(_ project: Project) async {
+        guard let code = project.code else { return }
+        let key = "online-\(code)"
+        guard !busyKeys.contains(key) else { return }
+        busyKeys.insert(key)
+        defer { busyKeys.remove(key) }
+        #if DEBUG
+        if Demo.isOn {
+            try? await Task.sleep(for: .milliseconds(900))
+            show("1 Video jetzt online · 1 Posting Datum übernommen")
+            return
+        }
+        #endif
+        do {
+            let result: OnlineResult = try await API.post("admin/projekt/\(code)/online", [:])
+            show(result.summary, error: !result.missing.isEmpty)
+            if result.set > 0 || result.posting > 0 { Haptics.sent() }
+            await refresh()
+            await ClientLayouts.shared.load(code)
+        } catch {
+            show(error.localizedDescription, error: true)
+        }
+    }
+
+    func isCheckingOnline(_ project: Project) -> Bool { project.code.map { busyKeys.contains("online-\($0)") } ?? false }
+
     /// Platzhalter dazu, eine Zeile = ein Platzhalter (POST admin/projekt/<code>/platzhalter)
     func addPlaceholders(_ project: Project, titles: [String], group: String? = nil) async -> Bool {
         guard let code = project.code else { return false }

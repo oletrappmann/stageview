@@ -1,3 +1,5 @@
 40 3 * * * /home/hermes/.local/bin/stageview-sichern >/dev/null 2>&1
 # StageView Drive Abgleich (seit 22.11.2026, Ole): nicht mehr im Drive = ausblenden, wieder da = zurück. Quelle: Skill stagecraft-stageview
 */5 * * * * flock -n /tmp/stageview-drive.lock /home/hermes/.local/bin/stageview drive-abgleich --alle >> /home/hermes/.hermes/logs/stageview-drive.log 2>&1
+# StageView Online aus Metricool (seit 12.12.2026, Ole): gepostete Videos in Pipeline Links auf Online, Posting Datum aus Metricool, fertige Links ruhen. Quelle: Skill stagecraft-stageview
+45 8-22 * * * flock -n /tmp/stageview-online.lock /home/hermes/.local/bin/stageview online-check --alle >> /home/hermes/.hermes/logs/stageview-online.log 2>&1

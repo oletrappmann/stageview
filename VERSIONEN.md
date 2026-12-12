@@ -69,3 +69,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-10_2104 | Code, App (Platzhalter ohne Ladekreis) |
 | 2026-12-10_2138 | Code, App (Liste: Platzhalter mit Status klein im Bild, Bilder 48 x 64) |
 | 2026-12-12_0340 | Daten |
+| 2026-12-12_1050 | Daten, Code, App (Sortierrichtung mit zwei Pfeilen, Status als Standard im Pipeline Link, Online a) |
