@@ -1578,14 +1578,17 @@
   // Ansichten (Ole, 10.12.2026): sobald ein fertiges Video im Link ist, ist Raster Standard und steht links. Nur Platzhalter: Liste.
   // Springt von selbst um, die Wahl wird nicht gemerkt. Kalender nur im Pipeline Link
   let ansicht = null, letzterStandard = null, MONAT = null;
+  // Am Handy kein Kalender (Ole, 12.12.2026: „sobald es im Web auf die Handygröße geht, ausblenden“, wie in der App)
+  const handyBreite = matchMedia('(max-width: 700px)');
+  const kalenderMoeglich = () => istPipeline() && !handyBreite.matches;
   const standardAnsicht = () => istPipeline() && !sichtbar().some(v => !v.platzhalter) && sichtbar().length ? 'liste' : 'raster';
   function ansichtPruefen() {
     const st = standardAnsicht();
     if (st !== letzterStandard) { ansicht = st; letzterStandard = st; }
-    if (ansicht === 'kalender' && !istPipeline()) ansicht = 'raster';
+    if (ansicht === 'kalender' && !kalenderMoeglich()) ansicht = st;
     const seg = $('ansicht-seg');
     (st === 'raster' ? ['raster', 'liste', 'kalender'] : ['liste', 'raster', 'kalender']).forEach(k => seg.appendChild(seg.querySelector(`[data-ansicht=${k}]`)));
-    seg.querySelector('[data-ansicht=kalender]').hidden = !istPipeline();
+    seg.querySelector('[data-ansicht=kalender]').hidden = !kalenderMoeglich();
     seg.querySelectorAll('[data-ansicht]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ansicht === ansicht)));
     $('sortier-gruppe').hidden = ansicht === 'kalender';
     $('sortier-text').textContent = sortArten()[sortierung()].t;
@@ -1608,6 +1611,7 @@
     });
   }
   addEventListener('resize', daumen);
+  handyBreite.addEventListener('change', () => { if (P) uebersichtZeichnen(); });
   if (document.fonts) document.fonts.ready.then(daumen);
   $('ansicht-seg').addEventListener('click', e => {
     const b = e.target.closest('[data-ansicht]'); if (!b || b.dataset.ansicht === ansicht) return;
