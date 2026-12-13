@@ -479,7 +479,13 @@ def kunde_finden(text):
 # überschreibt den aus dem Register (umbenannt), ausgeblendete zeigt StageView nicht. Gleiche Logik in server/videos_api.py
 def kunden_datei():
     d = lesen_json(DATEN / "kunden.json", {})
-    return {"kunden": d.get("kunden", []), "ausgeblendet": d.get("ausgeblendet", [])}
+    return {"kunden": d.get("kunden", []), "ausgeblendet": d.get("ausgeblendet", []), "einstellungen": d.get("einstellungen", {})}
+
+
+def kunde_einstellung(kid):
+    """Einstellungen pro Kunde (seit 14.12.2026, Admin Dashboard, Zahnrad beim Kunden): {"kalender": true} = neue Pipeline Links
+    bekommen den Content Kalender gleich mit. Standard: nichts an. Liegt in data/stageview/kunden.json unter "einstellungen"."""
+    return (kunden_datei()["einstellungen"].get(kid or "") or {}) if kid else {}
 
 
 def register_kunden():
@@ -509,6 +515,7 @@ def kunden_liste():
                 ids.add(kid)
     for k in raus:
         k["links"] = sum(1 for p in projekte.values() if gehoert_zu(p, k))
+        k["kalender_standard"] = bool((d["einstellungen"].get(k["id"]) or {}).get("kalender"))
     return sorted(raus, key=lambda k: k["name"].lower())
 
 
@@ -579,6 +586,21 @@ def b_kunde_neu(a):
 
 
 def b_kunde_aendern(a):
+    if getattr(a, "kalender_standard", None):  # nur die Einstellung, ohne Umbenennen und ohne Links neu zu bauen
+        with Sperre():
+            k = kunde_aus_liste(a.id)
+            d = kunden_datei()
+            e = d["einstellungen"].setdefault(k["id"], {})
+            if a.kalender_standard == "an":
+                e["kalender"] = True
+            else:
+                e.pop("kalender", None)
+            if not e:
+                d["einstellungen"].pop(k["id"], None)
+            schreiben_json(DATEN / "kunden.json", d)
+        print(f"{k['name']}: neue Pipeline Links {'mit' if a.kalender_standard == 'an' else 'ohne'} Content Kalender")
+        if a.name is None and a.firma is None:
+            return
     with Sperre():
         k = kunde_aus_liste(a.id)
         alt = dict(k)
@@ -955,6 +977,8 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
           "videos": eintraege, "seite": version}
     if projekt.get("hinweis"):
         pj["hinweis"] = projekt["hinweis"]
+    if projekt.get("kalender") is True:  # Content Kalender (StageBoard) in der Kalender Ansicht, seit 14.12.2026 nur, wenn eingeschaltet
+        pj["kalender"] = True
     benutzt = [g for g in gruppen if any(e.get("gruppe") == g for e in eintraege)]
     if benutzt:
         pj["gruppen"] = benutzt
@@ -1501,6 +1525,8 @@ def projekt_anlegen(schluessel, kopfdaten, eintraege, warten):
         else:
             p = {**{k: v for k, v in kopfdaten.items() if v not in (None, "")}, "videos": [],
                  "angelegt": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            if p.get("art") == "pipeline" and kunde_einstellung(p.get("kunde_ordner")).get("kalender"):
+                p["kalender"] = True  # Standard des Kunden (Admin, Zahnrad beim Kunden, seit 14.12.2026)
             videos_aufnehmen(p, eintraege)
             print(f"Neues Projekt {schluessel} mit {len(p['videos'])} Videos")
         schreiben_json(projekt_datei(schluessel), p)
@@ -2610,6 +2636,8 @@ def b_projekt_titel(a):
                 p[feld] = wert
         if getattr(a, "art", None):  # seit 10.12.2026: nur das Feld, Platzhalter, Status und Posting bleiben immer gespeichert
             if a.art == "pipeline":
+                if p.get("art") != "pipeline" and "kalender" not in p and kunde_einstellung(p.get("kunde_ordner")).get("kalender"):
+                    p["kalender"] = True  # Standard des Kunden für Pipeline Links
                 p["art"] = "pipeline"
             else:
                 p.pop("art", None)
@@ -2619,6 +2647,8 @@ def b_projekt_titel(a):
             p["online_auto"] = a.online_auto == "an"
             if p["online_auto"]:
                 p["online_letzter_treffer"] = datetime.now(BERLIN).strftime("%Y-%m-%d")
+        if getattr(a, "kalender", None):  # Content Kalender im Link an oder aus (seit 14.12.2026 Standard aus, Ole: „standardmäßig Nein“)
+            p["kalender"] = a.kalender == "an"
         if getattr(a, "darstellung", None):  # seit 17.11.2026: abschnitte (Standard) oder youtube (Langvideo groß, Shorts daneben)
             if a.darstellung == "youtube":
                 p["darstellung"] = "youtube"
@@ -3642,6 +3672,7 @@ def main():
     p.add_argument("--darstellung", choices=DARSTELLUNGEN, help="ohne Wirkung seit 01.12.2026: YouTube Video groß und Shorts daneben passiert automatisch")
     p.add_argument("--art", choices=["pipeline", "galerie"], help="Pipeline Link oder Galerie Link (löscht nie etwas)")
     p.add_argument("--online-auto", dest="online_auto", choices=["an", "aus"], help="Online aus Metricool für diesen Pipeline Link an oder aus")
+    p.add_argument("--kalender", choices=["an", "aus"], help="Content Kalender (StageBoard, ganzer Plan des Kunden, verschieben nach einmal Passwort) in der Kalender Ansicht dieses Pipeline Links an oder aus (seit 14.12.2026 Standard aus)")
     p.set_defaults(f=b_projekt_titel)
     p = sub.add_parser("online-check", help="Metricool Abgleich: gepostete Videos auf Online, Posting Datum aus Metricool (nur Pipeline Links, Schalter an)")
     p.add_argument("projekt", nargs="?"); p.add_argument("--alle", action="store_true", help="alle Pipeline Links mit Schalter an, ruhige Links schalten sich ab")
@@ -3665,6 +3696,7 @@ def main():
     p = sub.add_parser("kunde-neu", help="neuen Kunden anlegen (nur in StageView, nicht im Content Brain)"); p.add_argument("name"); p.add_argument("--firma")
     p.set_defaults(f=b_kunde_neu)
     p = sub.add_parser("kunde-aendern", help="Name oder Firma eines Kunden ändern, gilt für alle seine Links"); p.add_argument("id")
+    p.add_argument("--kalender-standard", choices=["an", "aus"], help="neue Pipeline Links dieses Kunden mit Content Kalender (Standard aus)")
     p.add_argument("--name"); p.add_argument("--firma"); p.set_defaults(f=b_kunde_aendern)
     p = sub.add_parser("kunde-weg", help="Kunden aus StageView löschen (nur ohne Links)"); p.add_argument("id"); p.set_defaults(f=b_kunde_weg)
     p = sub.add_parser("entfernen", help="Video von der Seite nehmen (Drive und Mux bleiben)"); p.add_argument("projekt"); p.add_argument("nr")

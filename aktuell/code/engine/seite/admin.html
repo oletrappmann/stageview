@@ -817,6 +817,14 @@
   </div>
 </dialog>
 
+<!-- Einstellungen pro Kunde (seit 14.12.2026, Ole: „beim Kunden ein Einstellungssymbol, dass neue Pipeline Links automatisch den Kalender haben“) -->
+<dialog id="kunde-einst-dialog" aria-labelledby="ke-titel" tabindex="-1">
+  <div class="fenster klein">
+    <div class="d-kopf"><div class="d-titel"><div class="d-kunde" id="ke-kunde">Kunde</div><h3 id="ke-titel">Einstellungen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+    <div class="d-inhalt" id="ke-inhalt"></div>
+  </div>
+</dialog>
+
 <!-- Neue Version (seit 10.12.2026): Drive Link zur Datei, sie nimmt den Platz des Videos oder Platzhalters ein -->
 <dialog id="version-dialog" aria-labelledby="ve-titel" tabindex="-1">
   <div class="fenster klein">
@@ -1232,7 +1240,7 @@
     $('h-titel').textContent = gewaehlt ? gewaehlt.name : ANSICHTEN[ANSICHT].t;
     $('h-zahlen').textContent = [gewaehlt && gewaehlt.firma, mehrzahl(liste.length, 'Link', 'Links'), mehrzahl(vids.length - ph, 'Video', 'Videos'),
       ph ? mehrzahl(ph, 'Platzhalter', 'Platzhalter') : '', offenAlle ? mehrzahl(offenAlle, 'offener Kommentar', 'offene Kommentare') : ''].filter(Boolean).join(' · ');
-    $('kunde-aktionen').innerHTML = gewaehlt ? `<button type="button" class="pille klein" data-kunde-bearbeiten="${esc(gewaehlt.id)}" data-i="stift">Bearbeiten</button><button type="button" class="pille klein" data-kunde-loeschen="${esc(gewaehlt.id)}" data-i="muell">Löschen</button>` : '';
+    $('kunde-aktionen').innerHTML = gewaehlt ? `<button type="button" class="pille klein" data-kunde-einstellungen="${esc(gewaehlt.id)}" data-i="settings" title="Einstellungen für ${esc(gewaehlt.name)}">Einstellungen</button><button type="button" class="pille klein" data-kunde-bearbeiten="${esc(gewaehlt.id)}" data-i="stift">Bearbeiten</button><button type="button" class="pille klein" data-kunde-loeschen="${esc(gewaehlt.id)}" data-i="muell">Löschen</button>` : '';
     symbole($('kunde-aktionen'));
     auftraegeZeichnen();
     const kopf = (k, t) => `<button type="button" data-sort="${k}" class="${SORT === k ? 'an' : ''}"${SORT === k ? ' aria-pressed="true"' : ''}>${t}${SORT === k ? icon('chevron-down', 14) : ''}</button>`;
@@ -1325,6 +1333,7 @@
     if (e.target.closest('[data-neu]')) return neuAuf();
     if (e.target.closest('[data-kunde-neu]')) return kundeDialog(null);
     const kb = e.target.closest('[data-kunde-bearbeiten]'); if (kb) return kundeDialog(kb.dataset.kundeBearbeiten);
+    const ke = e.target.closest('[data-kunde-einstellungen]'); if (ke) return kundeEinstellungen(ke.dataset.kundeEinstellungen);
     const kl = e.target.closest('[data-kunde-loeschen]'); if (kl) return kundeLoeschen(kl.dataset.kundeLoeschen);
     if (e.target.closest('[data-abmelden]')) return abmelden();
     const w = e.target.closest('[data-weg]'); if (w) { const weg = JSON.parse(lies('sc-admin-weg') || '[]'); weg.push(w.dataset.weg); merke('sc-admin-weg', JSON.stringify(weg.slice(-200))); return auftraegeZeichnen(); }
@@ -1482,6 +1491,8 @@
       ${pipe ? `<div class="reihe"><div><b>Online aus Metricool</b><small>${onlineText(p)}</small></div>
         <div class="knoepfe-r"><button type="button" class="pille klein" data-online-pruefen>Jetzt prüfen</button>
         <button type="button" class="schalter" role="switch" aria-checked="${!!p.online_auto}" aria-label="Online aus Metricool" data-online-schalter></button></div></div>` : ''}
+      ${pipe ? `<div class="reihe"><div><b>Content Kalender im Link</b><small>${p.kalender ? 'Die Kalender Ansicht zeigt den ganzen Plan des Kunden wie im Dashboard. Ansehen geht für alle mit dem Link, Verschieben und Einplanen erst nach einmal Passwort des Kunden.' : 'Aus (Standard). Die Kalender Ansicht zeigt nur die Videos dieses Links mit Posting Datum, am Handy gibt es keinen Kalender. Für alle neuen Links des Kunden: Einstellungen beim Kunden.'}</small></div>
+        <button type="button" class="schalter" role="switch" aria-checked="${!!p.kalender}" aria-label="Content Kalender im Link" data-kalender-schalter></button></div>` : ''}
       <div class="reihe gefahr"><div><b>Link löschen</b><small>Die Seite ist danach für alle weg, auch für den Kunden. Videos im Drive und bei Mux und alle Kommentare bleiben gespeichert.</small></div>
         <button type="button" class="pille kupfer klein" data-link-loeschen${laufend.length ? ' disabled title="Erst, wenn der Auftrag fertig ist"' : ''}>Löschen</button></div>` : ''}`;
     inhalt.innerHTML = REITER === 'kommentare' ? kommentareReiter : REITER === 'einstellungen' ? einstellungenReiter : videosReiter;
@@ -1498,6 +1509,16 @@
     return 'Setzt gepostete Videos auf Online und übernimmt das Posting Datum aus Metricool, stündlich von 8 bis 22 Uhr. Fertige Links ruhen von selbst.' + am;
   }
   document.addEventListener('click', async e => {
+    // Content Kalender im Link (Ole, 13.12.2026): Schalter pro Pipeline Link, Standard an
+    const ks = e.target.closest('[data-kalender-schalter]');
+    if (ks && !ks.disabled) {
+      const p = projekt(OFFEN), an = ks.getAttribute('aria-checked') !== 'true';
+      ks.setAttribute('aria-checked', String(an)); ks.disabled = true;
+      try { await api('projekt/' + p.code, { method: 'POST', body: { kalender: an } }); p.kalender = an; toast(an ? 'Content Kalender im Link ist an' : 'Content Kalender im Link ist aus'); }
+      catch (err) { ks.setAttribute('aria-checked', String(!an)); toast(err.message, true); }
+      ks.disabled = false; await laden(true); projektZeichnen();
+      return;
+    }
     const sw = e.target.closest('[data-online-schalter]');
     if (sw && !sw.disabled) {
       const p = projekt(OFFEN), an = sw.getAttribute('aria-checked') !== 'true';
@@ -2161,6 +2182,28 @@
       $('kunde-dialog').close(); await laden(true);
     } catch (err) { toast(err.message, true); }
     knopf.disabled = false; knopf.textContent = text;
+  });
+  let KUNDE_EINST = null;
+  function kundeEinstellungen(id) {
+    const k = kundeMit(id); if (!k) return; KUNDE_EINST = k.id;
+    $('ke-kunde').textContent = k.name + (k.firma ? ' · ' + k.firma : '');
+    keZeichnen(k);
+    fensterAuf($('kunde-einst-dialog'));
+  }
+  function keZeichnen(k) {
+    $('ke-inhalt').innerHTML = `<div class="reihe" style="margin-top:0"><div><b>Content Kalender in neuen Pipeline Links</b><small>${k.kalender_standard
+      ? 'An. Jeder neue Pipeline Link von ' + esc(k.name) + ' bekommt den Content Kalender gleich mit. Bestehende Links stellst du im Link unter Einstellungen.'
+      : 'Aus (Standard). Neue Pipeline Links starten ohne Content Kalender, du kannst ihn pro Link unter Einstellungen einschalten.'}</small></div>
+      <button type="button" class="schalter" role="switch" aria-checked="${!!k.kalender_standard}" aria-label="Content Kalender in neuen Pipeline Links" data-ke-kalender></button></div>`;
+  }
+  $('ke-inhalt').addEventListener('click', async e => {
+    const s = e.target.closest('[data-ke-kalender]'); if (!s || s.disabled) return;
+    const k = kundeMit(KUNDE_EINST); if (!k) return;
+    const an = s.getAttribute('aria-checked') !== 'true';
+    s.setAttribute('aria-checked', String(an)); s.disabled = true;
+    try { await api('kunden/' + k.id, { method: 'POST', body: { kalender_standard: an } }); k.kalender_standard = an; keZeichnen(k);
+      toast(an ? 'Neue Pipeline Links bekommen den Content Kalender' : 'Neue Pipeline Links starten ohne Content Kalender'); await laden(true); }
+    catch (err) { s.setAttribute('aria-checked', String(!an)); s.disabled = false; toast(err.message, true); }
   });
   async function kundeLoeschen(id) {
     const k = kundeMit(id); if (!k) return;

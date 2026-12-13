@@ -55,7 +55,7 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
                                               (seit 23.11.2026): bildgenau mit der Bildrate des Videos, offen rot, erledigt grün
   POST   /api/admin/projekt/<code>/dazu       {quellen, titel}      Auftrag
   POST   /api/admin/projekt/<code>/online     Metricool Abgleich sofort (seit 12.12.2026, Knopf „Online prüfen“): {gesetzt, posting, offen}.
-                                              Schalter im Projekt: POST projekt/<code> {online_auto: true|false}
+                                              Schalter im Projekt: POST projekt/<code> {online_auto: true|false}, {kalender: true|false}
   POST   /api/admin/projekt/<code>/drive      Auftrag (seit 22.11.2026, Knopf „Drive abgleichen“): neue Videos aus dem Ordner dazu,
                                               nicht mehr vorhandene aus (das läuft sonst alle 5 Minuten von selbst, stageview
                                               drive-abgleich --alle im Cron von hermes). Ausgeblendete stehen in der Übersicht unter drive_weg
@@ -413,8 +413,10 @@ def kundenliste(projekte):
             if kid not in ids:
                 raus.append({"id": kid, "name": p.get("kunde") or "Ohne Kunde", "firma": "", "quelle": "link"})  # Firma gehört zum Link
                 ids.add(kid)
+    einst = d.get("einstellungen") or {}
     for k in raus:
         k["links"] = sum(1 for p in projekte if gehoert_zu(p, k))
+        k["kalender_standard"] = bool((einst.get(k["id"]) or {}).get("kalender"))   # neue Pipeline Links mit Content Kalender
     return sorted(raus, key=lambda k: k["name"].lower())
 
 
@@ -525,6 +527,8 @@ def uebersicht():
             # Online aus Metricool (seit 12.12.2026): Schalter (fehlt = an), Ruhe vom Lauf, letzter Abgleich
             "online_auto": d.get("art") == "pipeline" and d.get("online_auto") is not False,
             "online_ruht": d.get("online_ruht"), "online_check": d.get("online_check"),
+            # Content Kalender in der Kalender Ansicht (seit 13.12.2026): Schalter (fehlt = an)
+            "kalender": d.get("art") == "pipeline" and d.get("kalender") is True,   # seit 14.12.2026 Standard aus
             "kommentare": [{**k, "nr": nr.get(k["video"])} for k in neueste.get(code, []) if k["video"] in nr]})
     return {"projekte": projekte, "kunden": kundenliste(definitionen), "auftraege": auftraege(), "jetzt": jetzt()}
 
@@ -1171,6 +1175,8 @@ class Api(BaseHTTPRequestHandler):
                 raise Fehler(404, "Kunde unbekannt")
             if len(rest) == 2:
                 args = ["kunde-aendern", rest[1]]
+                if isinstance(d.get("kalender_standard"), bool):  # seit 14.12.2026: Zahnrad beim Kunden
+                    args.append(f"--kalender-standard={'an' if d['kalender_standard'] else 'aus'}")
                 for feld in ("name", "firma"):
                     if feld in d:
                         wert = sauber(d.get(feld), 80)
@@ -1197,6 +1203,8 @@ class Api(BaseHTTPRequestHandler):
                 args.append(f"--art={d['art']}")
             if isinstance(d.get("online_auto"), bool):  # seit 12.12.2026: Online aus Metricool an oder aus
                 args.append(f"--online-auto={'an' if d['online_auto'] else 'aus'}")
+            if isinstance(d.get("kalender"), bool):  # seit 13.12.2026: Content Kalender im Link an oder aus
+                args.append(f"--kalender={'an' if d['kalender'] else 'aus'}")
             for feld, laenge in (("titel", 120), ("kunde", 80), ("firma", 80), ("hinweis", 400)):
                 if feld in d:
                     wert = sauber(d.get(feld), laenge)
