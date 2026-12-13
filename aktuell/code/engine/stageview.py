@@ -2665,8 +2665,18 @@ def b_version(a):
         fehler(f"„{f.get('name')}“ ist keine Videodatei. Bitte den Link zur Datei selbst, nicht zum Ordner")
     did = f["id"]
     p = lesen_json(projekt_datei(s), {})
-    if any(v.get("drive") == did for v in p.get("videos", [])):
-        fehler("Diese Datei ist schon auf der Seite")
+    schon_da = next((v for v in p.get("videos", []) if v.get("drive") == did), None)
+    if schon_da and did == ziel["id"]:
+        # Ole, 12.12.2026: Datei im Drive ersetzt (gleicher Name, ohne V2), der Drive Abgleich hat sie schon eingesetzt, danach
+        # kam „Neue Version hochladen“ mit derselben Datei. Kein Fehler, nur sagen, dass es schon erledigt ist
+        nr_jetzt = versionen_kette(schon_da)[1]
+        print(f"Schon erledigt: „{f.get('name')}“ ist bereits Version V{nr_jetzt} von Video {ziel['nr']}"
+              + (", Mux bereitet sie gerade noch vor, bis dahin läuft die vorige" if schon_da.get("fassung_offen") else "")
+              + ". Der Drive Abgleich hat sie von selbst eingesetzt.")
+        return
+    if schon_da:
+        andere = next((v for v in projekt_json(code)["videos"] if v["id"] == did), {})
+        fehler(f"Diese Datei ist schon Video {andere.get('nr', '?')} „{andere.get('titel') or schon_da.get('titel')}“ auf dieser Seite")
     k = {"drive": did, "groesse": int(f.get("size") or 0) or None, "ordner": (f.get("parents") or [None])[0], "datei": f["name"],
          "md5": f.get("md5Checksum")}
     vor_assets = mux_assets(alle=True)
@@ -2756,8 +2766,12 @@ def b_posting(a):
             if (v.get("drive") or v.get("id") or v.get("playback_id")) == ziel["id"]:
                 if wert:
                     v["posting"] = wert
+                    v.pop("posting_gesperrt", None)
                 else:
                     v.pop("posting", None)
+                    # Ole, 12.12.2026: gelöscht heißt, der Abgleich setzt kein Datum aus dem jetzigen Plan mehr, erst wieder,
+                    # wenn in Metricool ein Plan verschoben, gelöscht oder neu ist (Stand der Pläne vom letzten Abgleich)
+                    v["posting_gesperrt"] = dict(v.get("metricool_plan") or {})
                 v.pop("posting_metricool", None)
         schreiben_json(projekt_datei(s), p)
         melden(bauen(s))
@@ -3127,7 +3141,7 @@ def online_pruefen(s, posts, trocken=False):
     nr_von = {v["id"]: v["nr"] for v in pj["videos"]}
     erg = {"schluessel": s, "code": code, "titel": p.get("titel"), "kunde": p.get("kunde"), "gesetzt": [], "posting": [], "offen": [],
            "nicht_geplant": [], "unfertig_geplant": [], "plan_weg": [], "ohne_post": []}
-    posting_neu, geplant_neu = {}, {}
+    posting_neu, geplant_neu, sperre_neu, plan_neu = {}, {}, {}, {}
     jetzt_t = jetzt.strftime("%Y-%m-%dT%H:%M")
     for v in p.get("videos", []):
         vid = video_schluessel(v)
@@ -3147,12 +3161,31 @@ def online_pruefen(s, posts, trocken=False):
                                    "link": next(iter(sorted(online, key=lambda q: q["zeit"])[0]["links"].values()))})
             if not trocken:
                 api(code, "status", "POST", {"video": vid, "status": "online", "name": "Metricool"})
-        ziel = (min(q["zeit"] for q in online) if online else
-                min((q["zeit"] for q in basis if q["zeit"] >= jetzt.strftime("%Y-%m-%dT%H:%M")), default=None) or
-                (min(q["zeit"] for q in basis) if basis else None))
+        # Posting Datum (Ole, 12.12.2026 mittags): online = erster echter Post. Nicht online: nur ein Plan in der ZUKUNFT, ein
+        # Termin in der Vergangenheit ist nie ein Posting Datum (Post hängt oder ist nur ein Entwurf). Hat jemand das Datum gelöscht
+        # („Datum löschen“, posting_gesperrt = Pläne zu dem Zeitpunkt), bleibt es leer, bis ein Plan verschoben, gelöscht oder neu ist.
+        kommend = sorted((q for q in basis if not q["links"] and q["zeit"] >= jetzt_t), key=lambda q: q["zeit"])
+        plan = {str(q.get("id")): q["zeit"] for q in kommend}
+        sperre = v.get("posting_gesperrt")
+        ziel, sperre_weg = None, False
+        if online:
+            ziel, sperre_weg = min(q["zeit"] for q in online), sperre is not None
+        elif kommend:
+            if sperre is not None and plan and all(sperre.get(i) == z for i, z in plan.items()):
+                ziel = None  # gelöscht und seitdem nichts Neues in Metricool: Datum bleibt leer
+            else:
+                ziel, sperre_weg = kommend[0]["zeit"], sperre is not None
+        grenze_t = (jetzt - timedelta(hours=NICHT_RAUS_STUNDEN)).strftime("%Y-%m-%dT%H:%M")
         if ziel and v.get("posting") != ziel:
             posting_neu[vid] = ziel
             erg["posting"].append({"nr": nr, "titel": v.get("titel"), "vorher": v.get("posting"), "jetzt": ziel})
+        elif not ziel and st != "online" and v.get("posting_metricool") and (v.get("posting") or "9999") <= grenze_t:
+            posting_neu[vid] = None  # Datum kam aus einem Plan, der vorbei ist und nicht rausging: weg statt Vergangenheit
+            erg["posting"].append({"nr": nr, "titel": v.get("titel"), "vorher": v.get("posting"), "jetzt": None})
+        if sperre_weg:
+            sperre_neu[vid] = None
+        if plan != (v.get("metricool_plan") or {}):
+            plan_neu[vid] = plan
         # Posting Datum aus Metricool (gepostet oder geplant): Zeichen „In Metricool geplant“ auf Seite, Dashboard und App
         if bool(ziel) != bool(v.get("posting_metricool")):
             geplant_neu[vid] = bool(ziel)
@@ -3164,13 +3197,14 @@ def online_pruefen(s, posts, trocken=False):
             pz0 = v.get("posting")
             if pz0 and jetzt_t <= pz0 <= (jetzt + timedelta(hours=NICHT_GEPLANT_STUNDEN)).strftime("%Y-%m-%dT%H:%M"):
                 erg["nicht_geplant"].append({**kurz, "posting": pz0})
-        kommend = [q for q in basis if not q["links"] and q["zeit"] >= jetzt_t]
         if kommend and st in ("unbearbeitet", "bearbeitung"):  # eingeplant, aber noch nicht fertig geschnitten
             q0 = min(kommend, key=lambda q: q["zeit"])
             erg["unfertig_geplant"].append({**kurz, "posting": q0["zeit"], "post": q0.get("id")})
-        # Für TESS: Posting vorbei, aber nicht online (Post hängt, ist fehlgeschlagen oder fehlt in Metricool)
-        pz = posting_neu.get(vid) or v.get("posting")
-        if not online and st != "online" and pz and pz <= (jetzt - timedelta(hours=NICHT_RAUS_STUNDEN)).strftime("%Y-%m-%dT%H:%M"):
+        # Für TESS: Posting vorbei, aber nicht online (Post hängt, ist fehlgeschlagen oder fehlt in Metricool). Der vergangene
+        # Termin kommt aus Metricool, auch wenn er seit 12.12.2026 nicht mehr als Posting Datum auf der Seite steht
+        vorbei = [q["zeit"] for q in basis if not q["links"] and q["zeit"] <= grenze_t]
+        pz = (max(vorbei) if vorbei and not kommend else None) or (posting_neu[vid] if vid in posting_neu else v.get("posting"))
+        if not online and st != "online" and pz and pz <= grenze_t:
             erg["offen"].append({"nr": nr, "titel": v.get("titel"), "posting": pz,
                                  "grund": ("Post in Metricool ohne Link, Status " + "/".join(sorted({x for q in basis for x in q["status"]})))
                                  if basis else "kein Post mit dieser Datei in Metricool"})
@@ -3181,7 +3215,17 @@ def online_pruefen(s, posts, trocken=False):
             for v in p.get("videos", []):
                 k = video_schluessel(v)
                 if k in posting_neu:
-                    v["posting"] = posting_neu[k]
+                    if posting_neu[k]:
+                        v["posting"] = posting_neu[k]
+                    else:
+                        v.pop("posting", None)
+                if k in sperre_neu:
+                    v.pop("posting_gesperrt", None)
+                if k in plan_neu:
+                    if plan_neu[k]:
+                        v["metricool_plan"] = plan_neu[k]
+                    else:
+                        v.pop("metricool_plan", None)
                 if k in geplant_neu:
                     if geplant_neu[k]:
                         v["posting_metricool"] = True
@@ -3307,7 +3351,7 @@ def b_metricool_zuordnen(a):
         for g in e["gesetzt"]:
             print(f"  Online gesetzt: {g['titel']} ({g['link']})")
         for g in e["posting"]:
-            print(f"  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt']}")
+            print(f"  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt'] or 'weg'}")
 
 
 def b_metricool_ignorieren(a):
@@ -3378,7 +3422,7 @@ def b_online_check(a):
         for g in e["gesetzt"]:
             print(f"  {g['nr']:>3}  Online gesetzt: {g['titel']} ({g['zeit'][8:10]}.{g['zeit'][5:7]}. {g['zeit'][11:]}, {g['link']})")
         for g in e["posting"]:
-            print(f"  {g['nr']:>3}  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt']}")
+            print(f"  {g['nr']:>3}  Posting Datum: {g['titel']} {g['vorher'] or 'leer'} → {g['jetzt'] or 'weg (Plan vorbei, nicht online)'}")
         for g in e["offen"]:
             print(f"  {g['nr']:>3}  NICHT ONLINE: {g['titel']} (Posting {g['posting']}, {g['grund']})")
         for g in e.get("nicht_geplant", []):
