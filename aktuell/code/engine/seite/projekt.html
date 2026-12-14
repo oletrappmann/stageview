@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
 <!--KOPF-->
+<script>/* Stagecraft Dock nur im Kalenderlink, ganz früh geladen (Ole 14.12.2026: „schneller aufpoppen“), sonst wie stagecraftDock früher */
+if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.createElement('script'); scDock.id = 'sc-dock-laden'; scDock.async = true;
+  scDock.src = 'https://mein.stagecraft.media/dock.js'; scDock.dataset.weg = '#o-leiste, .toast.zeigen, dialog[open]'; document.head.appendChild(scDock); }</script>
 <link rel="preconnect" href="https://stream.mux.com">
 <link rel="preconnect" href="https://image.mux.com">
 <script src="https://cdn.jsdelivr.net/npm/media-chrome@4.19.4/dist/iife/all.js"></script>
@@ -76,6 +79,7 @@
   .knoepfe { display: flex; gap: 8px; align-items: center; }
   .leiste .rund { width: 40px; height: 40px; --s: 22px; }
   /* Glas Pillen 40 px (Teilen, Verwalten, Sortierung) */
+  /* Zurück zur Kunden-Übersicht: seit 14.12.2026 das Stagecraft Dock im Kalenderlink (mein.stagecraft.media/dock.js, bringt sein Aussehen selbst mit) */
   .pille { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 13px; border-radius: 999px; color: var(--text);
     font-size: 14.5px; font-weight: 600; --s: 18px; white-space: nowrap; text-decoration: none;
     background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.045));
@@ -363,6 +367,10 @@
   .ck-uhr-liste div:hover { background: rgba(255,255,255,.07); }
   .ck-uhr-liste div.an { background: rgba(255,255,255,.11); }
   .ck-uhr-liste div[aria-selected="true"]::after { content: ""; margin-left: auto; width: 12px; height: 7px; border: solid var(--akzent); border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }
+  /* Am Handy größer (Ole 14.12.2026: „nur das, was dann rauskommt, darf gerne größer sein“), das Feld bleibt */
+  dialog.ck-handy .ck-uhr-liste { height: 340px; padding: 6px; border-radius: 18px; }
+  dialog.ck-handy .ck-uhr-liste div { height: 48px; padding: 0 16px; border-radius: 12px; font-size: 18px; }
+  dialog.ck-handy .ck-uhr-liste div[aria-selected="true"]::after { width: 15px; height: 8px; border-width: 0 0 2.5px 2.5px; }
   .ck-knoepfe { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   .ck-knoepfe button { height: 42px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: background .15s, opacity .15s, transform .2s; }
   .ck-knoepfe .ab { color: var(--muted); }
@@ -575,7 +583,7 @@
   /* Leiste „noch ohne Termin“ (Ole 14.12.2026: „deutlich größer“). Oben und beim Scrollen normal, erst ganz am Ende der Seite groß
      (Ole 14.12.2026: „erst ganz am Ende soll es größer werden“). Groß wächst sie nach oben in ihren Rand hinein (margin-top und height
      ändern sich gleich schnell), so bleibt die Seite gleich lang und die Leiste springt am Ende nicht hin und her */
-  .ckh-ohne { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 14px; height: 74px; margin-top: 52px;
+  .ckh-ohne { position: relative; display: flex; align-items: center; gap: 14px; height: 74px; margin-top: 52px;
     padding: 0 16px 0 12px; border-radius: 22px; transition: height .36s cubic-bezier(.32,.72,0,1), margin-top .36s cubic-bezier(.32,.72,0,1), border-radius .36s cubic-bezier(.32,.72,0,1), padding .36s cubic-bezier(.32,.72,0,1), gap .36s cubic-bezier(.32,.72,0,1); text-align: left; color: var(--text); background: rgba(46,46,43,.82); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.09), 0 10px 28px -10px rgba(0,0,0,.8); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .ckh-ohne b { display: block; font-size: 16.5px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* Schrift wechselt sofort, sonst bricht sie mitten im Übergang um */
@@ -585,7 +593,7 @@
   .ckh-stapel > span { position: relative; width: 29px; height: 51px; border-radius: 6px; overflow: hidden; background: var(--panel-2); box-shadow: 0 0 0 1.5px #2E2E2B;
     transition: width .36s cubic-bezier(.32,.72,0,1), height .36s cubic-bezier(.32,.72,0,1), margin .36s cubic-bezier(.32,.72,0,1), border-radius .36s cubic-bezier(.32,.72,0,1); }
   .ckh-stapel > span + span { margin-left: -10px; }
-  .ckh-ohne.gross { height: 108px; margin-top: 18px; border-radius: 26px; padding: 0 18px 0 14px; gap: 16px; }
+  .ckh-ohne.gross { height: 108px; margin-top: 24px; border-radius: 26px; padding: 0 18px 0 14px; gap: 16px; }
   .ckh-ohne.gross b { font-size: 15.5px; font-weight: 600; color: rgba(243,242,238,.86); }
   .ckh-ohne.gross .n { display: block; font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1.2; }
   .ckh-stapel .sv-mitte { display: none; }   /* im Stapel nur das Zeichen, kein Status Wort (lief im großen Bild über) */
@@ -618,11 +626,28 @@
   dialog.ck-handy h3 { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ckh-bisher { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ckh-f-kopf > .ck-rund { align-self: flex-start; }
+  .ckh-f-kopf > .ck-rund { align-self: flex-start; width: 44px; height: 44px; --s: 20px; }
   .ckh-f-text .ck-chips .st { height: 26px; font-size: 12px; padding: 0 10px 0 9px; }
-  .ckh-f-video { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-top: 1px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 13px;
-    font-weight: 600; color: var(--text); --s: 14px; background: var(--glas-flaeche); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08);
+  /* Größer (Ole 14.12.2026: „Video ansehen und den Kreuz Button auf dem Handy größer“) */
+  .ckh-f-video { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 42px; margin-top: 4px; padding: 0 17px 0 14px; border-radius: 999px; font-size: 15px;
+    font-weight: 600; color: var(--text); --s: 17px; text-decoration: none; background: var(--glas-flaeche); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08);
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* Kopf im Video Blatt (Ole 14.12.2026: „die großen Knöpfe dem Layout anpassen, Layout und Video größer, Header schöner“) */
+  .ckh-v-leiste { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 14px; }
+  .ckh-v-leiste .ck-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0; }
+  .ckh-v-leiste .ck-chips .st { height: 30px; font-size: 13px; padding: 0 12px 0 10px; }
+  .ckh-v-leiste > .ck-rund { flex: none; width: 44px; height: 44px; --s: 20px; -webkit-user-select: none; user-select: none; }
+  .ckh-v-kopf { display: flex; gap: 16px; align-items: stretch; }
+  .ckh-v-bild { position: relative; flex: none; width: 108px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background: var(--panel-2);
+    box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 12px 26px -14px rgba(0,0,0,.9); -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .ckh-v-bild img, .ckh-v-bild mux-video { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+  .ckh-v-play { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; --s: 18px;
+    color: #F3F2EE; background: rgba(18,18,17,.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
+  .ckh-v-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+  dialog.ck-handy .ckh-v-text h3 { font-size: 20px; line-height: 1.22; -webkit-line-clamp: 3; }
+  .ckh-v-text .ckh-bisher { font-size: 14.5px; }
+  .ckh-v-luft { flex: 1; min-height: 10px; }
+  .ckh-v-text .ckh-f-video { align-self: stretch; justify-content: center; height: 46px; margin-top: 0; padding: 0 14px; font-size: 15.5px; }
   .ckh-f-label { display: flex; justify-content: space-between; margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
   /* Tag wählen wie die Frist in StageHub (Ole 13.12.2026: „den ganzen Monat, jeden Tag als Punkt, einfach drauf drücken“):
      Monat mit Pfeilen, runde Tage, heute grün, gewählt gefüllt. Dazu nur: Ring = bisheriger Tag, kleiner Punkt = schon ein Video */
@@ -2302,7 +2327,7 @@
   // Kalender ein Video öffnet, kommt mit dem Pfeil oder Esc wieder in den Kalender, das Fenster des Videos geht wieder auf. Gemerkt im
   // Tab (sessionStorage), damit es auch über Links hinweg geht (Videos aus einem anderen Pipeline Link), höchstens 30 Minuten
   const svZurueck = () => { try { const z = JSON.parse(sessionStorage.getItem('sv-zurueck') || 'null');
-    return z && Date.now() - z.t < 30 * 60e3 && typeof z.pfad === 'string' && /^\/[a-z0-9]{6}(\/[a-z]+)?$/.test(z.pfad) ? z : null; } catch { return null; } };
+    return z && Date.now() - z.t < 30 * 60e3 && typeof z.pfad === 'string' && /^\/(kalender\/)?[a-z0-9]{6}(\/[a-z]+)?$/.test(z.pfad) ? z : null; } catch { return null; } };
   const svZurueckWeg = () => { try { sessionStorage.removeItem('sv-zurueck'); } catch {} };
   const ckZurueckMerken = () => { try { sessionStorage.setItem('sv-zurueck', JSON.stringify({ pfad: uebersichtUrl(), id: CKF ? CKF.id : null, t: Date.now() })); } catch {} };
   function ckZurueckPruefen() {
@@ -2547,21 +2572,10 @@
     freiRaus();
     const ende = karten ? '<p class="ckh-ende">Danach ist noch nichts geplant.</p>' : '<p class="ckh-ende">Ab hier ist noch nichts geplant. Sobald wir die nächsten Videos einplanen, stehen sie hier.</p>';
     const o = K.ohneTermin || [];
-    const ohne = o.length ? `<button type="button" class="ckh-ohne${ckhGrossAn ? ' gross' : ''}" data-ckh-ohne><span class="ckh-stapel" aria-hidden="true">${o.slice(0, 3).map(e => `<span>${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" draggable="false">` : ckZeichen(e)}</span>`).join('')}</span><span style="flex:1;min-width:0"><b><span class="n">${o.length === 1 ? '1 Video' : o.length + ' Videos'}</span> noch ohne Termin</b><small>Antippen zum Einplanen</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted)"><path d="m18 15-6-6-6 6"/></svg></button>` : '';
-    if (ohne) requestAnimationFrame(ckhGrossPruefen);     // nach dem Einsetzen: steht die Seite schon am Ende (oder passt ganz drauf)?
+    const ohne = o.length ? `<button type="button" class="ckh-ohne gross" data-ckh-ohne><span class="ckh-stapel" aria-hidden="true">${o.slice(0, 3).map(e => `<span>${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" draggable="false">` : ckZeichen(e)}</span>`).join('')}</span><span style="flex:1;min-width:0"><b><span class="n">${o.length === 1 ? '1 Video' : o.length + ' Videos'}</span> noch ohne Termin</b><small>Antippen zum Einplanen</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted)"><path d="m18 15-6-6-6 6"/></svg></button>` : '';
     return `<section class="ckh" aria-label="Content Kalender">${kopf}<div class="ckh-woche">${streifen}</div><div class="ckh-liste">${liste}${ende}</div>${ohne}${ckInfo()}</section>`;   // Info unter „noch ohne Termin“ (Ole 14.12.2026)
   }
-  // Erst ganz am Ende der Seite groß, oben und beim Scrollen normal (Ole 14.12.2026). Nur die Klasse wechselt (gleicher Wert ändert
-  // nichts), die Übergänge macht CSS. var statt let, weil die Leiste schon gezeichnet werden kann, bevor diese Zeile gelaufen ist
-  var ckhGrossAn = false;
-  function ckhGrossPruefen() {
-    const b = document.querySelector('.ckh-ohne'); if (!b) return;
-    const an = document.documentElement.scrollHeight - innerHeight - scrollY < 40;
-    if (an === ckhGrossAn && b.classList.contains('gross') === an) return; ckhGrossAn = an;
-    b.classList.toggle('gross', an);
-  }
-  addEventListener('scroll', ckhGrossPruefen, { passive: true });
-  addEventListener('resize', ckhGrossPruefen, { passive: true });
+  // „Noch ohne Termin“ steht seit 14.12.2026 als Block am Ende der Liste, immer groß (Ole: nicht mehr sticky, „kommt erst unten“).
   $('raster').addEventListener('click', ev => {
     const b = ev.target.closest('.ckh [data-ckh-tag], .ckh [data-ckh-schritt], .ckh [data-ckh-heute], .ckh [data-ckh-ohne]'); if (!b) return;
     const heute = ckHeute();
@@ -2797,16 +2811,21 @@
       ${kann ? `<div><div class="ck-label" data-f="vlabel"></div><div class="ck-termin"><div class="ck-karte ck-mini" data-f="mini"></div><div class="ck-uhr-box"><label class="ck-label" for="ck-uhr-f">Uhrzeit</label><input class="ck-uhr" id="ck-uhr-f" value="${esc(e.zeit || '17:00')}" inputmode="numeric" aria-label="Uhrzeit"></div></div></div>` : ''}
       <div data-f="rest" style="display:flex;flex-direction:column;gap:12px"></div></section></div>${entwurf ? '' : ckCaptionHtml(e)}`;
   }
-  // Handy: Blatt von unten (Ole 13.12.2026: Video nur klein mit Bild, „Video ansehen“ öffnet es kurz im Player oder in StageView,
-  // das Wichtigste ist der neue Termin). Tage zum Wischen, belegte Tage mit Bild, Uhrzeit als Feld mit Viertelstunden Liste
+  // Handy: Blatt von unten (Ole 13.12.2026: Video nur klein mit Bild, das Wichtigste ist der neue Termin). „Video ansehen“ öffnet seit
+  // 14.12.2026 immer die echte StageView Videoseite (Ole: „wirklich ein StageView Player, nicht im kleinen Fenster oder Vollbild“),
+  // zurück geht es mit dem Pfeil in den Kalender, das Blatt geht wieder auf. Nur ohne StageView Seite spielt es noch hier. Tage zum Wischen, belegte Tage mit Bild, Uhrzeit als Feld mit Viertelstunden Liste
   function ckhFensterHtml(e) {
     const online = e.status === 'online', entwurf = e.status === 'entwurf', geplant = !online && !entwurf && e.status !== 'laeuft', pfad = ckSvPfad(e);
-    const kann = (geplant || entwurf) && !!e.verschiebbar, spielt = !!(e.video || pfad);
+    const kann = (geplant || entwurf) && !!e.verschiebbar;
     const bild = e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="">` : e.video ? `<img src="https://image.mux.com/${esc(e.video)}/thumbnail.webp?width=240&time=1" alt="">` : entwurf ? ckZeichen(e) : '';
+    // Kopf (Ole 14.12.2026: „Layout und Video größer, Header schöner“): oben Status, Plattformen und Schließen in einer Leiste, darunter
+    // großes Vorschaubild (antippbar, öffnet StageView) und daneben Titel, Termin und „Video ansehen“ unten bündig mit dem Bild
+    const bildBox = pfad ? `<a class="ckh-v-bild" href="${esc(pfad)}" data-ck-sv aria-label="Video in StageView ansehen">${bild}${bild ? `<span class="ckh-v-play" aria-hidden="true">${icon('play')}</span>` : ''}</a>`
+      : `<div class="ckh-v-bild" data-ck-video aria-hidden="true">${bild}</div>`;
+    const ansehen = pfad ? `<a class="ckh-f-video" href="${esc(pfad)}" data-ck-sv>${icon('play')}Video ansehen</a>` : e.video ? `<button type="button" class="ckh-f-video" data-ckh-play>${icon('play')}Video ansehen</button>` : '';
     return `<div class="ckh-griff-zone" aria-hidden="true"><div class="ckh-griff"></div></div>
-      <div class="ckh-f-kopf"><div class="ckh-f-bild" data-ck-video aria-hidden="true">${bild}</div>
-      <div class="ckh-f-text"><div class="ck-chips" data-f="kopf"></div><h3>${esc(e.titel)}</h3><div class="ckh-bisher" data-f="termin"></div>${spielt ? `<button type="button" class="ckh-f-video" data-ckh-play>${icon('play')}Video ansehen</button>` : ''}</div>
-      <button type="button" class="ck-rund" data-ck-zu aria-label="Schließen" title="Schließen">${icon('x-mark')}</button></div>
+      <div class="ckh-v-leiste"><div class="ck-chips" data-f="kopf"></div><button type="button" class="ck-rund" data-ck-zu aria-label="Schließen" title="Schließen">${icon('x-mark')}</button></div>
+      <div class="ckh-v-kopf">${bildBox}<div class="ckh-v-text"><h3>${esc(e.titel)}</h3><div class="ckh-bisher" data-f="termin"></div><div class="ckh-v-luft"></div>${ansehen}</div></div>
       ${kann ? `<div class="ckh-f-label"><span data-f="vlabel"></span><span data-f="monat"></span></div><div class="ckh-kal" data-f="mini"></div>
       <div class="ckh-zeit-zeile"><label for="ckh-uhr">Uhrzeit</label><input class="ck-uhr" id="ckh-uhr" value="${esc(e.zeit || '17:00')}" readonly inputmode="none" aria-label="Uhrzeit"></div>` : ''}
       <div class="ckh-rest" data-f="rest"></div>${entwurf ? '' : ckCaptionHtml(e)}`;
@@ -3128,7 +3147,7 @@
   function ckUhrLage() {
     if (!CKU) return;
     const f = CKU.feld; if (!f.isConnected) { ckUhrZu(); return; }
-    const r = f.getBoundingClientRect(), b = Math.max(r.width, 128), H = 264;
+    const handy = !!CKU.el.closest('dialog.ck-handy'), r = f.getBoundingClientRect(), b = Math.max(r.width, handy ? 180 : 128), H = handy ? 340 : 264;
     let y = r.bottom + 6; if (y + H > innerHeight - 8 && r.top - 6 - H > 8) y = r.top - 6 - H;
     Object.assign(CKU.el.style, { left: Math.round(Math.max(8, Math.min(r.left, innerWidth - b - 8))) + 'px', top: Math.round(y) + 'px', width: Math.round(b) + 'px' });
   }
@@ -3138,7 +3157,7 @@
     z[CKU.an]?.classList.remove('an'); CKU.an = i;
     const x = z[i]; if (!x) return;
     x.classList.add('an');
-    if (mitte) CKU.el.scrollTop = Math.max(0, x.offsetTop - 2 * x.offsetHeight - 6);
+    if (mitte) CKU.el.scrollTop = Math.max(0, x.offsetTop - Math.round((CKU.el.clientHeight - x.offsetHeight) / 2));
     else if (x.offsetTop < CKU.el.scrollTop + 6) CKU.el.scrollTop = x.offsetTop - 6;
     else if (x.offsetTop + x.offsetHeight > CKU.el.scrollTop + CKU.el.clientHeight - 6) CKU.el.scrollTop = x.offsetTop + x.offsetHeight - CKU.el.clientHeight + 6;
   }
@@ -3401,6 +3420,8 @@
     if (!$('videoseite').hidden) { statusZeichnen(); weitereZeichnen(); }
     if (!$('platzseite').hidden) platzZeichnen();
   }
+
+  // Stagecraft Dock (Ole 14.12.2026, ersetzt die Zurück Pille): lädt ein kleines Skript ganz oben im Kopf, nur im Kalenderlink.
 
   function kopfFuellen() {
     P.art = P.art === 'pipeline' || P.art === 'kalender' ? P.art : 'galerie';
