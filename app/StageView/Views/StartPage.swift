@@ -308,6 +308,7 @@ struct CustomerPage: View {
     @Binding var path: [Route]
     @State private var store = Store.shared
     @State private var editing = false
+    @State private var settings = false
     @State private var newLink: NewLinkStart?
     @State private var deleting: Project?
     /// Eigener Filter, verstellt nicht still die Startseite (Review 22.11.2026)
@@ -344,10 +345,26 @@ struct CustomerPage: View {
                             editing = true
                         } label: { CapsuleButtonLabel(title: "Bearbeiten", symbol: "pencil") }
                             .buttonStyle(PressStyle())
+                        // Einstellungen des Kunden als eigenes Fenster (Ole, 14.12.2026), wie das Zahnrad beim Kunden im Dashboard
+                        Button {
+                            Haptics.select()
+                            var t = Transaction()
+                            t.disablesAnimations = true
+                            withTransaction(t) { settings = true }
+                        } label: {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Palette.text)
+                                .frame(width: 44, height: 44)
+                                .background(Palette.surface, in: Circle())
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Einstellungen")
+                        .accessibilityIdentifier("kunde-einstellungen")
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
-                    // Kalenderlink des Kunden und seine Einstellung (seit 14.12.2026 wie im Dashboard)
+                    // Kalenderlink des Kunden (seit 14.12.2026 wie im Dashboard)
                     CustomerCalendarBox(customer: customer)
                         .padding(.horizontal, 20)
                         .padding(.top, 18)
@@ -359,6 +376,14 @@ struct CustomerPage: View {
                              subtitle: { p in [p.company, p.code ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") })
                 }
                 .sheet(isPresented: $editing) { CustomerEditSheet(customer: customer) }
+                .fullScreenCover(isPresented: $settings) {
+                    CustomerSettingsDialog(id: customer.id) {
+                        var t = Transaction()
+                        t.disablesAnimations = true
+                        withTransaction(t) { settings = false }
+                    }
+                    .presentationBackground(.clear)
+                }
             } else {
                 Text("Diesen Kunden gibt es nicht mehr.").font(.system(size: 15)).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

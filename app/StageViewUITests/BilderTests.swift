@@ -513,6 +513,8 @@ final class BilderTests: XCTestCase {
 
         a = app("kundenseite:clemens-kauschke")
         bild("k13-kunde", warten: 4)
+        a.buttons["kunde-einstellungen"].firstMatch.tap()
+        bild("k14-kunde-einstellungen", warten: 1)
         a.terminate()
     }
 
