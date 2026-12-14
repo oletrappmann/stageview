@@ -160,8 +160,6 @@ final class BilderTests: XCTestCase {
         bild("c-zskz92-3", warten: 1.5)
         a.swipeDown(); a.swipeDown(); a.swipeDown(); a.swipeDown()
         Thread.sleep(forTimeInterval: 0.8)
-        a.buttons["kunde-sortierung"].firstMatch.tap()
-        bild("c-sortierung")
         a.terminate()
 
         a = app("kundenansicht:zskz92")
@@ -471,22 +469,59 @@ final class BilderTests: XCTestCase {
 
     /// Pipeline Link und Galerie Link in der App (10.12.2026): Kundenansicht Liste, Raster, Kalender, Verwalten mit Platzhaltern,
     /// Art Schalter, Platzhalter Fenster, Posting Datum, Neuer Link als Pipeline
+    /// Content Kalender im Pipeline Link (14.12.2026): Tagesliste, Blatt eines Videos, Tag und Uhrzeit wählen, Caption, Noch ohne
+    /// Termin, Schalter im Link, Kalenderlink beim Kunden. Kalenderdaten echt (api/kalender ist zum Ansehen offen), Ändern gespielt
+    func testKalender() {
+        var a = app("kundenansicht:nk9w5u")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["ansicht-kalender"].firstMatch.tap()
+        bild("k01-kalender", warten: 4)
+        a.swipeUp()
+        bild("k02-kalender-mitte", warten: 1.2)
+        a.swipeUp(); a.swipeUp(); a.swipeUp()
+        bild("k03-kalender-ende", warten: 1.2)
+        a.descendants(matching: .any)["kalender-ohne-termin"].firstMatch.tap()
+        bild("k04-ohne-termin", warten: 1.5)
+        a.descendants(matching: .any).matching(identifier: "kalender-karte").element(boundBy: 0).tap()
+        bild("k05-entwurf-blatt", warten: 2)
+        a.terminate()
+
+        a = app("kundenansicht:nk9w5u")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["ansicht-kalender"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 4)
+        a.descendants(matching: .any).matching(identifier: "kalender-karte").element(boundBy: 0).tap()
+        bild("k06-blatt", warten: 2)
+        let tage = a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Freitag, 18. Dezember' OR label BEGINSWITH 'Samstag, 19. Dezember'"))
+        if tage.firstMatch.waitForExistence(timeout: 2) { tage.firstMatch.tap() }
+        bild("k07-tag-gewaehlt", warten: 1)
+        a.descendants(matching: .any)["kalender-uhrzeit"].firstMatch.tap()
+        bild("k08-uhrzeit", warten: 1.2)
+        a.buttons["18:00"].firstMatch.tap()
+        bild("k09-uhrzeit-gewaehlt", warten: 1)
+        a.swipeUp()
+        bild("k10-caption", warten: 1.2)
+        a.terminate()
+
+        a = app("projekt:nk9w5u")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["reiter-einstellungen"].firstMatch.tap()
+        bild("k11-schalter", warten: 1.5)
+        a.swipeUp()
+        bild("k12-schalter-unten", warten: 1.2)
+        a.terminate()
+
+        a = app("kundenseite:clemens-kauschke")
+        bild("k13-kunde", warten: 4)
+        a.terminate()
+    }
+
     /// Sortierrichtung mit zwei Pfeilen und Online aus Metricool (12.12.2026)
     func testOnline() {
         var a = app("kundenansicht:8jberw")
         Thread.sleep(forTimeInterval: 3)
         a.buttons["ansicht-liste"].firstMatch.tap()
-        bild("o01-kunde-sortierung", warten: 1.2)
-        a.buttons["richtung-auf"].firstMatch.tap()
-        bild("o02-kunde-umgekehrt", warten: 1.2)
-        a.terminate()
-
-        a = XCUIApplication()
-        a.launchEnvironment["SV_DEMO"] = "kundenansicht:8jberw"
-        a.launchEnvironment["SV_DEMO_DATEI"] = daten
-        a.launchArguments += ["-sv.kunde.sortierung.2", "neu", "-sv.kunde.richtung.auf", "YES"]
-        a.launch()
-        bild("o03-kunde-lang", warten: 3)
+        bild("o01-kunde-liste", warten: 1.2)
         a.terminate()
 
         a = app("projekt:8jberw")

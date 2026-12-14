@@ -347,6 +347,10 @@ struct CustomerPage: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
+                    // Kalenderlink des Kunden und seine Einstellung (seit 14.12.2026 wie im Dashboard)
+                    CustomerCalendarBox(customer: customer)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 18)
                     LinkFeed(projects: list, actions: StartActions(open: { path.append(.project($0.key)) },
                                                                    play: { project, video, source in store.play(project, video, source: source) },
                                                                    newLink: { _ in }, customer: { _ in }, delete: { deleting = $0 },

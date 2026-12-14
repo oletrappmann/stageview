@@ -165,6 +165,9 @@ enum LinkStage: String {
 struct Me: Decodable, Equatable {
     var zugang: String
     var name: String
+    /// Darf das Passwort eines Kunden für den Kalender sehen (seit 14.12.2026 fest nur Ole und Jonas, Server KALENDER_PASSWORT)
+    var passwort: Bool? = nil
+    var mayShowPassword: Bool { passwort == true }
 }
 
 struct Overview: Decodable {
@@ -389,12 +392,14 @@ struct Project: Decodable, Identifiable, Hashable {
     var onlineRest: OnlineRest?
     /// Wann zuletzt geprüft wurde (2026-12-12T15:45)
     var onlineCheckedAt: String?
+    /// Content Kalender im Link (seit 13.12.2026, Standard aus seit 14.12.2026): die Kalender Ansicht zeigt den ganzen Plan des Kunden
+    var calendar = false
 
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
         case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, gruppen, dreh, angelegt, stand, letzte, videos, wartend, kommentare
-        case drive_weg, drive_hinweis, art, online_auto, online_ruht, online_check
+        case drive_weg, drive_hinweis, art, online_auto, online_ruht, online_check, kalender
     }
 
     private struct Gone: Decodable { var titel: String? }
@@ -432,6 +437,7 @@ struct Project: Decodable, Identifiable, Hashable {
         onlineAuto = c.lenient(.online_auto, false)
         onlineRest = c.lenient(.online_ruht)
         onlineCheckedAt = (c.lenient(.online_check) as Check?)?.am
+        calendar = kind == .pipeline && c.lenient(.kalender, false)
     }
 
     /// Erklärung unter dem Schalter, wie im Dashboard (onlineText in admin.html)
@@ -534,8 +540,15 @@ struct Customer: Decodable, Identifiable, Hashable {
     var company: String
     var source: String
     var links: Int
+    /// Neue Pipeline Links bekommen den Content Kalender gleich mit (seit 14.12.2026, Zahnrad beim Kunden im Dashboard)
+    var calendarDefault = false
+    /// Kalenderlink des Kunden (seit 14.12.2026): Link nur mit dem Content Kalender, videos.stagecraft.media/kalender/<code>.
+    /// Öffnet sich nie in der App (Ole), sondern immer im Browser
+    var calendarLink: URL?
+    var calendarCode: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, firma, quelle, links }
+    enum CodingKeys: String, CodingKey { case id, name, firma, quelle, links, kalender_standard, kalender_link }
+    private struct CalLink: Decodable { var code: String?; var link: String? }
 
     init(id: String, name: String, company: String = "", source: String = "stageview", links: Int = 0) {
         self.id = id; self.name = name; self.company = company; self.source = source; self.links = links
@@ -548,7 +561,13 @@ struct Customer: Decodable, Identifiable, Hashable {
         company = c.lenient(.firma, "")
         source = c.lenient(.quelle, "")
         links = Int(c.number(.links) ?? 0)
+        calendarDefault = c.lenient(.kalender_standard, false)
+        let cal: CalLink? = c.lenient(.kalender_link)
+        calendarLink = cal?.link.flatMap(URL.init(string:))
+        calendarCode = cal?.code
     }
+
+    var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
 
     /// Wie gehoertZu() im Dashboard: über den Kunden Ordner, sonst über den Namen
     func owns(_ project: Project) -> Bool {

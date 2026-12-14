@@ -88,6 +88,8 @@ final class Store {
     var playing: PlayerRequest?
     /// Wohin die Navigation springen soll (Link von außen), MainView übernimmt es
     var jump: [Route]?
+    /// Ansicht, in der die Kundenansicht aufgehen soll (Link /<code>/kalender, /liste, /raster, seit 14.12.2026 wie im Web)
+    var wantedView: (key: String, view: String)?
     /// Fenster „Im Drive öffnen“, wenn ein Link mehrere Ordner hat
     var driveFolders: DriveFoldersRequest?
     private var driveFolderCache: [String: [DriveFolder]] = [:]
@@ -238,12 +240,20 @@ final class Store {
         guard signedIn, overview != nil else { pendingLink = url; return }
         playing = nil
         guard let first = parts.first, first != "admin" else { jump = []; return }
+        // Kalenderlink eines Kunden (seit 14.12.2026): öffnet sich nie in der App (Ole), immer im Browser. Die App Link Liste lässt
+        // /kalender/* aus, kommt er trotzdem an (z.B. als stageview://), geht er in Safari weiter
+        if first == "kalender" {
+            if let web = URL(string: "https://videos.stagecraft.media" + url.path) { UIApplication.shared.open(web, options: [.universalLinksOnly: false]) }
+            return
+        }
         // Alte Form /<slug>-<code> leitet der Server um, hier reicht der Code am Ende
         let code = String(first.split(separator: "-").last ?? Substring(first))
         guard let project = project(code: code) else {
             show("Diesen Link gibt es nicht (mehr) oder er ist noch nicht in der Übersicht.", error: true)
             return
         }
+        // /<code>/kalender, /liste, /raster: die Ansicht steht in der Adresse (Web seit 13.12.2026)
+        if parts.count == 2, ["kalender", "liste", "raster"].contains(parts[1]) { wantedView = (project.key, parts[1]) }
         jump = [.client(project.key)]
         if parts.count > 1, let nr = Int(parts[1]), let video = project.shownVideos.first(where: { $0.nr == nr }) {
             Task { @MainActor in
@@ -510,6 +520,38 @@ final class Store {
             try await API.post("admin/projekt/\(code)", ["online_auto": on])
         }
         await refresh()
+    }
+
+    /// Content Kalender im Link an oder aus (seit 13.12.2026, Standard aus): die Kalender Ansicht zeigt dann den ganzen Plan des Kunden
+    func setCalendar(_ project: Project, _ on: Bool) async {
+        guard let code = project.code, project.calendar != on else { return }
+        if var o = overview, let i = o.projects.firstIndex(where: { $0.key == project.key }) {
+            o.projects[i].calendar = on
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+        }
+        _ = await run("kalender-\(code)", done: on ? "Content Kalender im Link ist an" : "Content Kalender im Link ist aus") {
+            try await API.post("admin/projekt/\(code)", ["kalender": on])
+        }
+        await refresh()
+    }
+
+    /// Neue Pipeline Links eines Kunden mit Content Kalender (seit 14.12.2026, Zahnrad beim Kunden im Dashboard)
+    func setCalendarDefault(_ customer: Customer, _ on: Bool) async {
+        guard customer.calendarDefault != on else { return }
+        if var o = overview, let i = o.customers.firstIndex(where: { $0.id == customer.id }) {
+            o.customers[i].calendarDefault = on
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { overview = o }
+        }
+        _ = await run("kalender-standard-\(customer.id)",
+                      done: on ? "Neue Pipeline Links bekommen den Content Kalender" : "Neue Pipeline Links starten ohne Content Kalender") {
+            try await API.post("admin/kunden/\(customer.id)", ["kalender_standard": on])
+        }
+        await refresh()
+    }
+
+    /// Passwort des Kunden für den Kalender (= Stage Reply Passwort), nur Ole und Jonas, jedes Anzeigen steht im Reply Protokoll
+    func customerPassword(_ id: String) async throws -> CustomerPassword {
+        try await API.post("admin/kunden/\(id)/passwort")
     }
 
     /// „Online prüfen“: sieht sofort in Metricool nach, setzt Gepostetes auf Online und übernimmt Posting Daten (dauert wenige Sekunden)

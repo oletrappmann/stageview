@@ -3264,13 +3264,24 @@ class MetricoolGroessen:
             schreiben_json(GROESSEN_DATEI, {u: g for u, g in self.cache.items() if g})
 
 
+# Recycled Content (Ole 14.12.2026): Posts mit dem Metricool Label „Recycled Content“ sind interne Reposts der Recycling Engine
+# (z. B. TikTok Reposts mit der Test Reel Datei). StageView sieht sie nicht: sie setzen kein Posting Datum und kein Online, gelten
+# nicht als Post ohne Datei und lassen sich nicht zuordnen. Der Content Kalender blendet sie genauso aus (STAGECRAFT_STAGEBOARD).
+RECYCLED_LABEL = "recycled content"
+
+
+def ist_recycled(q):
+    return any(str((t or {}).get("name") or "").strip().lower() == RECYCLED_LABEL for t in (q.get("brandTags") or []))
+
+
 def metricool_posts(marke, von, bis):
     r = subprocess.run([str(METRICOOL_BEFEHL), "posts", str(marke), von.strftime("%Y-%m-%d"), bis.strftime("%Y-%m-%d"), "--json"],
                        capture_output=True, text=True, timeout=240)
     if r.returncode:
         raise RuntimeError(f"Metricool: {(r.stderr or r.stdout).strip()[:200]}")
     d = json.loads(r.stdout or "[]")
-    return d if isinstance(d, list) else d.get("posts") or d.get("data") or []
+    posts = d if isinstance(d, list) else d.get("posts") or d.get("data") or []
+    return [q for q in posts if not ist_recycled(q)]
 
 
 def post_kurz(q, groessen):

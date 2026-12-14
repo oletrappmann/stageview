@@ -57,9 +57,10 @@ enum ClientView: String, CaseIterable {
 /// Kundenansicht eines Links, so wie der Kunde videos.stagecraft.media/<code> sieht (Ole, 22.11.2026: „Projektlinks mit mehreren
 /// Videos in der App in der Client View öffnen“). Seit 10.12.2026 im neuen Glas Look der Videoseite (Ole: „die Projektlinks ein
 /// bisschen anpassen nach dem neuen CI“): im Kopf nur Kunde und Headline, darunter der Glas Umschalter Raster, Liste, Kalender
-/// (Kalender nur Pipeline) mit gleitendem Daumen. Standard: sobald ein fertiges Video drin ist Raster, nur Platzhalter Liste, die Wahl
-/// wird nicht gemerkt. Raster mit Status und Posting unter jeder Kachel (Pipeline), Platzhalter mit dem StageView Zeichen, „Neue
-/// Version“ oben links im Bild. Liste mit Kategorien als Karten. Kalender als Tagesliste wie im Web am Handy. Das Team ändert den
+/// (Kalender nur im Pipeline Link mit Content Kalender, seit 14.12.2026) mit gleitendem Daumen. Standard: sobald ein fertiges Video
+/// drin ist Raster, nur Platzhalter Liste, die Wahl wird nicht gemerkt. Raster mit Status unter jeder Kachel (Pipeline, ohne Posting
+/// Datum seit 14.12.2026), Platzhalter mit dem StageView Zeichen, „Neue Version“ oben links im Bild. Liste mit Kategorien als Karten,
+/// dort Status und Posting. Kalender = Content Kalender (ContentCalendarView). Keine Sortierung (wie im Web am Handy). Das Team ändert den
 /// Status direkt an der Pille. YouTube Video groß und Shorts zum Wischen, sobald ein Abschnitt beide Formate hat (seit 01.12.2026).
 struct ClientPage: View {
     let key: String
@@ -70,26 +71,19 @@ struct ClientPage: View {
     @State private var ordering = false
     @State private var view: ClientView = .raster
     @State private var standard: ClientView?
-    @State private var month: DateComponents?
     @State private var choosingStatus: Video?
     @State private var postingFor: VideoRef?
     @State private var versionFor: VideoRef?
-    /// Standard im Pipeline Link ist seit 12.12.2026 Status (Ole), deshalb ein neuer Schlüssel: alte Wahl zählt nicht mehr
-    @AppStorage("sv.kunde.sortierung.2") private var sortRaw = ""
-    /// Richtung der Sortierung (Ole, 12.12.2026: „zwei Pfeile, von oben nach unten oder von unten nach oben“), gemerkt pro Gerät
-    @AppStorage("sv.kunde.richtung.auf") private var reversed = false
     @Namespace private var segSpace
-    @Namespace private var arrowSpace
     @Environment(\.zoomSpace) private var zoom
 
     private var project: Project? { store.project(key) }
     private var review: ReviewStore? { project?.code.map(ReviewStore.of) }
     private var layout: ClientLayout { project?.code.flatMap(layouts.layout) ?? ClientLayout() }
 
-    private func sort(_ p: Project) -> ClientSort {
-        let options = ClientSort.options(p.kind)
-        return ClientSort(rawValue: sortRaw).flatMap { options.contains($0) ? $0 : nil } ?? options[0]
-    }
+    /// Am Handy keine Sortierung (Web seit 13.12.2026, Ole: „die Sortierungselemente auf der Handy View ausblenden“, App seit
+    /// 14.12.2026 genauso): immer die Standard Reihenfolge, im Pipeline Link Status, in der Galerie die Reihenfolge des Links
+    private func sort(_ p: Project) -> ClientSort { ClientSort.options(p.kind)[0] }
 
     private enum Kind { case normal, wide, main, short }
 
@@ -128,6 +122,8 @@ struct ClientPage: View {
             Task { await review?.setStatus(s, for: video) }
         }
         .task(id: project?.code) { if let code = project?.code { await layouts.load(code) } }
+        .onAppear(perform: takeWantedView)
+        .onChange(of: store.wantedView?.key) { _, _ in takeWantedView() }
         .onAppear { review?.watch() }
         .onDisappear { review?.unwatch() }
     }
@@ -161,12 +157,12 @@ struct ClientPage: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
                 Group {
-                    if shown.isEmpty {
-                        Text(project.isPipeline ? "Hier sind noch keine Videos." : "Hier sind noch keine Videos.")
+                    if current(project) == .kalender {
+                        ContentCalendarView(project: project)
+                    } else if shown.isEmpty {
+                        Text("Hier sind noch keine Videos.")
                             .font(.system(size: 15)).foregroundStyle(Palette.muted)
                             .frame(maxWidth: .infinity).padding(.vertical, 40)
-                    } else if current(project) == .kalender {
-                        calendar(project)
                     } else {
                         sections(project)
                     }
@@ -179,20 +175,28 @@ struct ClientPage: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .refreshable {
             await store.refresh(quiet: false)
-            if let code = project.code { await layouts.load(code) }
+            if let code = project.code {
+                await layouts.load(code)
+                if current(project) == .kalender { await CalendarStore.of(code).load(force: true) }
+            }
             await review?.load()
         }
         .onChange(of: auto, initial: true) { _, now in
-            if standard != now { standard = now; view = now }
+            // Steht eine Ansicht in der Adresse (/kalender), springt die Standard Ansicht nicht darüber
+            if standard != now { standard = now; if view != .kalender { view = now } }
         }
-        .animation(.spring(response: 0.38, dampingFraction: 0.88), value: closed)
-        .animation(.easeOut(duration: 0.25), value: sortRaw)
-        .animation(.easeOut(duration: 0.25), value: reversed)
     }
 
-    /// Gewählte Ansicht. Den Kalender zeigt die App nicht mehr (Ole, 10.12.2026: „auf der Handy App die Kalender View gar nicht erst anzeigen“),
-    /// im Web bleibt er. Der Code dafür bleibt unten, falls er zurückkommen soll
-    private func current(_ p: Project) -> ClientView { view == .kalender ? .raster : view }
+    /// Gewählte Ansicht. Kalender nur im Pipeline Link mit eingeschaltetem Content Kalender (seit 14.12.2026 wie im Web am Handy:
+    /// ohne Schalter gibt es dort keinen Kalender)
+    private func current(_ p: Project) -> ClientView { view == .kalender && !p.calendar ? (standard ?? .raster) : view }
+
+    /// Link von außen mit Ansicht in der Adresse (/<code>/kalender, /liste, /raster)
+    private func takeWantedView() {
+        guard let wanted = store.wantedView, wanted.key == key else { return }
+        store.wantedView = nil
+        if let v = ClientView(rawValue: wanted.view) { view = v }
+    }
 
     /// Kopf: Verlauf im Stagecraft Grün mit Lichtflecken, Kunde · Firma, Titel. Nur ein eigener Hinweis des Links steht darunter
     /// (Ole, 10.12.2026: „im Kopf nur Kunde und Headline“)
@@ -228,7 +232,7 @@ struct ClientPage: View {
     /// Glas Umschalter Raster, Liste, Kalender (gleitender Daumen, Standard steht links), darunter Kategorien und Sortierung
     private func toolbar(_ project: Project, standard: ClientView) -> some View {
         let order: [ClientView] = (standard == .liste ? [.liste, .raster, .kalender] : [.raster, .liste, .kalender])
-            .filter { $0 != .kalender }
+            .filter { $0 != .kalender || project.calendar }
         let chosen = current(project)
         return VStack(spacing: 10) {
             HStack(spacing: 2) {
@@ -262,112 +266,30 @@ struct ClientPage: View {
             }
             .padding(4)
             .glassEffect(.regular, in: .capsule)
-            // Passt nicht alles in eine Reihe, wird zuerst „Kategorien“ zum Symbol, dann fällt „Sortiert nach“ weg
-            ViewThatFits(in: .horizontal) {
-                sortRow(project, chosen: chosen, compactCategories: false, compactSort: false)
-                sortRow(project, chosen: chosen, compactCategories: true, compactSort: false)
-                sortRow(project, chosen: chosen, compactCategories: true, compactSort: true)
+            // Sortierung gibt es am Handy nicht mehr (wie im Web seit 13.12.2026), es bleibt „Kategorien“ fürs Team
+            if project.code != nil && project.shownVideos.count > 1 && chosen != .kalender {
+                categoriesRow(project)
             }
         }
     }
 
-    private func sortRow(_ project: Project, chosen: ClientView, compactCategories: Bool, compactSort: Bool) -> some View {
+    private func categoriesRow(_ project: Project) -> some View {
         HStack(spacing: 8) {
-            if project.code != nil && project.shownVideos.count > 1 && chosen != .kalender {
-                Button {
-                    Haptics.select()
-                    ordering = true
-                } label: {
-                    Group {
-                        if compactCategories {
-                            Image(systemName: "folder").frame(width: 36)
-                        } else {
-                            Label("Kategorien", systemImage: "folder").padding(.horizontal, 14)
-                        }
-                    }
+            Button {
+                Haptics.select()
+                ordering = true
+            } label: {
+                Label("Kategorien", systemImage: "folder")
+                    .padding(.horizontal, 14)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Palette.text)
                     .frame(height: 36)
                     .glassEffect(.regular.interactive(), in: .capsule)
-                    .accessibilityLabel("Kategorien")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("kunde-kategorien")
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("kunde-kategorien")
             Spacer(minLength: 0)
-            if chosen != .kalender {
-                sortMenu(project, compact: compactSort)
-                directionSwitch(project)
-            }
         }
-    }
-
-    /// Zwei Pfeile neben der Sortierung wie im Web (.seg.richtung): runter = so wie beschrieben, hoch = umgekehrt, gleitender Daumen
-    private func directionSwitch(_ project: Project) -> some View {
-        let texts = sort(project).directions
-        return HStack(spacing: 0) {
-            ForEach([false, true], id: \.self) { up in
-                let on = reversed == up
-                Button {
-                    guard !on else { return }
-                    Haptics.select()
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { reversed = up }
-                } label: {
-                    Image(systemName: up ? "arrow.up" : "arrow.down")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(on ? Palette.text : Palette.muted)
-                        .frame(width: 32, height: 30)
-                        .background {
-                            if on {
-                                Capsule()
-                                    .fill(LinearGradient(colors: [.white.opacity(0.24), .white.opacity(0.13)], startPoint: .top, endPoint: .bottom))
-                                    .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-                                    .matchedGeometryEffect(id: "richtung", in: arrowSpace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(up ? texts.up : texts.down)
-                .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
-                .accessibilityIdentifier(up ? "richtung-auf" : "richtung-ab")
-            }
-        }
-        .padding(3)
-        .glassEffect(.regular, in: .capsule)
-    }
-
-    private func sortMenu(_ project: Project, compact: Bool = false) -> some View {
-        let now = sort(project)
-        return Menu {
-            ForEach(ClientSort.options(project.kind), id: \.self) { option in
-                Button {
-                    Haptics.select()
-                    sortRaw = option.rawValue
-                } label: {
-                    if option == now {
-                        Label { Text(option.title); Text(option.help) } icon: { Image(systemName: "checkmark") }
-                    } else {
-                        Text(option.title)
-                        Text(option.help)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                if !compact { Text("Sortiert nach").foregroundStyle(Palette.muted) }
-                Text(now.title).foregroundStyle(Palette.text).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.muted).padding(.leading, 2)
-            }
-            .font(.system(size: 14, weight: .medium))
-            .padding(.leading, 14)
-            .padding(.trailing, 12)
-            .frame(height: 36)
-            .glassEffect(.regular.interactive(), in: .capsule)
-        }
-        .menuOrder(.fixed)
-        .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
-        .accessibilityIdentifier("kunde-sortierung")
     }
 
     // MARK: Sortieren und Abschnitte
@@ -398,12 +320,7 @@ struct ClientPage: View {
             }
             }
         }()
-        guard reversed else { return list }
-        // Umgekehrt: Videos ohne Posting Datum bleiben beim Posting Datum trotzdem am Ende (wie im Web)
-        if mode == .posting { return list.filter { $0.posting != nil }.reversed() + list.filter { $0.posting == nil } }
-        // Beim Status bleiben Unbearbeitet und In Bearbeitung immer ganz unten (Ole, 12.12.2026)
-        if mode == .status { return list.filter { !status($0).inProgress }.reversed() + list.filter { status($0).inProgress } }
-        return list.reversed()
+        return list
     }
 
     /// Kategorien als Abschnitte (Raster: Überschrift mit Linie, Liste: jede Kategorie eine Karte), die Sortierung gilt darin
@@ -470,28 +387,38 @@ struct ClientPage: View {
                         tiles(videos, project: project, wide: project.allLandscape)
                     }
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                // Klappen wie im Web seit 14.12.2026 (Ole: „ein bisschen ruckelig“): der Inhalt blendet nur aus bzw. ein, alles darunter
+                // gleitet in einer Bewegung nach. Vorher schob .move den ganzen Inhalt um seine eigene Höhe, das ruckelte bei vielen Kacheln
+                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(0.08)),
+                                        removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
         }
         if list {
-            // Liste: Kategorien als massive Karten mit Tiefe (wie .ist-liste .gruppe im Web)
+            // Liste: Kategorien als massive Karten mit Tiefe (wie .ist-liste .gruppe im Web). Der Schatten hängt nur an der Fläche, nicht
+            // am ganzen Inhalt: so muss beim Klappen nicht jedes Bild die Karte samt Inhalt neu weichzeichnen
             body
                 .padding(.horizontal, 12)
                 .padding(.top, name == nil ? 6 : 4)
                 .padding(.bottom, 6)
-                .background(LinearGradient(colors: [Color(UIColor(hex: 0x232321)), Color(UIColor(hex: 0x1D1D1B))], startPoint: .top, endPoint: .bottom),
-                            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(UIColor(hex: 0x232321)), Color(UIColor(hex: 0x1D1D1B))], startPoint: .top, endPoint: .bottom))
+                        .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
+                }
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
+                .geometryGroup()
         } else {
-            body
+            body.geometryGroup()
         }
     }
 
     private func sectionHead(_ name: String, count: String, closed isClosed: Bool, card: Bool) -> some View {
         Button {
             Haptics.select()
-            if isClosed { closed.remove(name) } else { closed.insert(name) }
+            // Eine Kurve wie Apple (0,36 s, wie klappen() im Web), nur für das Klappen, nicht für alles auf der Seite
+            withAnimation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.36)) {
+                if isClosed { closed.remove(name) } else { closed.insert(name) }
+            }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "chevron.down")
@@ -588,23 +515,13 @@ struct ClientPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.97))
-            // Pipeline: Status (das Team ändert ihn direkt hier) und Posting Datum unter der Kachel, wie im Web
+            // Pipeline: nur der Status unter der Kachel (das Team ändert ihn direkt hier). Kein Posting Datum im Raster (Ole 13.12.2026:
+            // „im Raster keine Posting Datums anzeigen, bei allen Links“), Liste, Kalender und Player zeigen es weiter
             if project.isPipeline {
-                VStack(alignment: .leading, spacing: 6) {
-                    StatusPill(status: status(video), compact: kind == .short) { choosingStatus = video }
-                        .scaleEffect(kind == .short ? 0.92 : 1, anchor: .leading)
-                    Button {
-                        Haptics.select()
-                        postingFor = store.ref(project, video)
-                    } label: {
-                        PostingLine(posting: video.posting, planned: video.showsPlanned(status(video)))
-                            .padding(.leading, 3)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("kachel-posting-\(video.nr)")
-                }
-                .padding(.top, 8)
-                .padding(.horizontal, 2)
+                StatusPill(status: status(video), compact: kind == .short) { choosingStatus = video }
+                    .scaleEffect(kind == .short ? 0.92 : 1, anchor: .leading)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 2)
             }
         }
         .contextMenu { menu(video, project: project) }
@@ -753,140 +670,6 @@ struct ClientPage: View {
 
     private func updatedText(_ v: Video) -> String? { PostingDay.text(layout.versions[v.id]?.updated) }
 
-    // MARK: Kalender (nur Pipeline): Tagesliste wie am Handy im Web, darunter „Noch ohne Posting Datum“
-
-    private static let berlin: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
-        c.locale = Locale(identifier: "de_DE")
-        c.firstWeekday = 2
-        return c
-    }()
-    private static let monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
-    private static let dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
-
-    @ViewBuilder
-    private func calendar(_ project: Project) -> some View {
-        let videos = project.shownVideos
-        let dated = videos.filter { $0.posting != nil }.sorted { ($0.posting ?? "", $0.nr) < ($1.posting ?? "", $1.nr) }
-        let days = Dictionary(grouping: dated) { String($0.posting!.prefix(10)) }
-        let shown = month ?? startMonth(days.keys.sorted())
-        let prefix = String(format: "%04d-%02d", shown.year ?? 2026, shown.month ?? 1)
-        let inMonth = days.keys.filter { $0.hasPrefix(prefix) }.sorted()
-        let today = String(Date.now.formatted(.iso8601.year().month().day()).prefix(10))
-        let undated = sorted(videos.filter { $0.posting == nil }, project)
-        VStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Self.monthNames[max(0, min(11, (shown.month ?? 1) - 1))]) \(String(shown.year ?? 2026))")
-                            .font(.system(size: 21, weight: .semibold)).tracking(-0.4).foregroundStyle(Palette.text)
-                        let n = inMonth.reduce(0) { $0 + (days[$1]?.count ?? 0) }
-                        Text("\(Plural.count(n, "Video", "Videos")) geplant").font(.system(size: 13.5)).foregroundStyle(Palette.muted)
-                    }
-                    Spacer()
-                    HStack(spacing: 6) {
-                        monthButton("chevron.left", -1, shown, label: "Voriger Monat")
-                        monthButton("chevron.right", 1, shown, label: "Nächster Monat")
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 12)
-                .padding(.bottom, 10)
-                if inMonth.isEmpty {
-                    Text("In diesem Monat ist noch nichts geplant.")
-                        .font(.system(size: 14)).foregroundStyle(Palette.muted)
-                        .frame(maxWidth: .infinity).padding(.vertical, 22)
-                }
-                ForEach(inMonth, id: \.self) { day in
-                    HStack(alignment: .top, spacing: 12) {
-                        let date = When.date(day)
-                        VStack(spacing: 0) {
-                            Text(date.map { Self.dayNames[Self.berlin.component(.weekday, from: $0) - 1] } ?? "")
-                                .font(.system(size: 12, weight: .medium)).foregroundStyle(day == today ? Palette.accent : Palette.muted)
-                            Text(date.map { "\(Self.berlin.component(.day, from: $0))" } ?? "")
-                                .font(.system(size: 22, weight: .semibold).monospacedDigit()).foregroundStyle(day == today ? Palette.accent : Palette.text)
-                        }
-                        .frame(width: 38)
-                        VStack(spacing: 6) {
-                            ForEach(days[day] ?? []) { entry($0, project: project) }
-                        }
-                    }
-                    .padding(.vertical, 8)
-                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.055)).frame(height: 1) }
-                }
-            }
-            .modifier(CalendarCard())
-            if !undated.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Noch ohne Posting Datum").font(.system(size: 19, weight: .semibold)).tracking(-0.3).foregroundStyle(Palette.text)
-                        Spacer()
-                        Text(Plural.count(undated.count, "Video", "Videos")).font(.system(size: 13.5)).foregroundStyle(Palette.muted)
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 12)
-                    ForEach(undated) { entry($0, project: project) }
-                }
-                .modifier(CalendarCard())
-            }
-        }
-    }
-
-    private func monthButton(_ symbol: String, _ step: Int, _ shown: DateComponents, label: String) -> some View {
-        Button {
-            Haptics.select()
-            var c = shown
-            let m = (shown.month ?? 1) - 1 + step
-            c.year = (shown.year ?? 2026) + Int((Double(m) / 12).rounded(.down))
-            c.month = ((m % 12) + 12) % 12 + 1
-            withAnimation(.easeOut(duration: 0.2)) { month = c }
-        } label: {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.text)
-                .frame(width: 36, height: 36)
-                .glassEffect(.regular.interactive(), in: .circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    /// Start: dieser Monat, wenn dort etwas geplant ist, sonst der nächste geplante, sonst der erste (wie im Web)
-    private func startMonth(_ days: [String]) -> DateComponents {
-        let today = String(Date.now.formatted(.iso8601.year().month().day()).prefix(10))
-        let target = days.first { $0.hasPrefix(String(today.prefix(7))) } ?? days.first { $0 >= today } ?? days.first ?? today
-        return DateComponents(year: Int(target.prefix(4)), month: Int(target.dropFirst(5).prefix(2)))
-    }
-
-    /// Eintrag im Kalender: kleines Bild, Titel, Uhrzeit, Punkt im Status
-    private func entry(_ video: Video, project: Project) -> some View {
-        let s = status(video)
-        let time = video.posting.flatMap { $0.count >= 16 ? String($0.dropFirst(11).prefix(5)) : nil }.flatMap { $0 == "00:00" ? nil : $0 }
-        return Button {
-            Haptics.press()
-            store.play(project, video, source: nil)
-        } label: {
-            HStack(spacing: 10) {
-                VideoThumb(video: video, width: 80)
-                    .frame(width: 30, height: 38)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(video.title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
-                    Text([s.title, time.map { "\($0) Uhr" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 12.5)).foregroundStyle(Palette.muted).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                Circle().fill(s.color).frame(width: 9, height: 9)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(PressStyle(scale: 0.98))
-        .contextMenu { menu(video, project: project) }
-        .accessibilityIdentifier("termin-\(video.nr)")
-    }
-
     // MARK: Status und Kommentare (live aus dem ReviewStore, sonst aus der Übersicht)
 
     private func status(_ video: Video) -> ReviewStatus { review?.status(of: video) ?? video.status }
@@ -895,19 +678,6 @@ struct ClientPage: View {
         if video.placeholder { return 0 }
         guard let review, review.loaded else { return video.open }
         return review.threads(for: video.id).filter { !$0.root.done }.count
-    }
-}
-
-/// Karte für Kalender und „Noch ohne Posting Datum“ (wie .kal im Web)
-private struct CalendarCard: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
-            .background(LinearGradient(colors: [Color(UIColor(hex: 0x232321)), Color(UIColor(hex: 0x1D1D1B))], startPoint: .top, endPoint: .bottom),
-                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
     }
 }
 

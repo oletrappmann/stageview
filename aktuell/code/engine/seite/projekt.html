@@ -11,8 +11,35 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
   scDock.src = 'https://mein.stagecraft.media/dock.js'; scDock.dataset.weg = '#o-leiste, .toast.zeigen, dialog[open]'; document.head.appendChild(scDock); }</script>
 <link rel="preconnect" href="https://stream.mux.com">
 <link rel="preconnect" href="https://image.mux.com">
-<script src="https://cdn.jsdelivr.net/npm/media-chrome@4.19.4/dist/iife/all.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mux/mux-video@0.31.6/dist/mux-video.js"></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<script>/* Player Skripte (media-chrome, mux-video, zusammen gut 1 MB) seit 14.12.2026 nicht mehr blockierend im Kopf (Ole: Seiten laden
+   am Handy langsam, vorher erst neue Verbindung, Laden und Auswerten, dann das erste Bild). Seite und Kalender kommen sofort, die Skripte
+   laden beim Öffnen eines Videos (Direktlink auf ein Video: gleich beim Start) oder kurz nach dem ersten Bild. svPlayer(leise) gibt ein
+   Promise, erfüllt sobald media-controller und mux-video registriert sind, abgelehnt bei Fehler oder nach 30 s (der nächste Aufruf
+   versucht es neu). Nie wieder als <script src> in den Kopf. Bis dahin sind die media-chrome Elemente im Markup noch nicht
+   aufgerüstet: nur Attribute und Listener setzen, keine Eigenschaften (die überdecken sonst die Setter), mux-video erst danach anlegen */
+window.svPlayer = (function () {
+  var SKRIPTE = ['https://cdn.jsdelivr.net/npm/media-chrome@4.19.4/dist/iife/all.js', 'https://cdn.jsdelivr.net/npm/@mux/mux-video@0.31.6/dist/mux-video.js'];
+  var da = function () { return !!(window.customElements && customElements.get('media-controller') && customElements.get('mux-video')); };
+  var laeuft = null;
+  return function (leise) {
+    if (da()) return Promise.resolve();
+    if (laeuft) return laeuft;
+    laeuft = new Promise(function (ok, nein) {
+      var uhr = setTimeout(function () { nein(new Error('Player Skripte nach 30 s nicht da')); }, 30000);
+      SKRIPTE.forEach(function (src) {
+        if (document.querySelector('script[data-sv-player="' + src + '"]')) return;  // aus einem früheren Versuch, lädt noch oder ist da
+        var s = document.createElement('script'); s.src = src; s.async = false; s.setAttribute('data-sv-player', src);  // Reihenfolge wie vorher
+        if (leise) s.setAttribute('fetchpriority', 'low');
+        s.onerror = function () { s.remove(); clearTimeout(uhr); nein(new Error('Player Skript lädt nicht: ' + src)); };
+        document.head.appendChild(s);
+      });
+      Promise.all([customElements.whenDefined('media-controller'), customElements.whenDefined('mux-video')]).then(function () { clearTimeout(uhr); ok(); });
+    });
+    laeuft.catch(function () { laeuft = null; });
+    return laeuft;
+  };
+})();</script>
 <style>
   /* Inter vom eigenen Server (seit 10.12.2026, Glas Look), stageview bauen legt sie nach /schrift/ */
   @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/schrift/inter-400.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/schrift/inter-500.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/schrift/inter-600.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(/schrift/inter-700.woff2) format("woff2")}
@@ -1047,6 +1074,16 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
   .video-box media-controller { width: 100%; height: 100%; display: block; --media-control-background: transparent; --media-control-hover-background: transparent;
     --media-primary-color: #fff; --media-background-color: var(--viewer); }
   .video-box mux-video { width: 100%; height: 100%; }
+  /* Bis die Player Skripte da sind (seit 14.12.2026 nicht mehr blockierend, svPlayer im Kopf): die media-chrome Elemente behalten
+     ihren Platz, zeigen aber noch nichts (sonst stünden Play und Pause und alle Lautsprecher Symbole roh nebeneinander). Darüber liegt
+     so lange das Standbild des Videos, nach einer halben Sekunde mit Ladezeichen (#player-wartet) */
+  :is(media-controller, media-play-button, media-mute-button, media-volume-range, media-time-display, media-time-range, media-loading-indicator, media-poster-image):not(:defined) { visibility: hidden; }
+  media-time-range:not(:defined) { display: inline-block; }
+  .player-wartet { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; pointer-events: none; background: var(--viewer); }
+  .app[data-layout] .player-wartet { background: var(--panel); }
+  .player-wartet img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .player-wartet .wechsel-kreis { position: relative; opacity: 0; animation: wechsel-dreh .9s linear infinite, wartet-ein .3s .5s forwards; }
+  @keyframes wartet-ein { to { opacity: 1; } }
   /* Großer Knopf in der Mitte im StageView Design (Ole, 16.11.2026: eigener Play Knopf, eher dunkel): dunkles Glas mit feiner
      Lichtkante und weißem Symbol, mit der Maus ein Hauch Salbei wie das Logo. Beim Abspielen wächst er weich aus dem Bild,
      beim Anhalten kommt er so wieder herein. Vorher eine weiße Scheibe mit schwarzem Dreieck */
@@ -1787,6 +1824,7 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
               <media-loading-indicator slot="centered-chrome" noautohide></media-loading-indicator>
               <media-play-button slot="centered-chrome" class="mitte" notooltip><span slot="play" data-i="play"></span><span slot="pause" data-i="pause"></span></media-play-button>
             </media-controller>
+            <div class="player-wartet" id="player-wartet" hidden aria-hidden="true"><img alt="" decoding="async"><span class="wechsel-kreis"></span></div>
             <div class="wechsel" id="wechsel" hidden><span class="wechsel-kreis"></span><span id="wechsel-text"></span></div>
           </div>
           <div class="nachbar" id="nachbar" hidden><img alt=""></div>
@@ -2788,9 +2826,13 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
     });
   }
   // Video spielt im Fenster (Mux wie auf der Videoseite). Ohne Mux geht es über den Link in StageView
-  function ckAbspielen(d, e) {
+  async function ckAbspielen(d, e) {
     const box = d.querySelector('[data-ck-video]'); if (!box || !e.video) return;
-    if (!customElements.get('mux-video')) { const p = ckSvPfad(e); if (p) location.href = p; return; }
+    // Player Skripte laden seit 14.12.2026 erst nach dem ersten Bild (svPlayer), meist sind sie längst da. Laden sie nicht: in StageView
+    if (!customElements.get('mux-video')) {
+      try { await svPlayer(); } catch { const p = ckSvPfad(e); if (p) location.href = p; return; }
+      if (!d.open || !d.contains(box)) return;
+    }
     const v = document.createElement('mux-video');
     v.setAttribute('playback-id', e.video); v.setAttribute('playsinline', ''); v.setAttribute('controls', ''); v.setAttribute('autoplay', '');
     v.setAttribute('disable-tracking', ''); v.setAttribute('disable-cookies', '');
@@ -2831,8 +2873,10 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
       <div class="ckh-rest" data-f="rest"></div>${entwurf ? '' : ckCaptionHtml(e)}`;
   }
   // Video kurz ansehen: im Player (iPhone spielt ohne playsinline im eigenen Vollbild), sonst in StageView
-  function ckhAbspielen(d, e) {
+  async function ckhAbspielen(d, e) {
     const box = d.querySelector('[data-ck-video]'), pfad = ckSvPfad(e);
+    // Kalenderlink am Handy lädt die Player Skripte nicht vorab (svPlayer erst hier), ohne sie geht es wie bisher über StageView
+    if (e.video && box && !customElements.get('mux-video')) { try { await svPlayer(); } catch {} if (!d.open) return; }
     if (e.video && box && customElements.get('mux-video')) {
       let v = box.querySelector('mux-video');
       if (!v) {
@@ -3552,10 +3596,24 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
       body: JSON.stringify({ art, video: v ? v.id : '', weg: weg || '', geraet: navigator.userAgent }) }).catch(() => {}); } catch {}
   }
   function stoerungZeigen(an) { $('video-fehler').hidden = !an; viewer.classList.toggle('gestoert', an); if (an) viewer.classList.add('pausiert'); }
+  // Player Skripte laden seit 14.12.2026 erst beim Öffnen eines Videos oder kurz nach dem ersten Bild (svPlayer im Kopf). Sind sie noch
+  // nicht da, zeigt die Videoseite das Standbild mit Ladezeichen und lädt danach mit denselben Angaben weiter (Start, Stelle ?t=, Weg).
+  // Nur der letzte Aufruf zählt (wer währenddessen das Video wechselt, bekommt nur das neue)
+  let PLAYER_RUF = 0;
+  const playerDa = () => !!(customElements.get('mux-video') && customElements.get('media-controller'));
+  function wartenZeigen(v) { const w = $('player-wartet'); w.hidden = !v; if (v) w.querySelector('img').src = bild(v, 720); }
   function playerLaden(v, opt = {}) {
     const weg = opt.weg || STANDARD_WEG, auto = opt.auto ?? autoStart; autoStart = false;
     stoerungZeigen(false); menueZu();  // offenes Einstellungen Menü gehört zum alten Video
-    if (!customElements.get('mux-video')) { stoerungZeigen(true); melden('player-skript-fehlt', v); return; }
+    const ruf = ++PLAYER_RUF;
+    if (!playerDa()) {
+      $('video-box').style.setProperty('--ar', v.seitenverhaeltnis || .5625); $('poster').setAttribute('src', bild(v, 720));
+      wartenZeigen(v);
+      svPlayer().then(() => { if (ruf === PLAYER_RUF) playerLaden(v, { ...opt, weg, auto }); },
+        () => { if (ruf !== PLAYER_RUF) return; wartenZeigen(null); stoerungZeigen(true); melden('player-skript-fehlt', v); });
+      return;
+    }
+    wartenZeigen(null);
     const neu = document.createElement('mux-video');
     neu.id = 'mv'; neu.setAttribute('slot', 'media'); neu.setAttribute('playback-id', v.playback_id);
     ['playsinline', 'crossorigin', 'disable-tracking'].forEach(a => neu.setAttribute(a, ''));
@@ -3645,7 +3703,8 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
     $('v-titel').innerHTML = `<span class="lauf">${esc(v.titel)}</span>`; $('v-titel').title = v.titel; titelLauf();
     ['dl', 'dl-rund', 'fehler-dl'].forEach(id => { $(id).href = v.download || '#'; $(id).hidden = !v.download; }); $('dl-groesse').textContent = mb(v.groesse);
   }
-  $('nochmal').addEventListener('click', () => playerLaden(quelle(), { weg: 'native', t: mv ? mv.currentTime : 0, auto: true }));
+  // Lagen nur die Player Skripte nicht da, erst einmal normal neu versuchen (Weg wie immer), sonst auf dem nativen Weg
+  $('nochmal').addEventListener('click', () => playerLaden(quelle(), { weg: playerDa() ? 'native' : undefined, t: mv ? mv.currentTime : 0, auto: true }));
   // Weiter, zurück, „Mehr aus“ und Wischen gehen nur über fertige Videos, Platzhalter haben keinen Player (10.12.2026)
   const naechstes = r => { const vs = fertige(), i = vs.indexOf(AKT); return vs[(i + r + vs.length) % vs.length]; };
   function weitereZeichnen() {
@@ -4412,7 +4471,8 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
         nachbar.style.transition = 'opacity .2s'; nachbar.style.opacity = '0';
         setTimeout(() => { nachbar.hidden = true; nachbar.style.opacity = nachbar.style.transform = nachbar.style.transition = ''; nachbarV = null; box.style.transition = ''; }, 220);
       };
-      neu.addEventListener('playing', weg, { once: true }); neu.addEventListener('loadeddata', weg, { once: true }); setTimeout(weg, 1200);
+      // Ohne Player (Skripte laden noch) gibt es kein neues Video zum Abwarten, dann deckt #player-wartet das Standbild
+      if (neu) { neu.addEventListener('playing', weg, { once: true }); neu.addEventListener('loadeddata', weg, { once: true }); } setTimeout(weg, 1200);
     }, 340);
   }
 
@@ -5080,12 +5140,22 @@ if (location.pathname.indexOf('/kalender/') === 0) { var scDock = document.creat
   }
 
   // ---------- Start
+  // Player Skripte (seit 14.12.2026 nicht mehr im Kopf): Direktlink auf ein Video (/<code>/<nr>) holt sie gleich, parallel zu
+  // projekt.json. Sonst kurz nach dem ersten Bild leise im Hintergrund, damit das erste Video ohne Warten startet. Kalenderlink am Handy
+  // gar nicht: „Video ansehen“ öffnet dort die Videoseite, die holt sie selbst
+  if (!KAL_FORM && PFAD[1] && !ANSICHT_WOERTER.includes(PFAD[1])) svPlayer().catch(() => {});
+  function playerVorladen() {
+    if (playerDa() || (istKalLink() && !mitMaus.matches)) return;
+    // Ohne requestAnimationFrame: in einem Tab im Hintergrund käme das nie, dann soll es trotzdem schon laden
+    const los = () => svPlayer(true).catch(() => {});
+    setTimeout(() => window.requestIdleCallback ? requestIdleCallback(los, { timeout: 1500 }) : setTimeout(los, 300), 600);
+  }
   (async () => {
     try {
       const r = await fetch(BASIS + 'projekt.json', { cache: 'no-store' }); if (!r.ok) throw 0;
       P = await r.json();
     } catch { $('fehlt').hidden = false; return; }
-    kopfFuellen(); alsZeichnen(); route();
+    kopfFuellen(); alsZeichnen(); route(); playerVorladen();
     await laden(false);
   })();
 </script>
