@@ -67,6 +67,8 @@ Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
   POST   /api/admin/kunden                    {name, firma} neuer Kunde (nur StageView, nie im Content Brain)
   POST   /api/admin/kunden/<id>               {name, firma} ändern, gilt für alle Links des Kunden
   POST   /api/admin/kunden/<id>/loeschen      nur ohne Links, Kunden aus dem Content Brain werden nur ausgeblendet
+  POST   /api/admin/kunden/<id>/passwort      Passwort des Kunden für den Kalenderlink (= Stage Reply Passwort), seit 14.12.2026.
+                                              Nur Ole und Jonas (KALENDER_PASSWORT, fest), fragt mit deren Anmeldung den Reply Admin
   POST   /api/admin/push                      {token, umgebung: sandbox|production} iPhone der StageView App meldet sich für
                                               Mitteilungen an (seit 22.11.2026), hängt am angemeldeten Zugang
   DELETE /api/admin/push                      {token} beim Abmelden in der App
@@ -123,6 +125,10 @@ PROFILE_DATEI = DATEN / "profile.json"  # letzte Liste der Brücke, damit die An
 BEFEHL = os.environ.get("STAGEVIEW_BEFEHL", str(Path.home() / ".local/bin/stageview"))
 OS_PFAD = Path(os.environ.get("STAGEVIEW_OS", str(Path.home() / "workspace/stagecraft-os")))
 BASIS_URL = "https://videos.stagecraft.media"
+REPLY_ADMIN = os.environ.get("REPLY_ADMIN", "https://reply.stagecraft.media/admin/api")  # „Passwort zeigen“ wie bei Stage Reply
+# Passwort im Content Kalender zeigen: fest nur Ole (tess) und Jonas (alfred), Ole 14.12.2026: „nur für mich und Jonas“.
+# Nicht über die Umgebung änderbar. Stage Reply prüft danach noch einmal selbst.
+KALENDER_PASSWORT = frozenset({"tess", "alfred"})
 PUSH_RUHE = 600  # 10 Minuten Ruhe: Nachmeldung für alles nach dem ersten Kommentar, danach ist die Sitzung vorbei (Ole, 24.11.2026)
 PUSH_HOECHSTENS = 1800  # bei Dauerfeuer spätestens 30 Minuten nach dem ersten gesammelten Kommentar
 PUSH_ALT = 6 * 3600  # was so lange liegen blieb (Server aus), ist keine Neuigkeit mehr
@@ -413,11 +419,65 @@ def kundenliste(projekte):
             if kid not in ids:
                 raus.append({"id": kid, "name": p.get("kunde") or "Ohne Kunde", "firma": "", "quelle": "link"})  # Firma gehört zum Link
                 ids.add(kid)
-    einst = d.get("einstellungen") or {}
+    einst, codes = d.get("einstellungen") or {}, lies_json(DATEN / "codes.json", {})
     for k in raus:
-        k["links"] = sum(1 for p in projekte if gehoert_zu(p, k))
+        k["links"] = sum(1 for p in projekte if gehoert_zu(p, k) and p.get("art") != "kalender")
         k["kalender_standard"] = bool((einst.get(k["id"]) or {}).get("kalender"))   # neue Pipeline Links mit Content Kalender
+        # Kalenderlink des Kunden (seit 14.12.2026): Link nur mit dem Content Kalender, steht oben beim Kunden, nicht in der Liste
+        code = codes.get(f"kalender-{k['id']}")
+        k["kalender_link"] = {"code": code, "link": f"{BASIS_URL}/kalender/{code}"} if code and CODE_RE.match(code) and (WEB / code / "projekt.json").exists() else None
     return sorted(raus, key=lambda k: k["name"].lower())
+
+
+# ---------- Passwort für den Kalenderlink (seit 14.12.2026, Ole: „Kalenderlink aufrufen, kopieren, Passwort anzeigen, wie bei
+# Stage Reply“). Verschieben im Kalender fragt das Passwort des Kunden bei Stage Reply. StageView kennt es nicht und speichert es
+# nicht: der Dienst fragt mit der Anmeldung der Person den Reply Admin (gleiche Brücke). Dort entscheidet Reply, wer es sehen darf
+# (Ole und Jonas), und jedes Anzeigen steht im Reply Protokoll. Der Reply Code des Kunden kommt über den Namen aus der Reply Übersicht.
+_reply_codes = {"t": 0, "liste": []}
+
+
+def reply_anfrage(pfad, token, methode="GET", warten=20):
+    req = urllib.request.Request(REPLY_ADMIN + pfad, method=methode, data=b"{}" if methode == "POST" else None,
+                                 headers={"Cookie": f"ra={token}", "Content-Type": "application/json", "User-Agent": "stageview-admin"})
+    try:
+        with urllib.request.urlopen(req, timeout=warten) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+    except Exception:
+        return 0, {}
+
+
+def kundenpasswort(kid, token):
+    k = next((x for x in kundenliste([lies_json(p, {}) for p in (DATEN / "projekte").glob("*.json")]) if x["id"] == kid), None)
+    if not k:
+        raise Fehler(404, "Kunde unbekannt")
+    if time.time() - _reply_codes["t"] > 600 or not _reply_codes["liste"]:
+        st, d = reply_anfrage("/uebersicht?tage=1", token, warten=30)
+        if st in (401, 403):
+            raise Fehler(403, "Das Passwort sehen nur Ole und Jonas, wie bei Stage Reply.")
+        if st != 200:
+            raise Fehler(502, "Stage Reply antwortet gerade nicht. Bitte gleich noch einmal.")
+        _reply_codes.update(t=time.time(), liste=[x["kunde"] for x in d.get("zeilen") or [] if isinstance(x, dict) and isinstance(x.get("kunde"), dict)])
+    name = slug(k["name"])
+    treffer = [r for r in _reply_codes["liste"] if slug(r.get("name")) == name] \
+        or [r for r in _reply_codes["liste"] if name and slug(r.get("vorname")) == name.split("-")[0] and len(name.split("-")) == 1]
+    if not treffer:
+        raise Fehler(404, f"{k['name']} hat noch keinen Zugang bei Stage Reply. Zum Verschieben im Kalender braucht es dieses Passwort.")
+    r = treffer[0]
+    if not r.get("zugang"):
+        raise Fehler(404, f"{k['name']} hat bei Stage Reply noch keinen Kundenzugang. Den legst du im Reply Admin an, dasselbe Passwort gilt dann hier.")
+    st, d = reply_anfrage(f"/kunde/{urllib.parse.quote(r['code'])}/passwort", token, "POST")
+    if st in (401, 403):
+        raise Fehler(403, "Das Passwort sehen nur Ole und Jonas, wie bei Stage Reply.")
+    if st != 200:
+        raise Fehler(502, (d or {}).get("fehler") or "Stage Reply antwortet gerade nicht. Bitte gleich noch einmal.")
+    if not d.get("gespeichert"):
+        return {"gespeichert": False, "vorname": r.get("vorname") or k["name"]}
+    return {"gespeichert": True, "passwort": d.get("passwort") or "", "seit": d.get("seit"), "vorname": r.get("vorname") or k["name"]}
 
 
 def auftraege():
@@ -505,6 +565,8 @@ def uebersicht():
     for datei in sorted((DATEN / "projekte").glob("*.json")):
         d, code = lies_json(datei, {}), codes.get(datei.stem)
         definitionen.append(d)
+        if d.get("art") == "kalender":  # Kalenderlink des Kunden: steht beim Kunden (kundenliste), nicht in der Liste und nicht in der App
+            continue
         pj = lies_json(WEB / code / "projekt.json", None) if code and CODE_RE.match(code) else None
         videos = [{"nr": v["nr"], "id": v["id"], "drive": v.get("drive"), "gruppe": v.get("gruppe"), "titel": v.get("titel"), "playback_id": v.get("playback_id"), "dauer": v.get("dauer"), "fps": v.get("fps"),
                    "seitenverhaeltnis": v.get("seitenverhaeltnis"), "posting": v.get("posting"), "format": v.get("format"),
@@ -1117,7 +1179,8 @@ class Api(BaseHTTPRequestHandler):
             return self.antwort(200, drive_ordner(rest[1]))
         if methode == "GET" and rest == ["uebersicht"]:
             ich = self.admin_sitzung()
-            return self.antwort(200, {**uebersicht(), "ich": ich or {"zugang": "team", "name": "Team"}, "wartung": bool(wartung())})
+            return self.antwort(200, {**uebersicht(), "ich": {**ich, "passwort": ich["zugang"] in KALENDER_PASSWORT} if ich else {"zugang": "team", "name": "Team"},
+                                      "wartung": bool(wartung())})
         if len(rest) >= 2 and rest[0] == "auftrag" and not (AUFTRAG_RE.match(rest[1]) and (DATEN / "auftraege" / f"{rest[1]}.json").exists()):
             raise Fehler(404, "Auftrag unbekannt")
         if methode == "GET" and len(rest) == 2 and rest[0] == "auftrag":
@@ -1188,6 +1251,13 @@ class Api(BaseHTTPRequestHandler):
             if rest[2:] == ["loeschen"]:
                 stageview("kunde-weg", rest[1])
                 return self.antwort(200, {"ok": True})
+            if rest[2:] == ["passwort"]:
+                ich, token = self.admin_sitzung(), self.sitzung_token()
+                if not ich or not token:
+                    raise Fehler(403, "Nur mit Anmeldung im Admin Dashboard")
+                if ich.get("zugang") not in KALENDER_PASSWORT:  # Team Schlüssel, Caspar, Niklas, alle anderen: nie
+                    raise Fehler(403, "Das Passwort sehen nur Ole und Jonas.")
+                return self.antwort(200, kundenpasswort(rest[1], token))
         if len(rest) < 2 or rest[0] != "projekt" or not CODE_RE.match(rest[1]) or rest[1] not in lies_json(DATEN / "codes.json", {}).values():
             raise Fehler(404, "Projekt unbekannt")
         code = rest[1]

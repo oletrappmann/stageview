@@ -33,6 +33,12 @@ Benennung für Editoren: references/benennung.md.
 Wartungsarbeiten (seit 10.12.2026): `stageview wartung an|aus|status` sperrt Admin Dashboard und StageView App für alle
 außer Ole (StageView sperren, Wartung, Wartungsmodus, Wartungsseite, gesperrt, nur Ole, wieder freigeben, entsperren).
 Kundenseiten laufen weiter. Datei ~/.hermes/data/stageview/wartung.json, gelesen vom Dienst videos-api.
+
+Kalenderlink, Einplanungslink (seit 14.12.2026, Ole: „dass praktisch jeder Kunde einen Einplanungslink bekommt“): jeder Kunde hat
+einen eigenen Link nur mit dem Content Kalender (Projekt kalender-<kunde>.json, art "kalender", keine Videos). Kommt beim Anlegen
+eines Kunden von selbst dazu, für alle anderen bei `stageview bauen` und `stageview kalenderlink`. `stageview kalenderlink [KUNDE]`
+zeigt den Link (Content Kalender, Kalender Link, Planungslink, Link zum Einplanen, Kalender für den Kunden). Er steht nicht in
+`liste` und `neueste`, im Admin Dashboard oben beim Kunden. Verschieben im Kalender fragt das Passwort des Kunden (Stage Reply).
 """
 import argparse
 import base64
@@ -513,9 +519,11 @@ def kunden_liste():
             if kid not in ids:
                 raus.append({"id": kid, "name": p.get("kunde") or "Ohne Kunde", "firma": "", "quelle": "link"})  # Firma gehört zum Link
                 ids.add(kid)
+    codes = lesen_json(DATEN / "codes.json", {})
     for k in raus:
-        k["links"] = sum(1 for p in projekte.values() if gehoert_zu(p, k))
+        k["links"] = sum(1 for p in projekte.values() if gehoert_zu(p, k) and not ist_kalenderlink(p))
         k["kalender_standard"] = bool((d["einstellungen"].get(k["id"]) or {}).get("kalender"))
+        k["kalender_link"] = codes.get(kalenderlink_schluessel(k["id"])) if projekt_datei(kalenderlink_schluessel(k["id"])).exists() else None
     return sorted(raus, key=lambda k: k["name"].lower())
 
 
@@ -582,7 +590,10 @@ def b_kunde_neu(a):
                 kid, n = f"{slug(name)}-{n}", n + 1
             d["kunden"].append({"id": kid, "name": name, "firma": (a.firma or "").strip(), "angelegt": datetime.now(timezone.utc).isoformat(timespec="seconds")})
         schreiben_json(DATEN / "kunden.json", d)
+        s_, code, _ = kalenderlink_sichern(kunde_aus_liste(kid))
+        bauen(s_, assets={})
     print(f"Kunde angelegt: {kid}")
+    print(f"Kalenderlink: {kalender_url(code)}")
 
 
 def b_kunde_aendern(a):
@@ -631,6 +642,7 @@ def b_kunde_weg(a):
         k = kunde_aus_liste(a.id)
         if k["links"]:
             fehler(f"{k['name']} hat noch {k['links']} Link{'s' if k['links'] != 1 else ''}. Erst einem anderen Kunden zuteilen, dann löschen")
+        kalenderlink_weg(k["id"])
         d = kunden_datei()
         d["kunden"] = [x for x in d["kunden"] if x["id"] != k["id"]]
         if k["id"] in {r["ordner"] for r in register_kunden()} and k["id"] not in d["ausgeblendet"]:
@@ -695,6 +707,89 @@ def alle_projekte():
     return {p.stem: lesen_json(p, {}) for p in sorted((DATEN / "projekte").glob("*.json"))}
 
 
+# ---------------------------------------------------------------- Kalenderlink pro Kunde (seit 14.12.2026)
+# Ole: „dass praktisch jeder Kunde einen Einplanungslink bekommt: so eine View wie unsere Projektansicht, aber nur mit dem Kalender
+# drin“. Ein Projekt ohne Videos mit art "kalender", die Seite zeigt nur den Content Kalender (StageBoard, alle Videos des Kunden).
+# Der Code bleibt für immer derselbe. Nicht in liste/neueste, nicht im Dashboard als Link, nicht in Drive Abgleich oder Metricool.
+KALENDER_TITEL = "Content Kalender"
+
+
+def ist_kalenderlink(p):
+    return (p or {}).get("art") == "kalender"
+
+
+def kalender_url(code):
+    """Öffentliche Adresse eines Kalenderlinks. Seit 14.12.2026 nur noch /kalender/<code>, weil die StageView App diese Form nie öffnet
+    (Ole: „dass sich der Link nicht in der StageView App öffnet“). Die alte Form /<code> ist abgeschaltet (Ole: „deaktiviere den alten Link“)."""
+    return f"{BASIS_URL}/kalender/{code}"
+
+
+def link_url(code, p=None):
+    """Öffentliche Adresse eines Links: Kalenderlinks /kalender/<code>, alle anderen /<code>."""
+    if p is None:
+        p = projekt_json(code) if (WEB / code / "projekt.json").exists() else {}
+    return kalender_url(code) if ist_kalenderlink(p) else f"{BASIS_URL}/{code}"
+
+
+def kalenderlink_schluessel(kid):
+    return f"kalender-{kid}"
+
+
+def kalenderlink_sichern(k):
+    """Kalenderlink des Kunden k (Eintrag aus kunden_liste) anlegen, falls er fehlt. Gibt (schluessel, code, neu) zurück."""
+    s = kalenderlink_schluessel(k["id"])
+    neu = not projekt_datei(s).exists()
+    if neu:
+        schreiben_json(projekt_datei(s), {"titel": KALENDER_TITEL, "art": "kalender", "kunde": k["name"], "kunde_ordner": k["id"],
+                                          "firma": k.get("firma") or "", "videos": [],
+                                          "angelegt": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    return s, code_fuer(s), neu
+
+
+def kalenderlinks_sichern():
+    """Für jeden Kunden in StageView einen Kalenderlink (neue Kunden aus dem Content Brain bekommen ihn so beim nächsten Bauen)."""
+    return [(k, *kalenderlink_sichern(k)) for k in kunden_liste() if k["id"] != "ohne-kunde"]
+
+
+def kalenderlink_weg(kid):
+    """Mit dem Kunden geht auch sein Kalenderlink (ins Archiv wie offline, der Code wird nie neu vergeben)."""
+    s = kalenderlink_schluessel(kid)
+    if not projekt_datei(s).exists():
+        return
+    code = code_fuer(s, False)
+    ziel = DATEN / "archiv" / f"{s}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(projekt_datei(s), ziel)
+    if code and (WEB / code).is_dir():
+        shutil.rmtree(WEB / code)
+
+
+# ---------------------------------------------------------------- StageView App: welche Adressen die App übernimmt (Universal Links)
+# Ole 14.12.2026: der reine Kalenderlink soll sich nicht in der StageView App öffnen, auch wenn sie installiert ist. Apple holt diese
+# Datei von videos.stagecraft.media/.well-known/apple-app-site-association (nginx liefert sie aus WEB, ohne Datei die feste Fassung
+# im nginx). Apple prüft die Regeln von oben nach unten, die erste passende zählt: erst die Ausnahmen, dann jeder Kalenderlink, dann
+# /admin und alle übrigen Links. Wirkt, sobald Apple die Datei neu geholt hat (bis 24 Std.; iPhones mit schon installierter App
+# holen sie spätestens beim nächsten App Update). Pipeline und Galerie Links öffnen weiter die App.
+APP_IDS = ["9ZM98AMD7M.media.stagecraft.stageview"]
+APP_AUS = ["/revoke", "/.well-known/*", "/api/*", "/kalender/*", "*.png", "*.svg", "*.ico", "*.json"]
+APP_AN = ["/admin", "/??????", "/??????/*", "/*-??????", "/*-??????/*"]
+
+
+def app_links_schreiben():
+    """Datei für die App Links neu schreiben, falls sich etwas geändert hat (jedes Bauen ruft das auf)."""
+    kal = sorted(c for c in (code_fuer(s, False) for s, p in alle_projekte().items() if ist_kalenderlink(p)) if c)
+    teile = [{"/": x, "exclude": True} for x in APP_AUS]
+    for c in kal:
+        teile += [{"/": m.format(c=c), "exclude": True} for m in ("/{c}", "/{c}/*", "/*-{c}", "/*-{c}/*")]
+    teile += [{"/": x} for x in APP_AN]
+    inhalt = json.dumps({"applinks": {"details": [{"appIDs": APP_IDS, "components": teile}]}}, separators=(",", ":")).encode()
+    ziel = WEB / ".well-known" / "apple-app-site-association"
+    if not ziel.exists() or ziel.read_bytes() != inhalt:
+        schreiben(ziel, inhalt)
+    os.chmod(ziel.parent, 0o755)          # nginx muss in den Ordner sehen, auch bei umask 077
+    return kal
+
+
 def code_fuer(schluessel, anlegen=True):
     codes = lesen_json(DATEN / "codes.json", {})
     if schluessel not in codes and anlegen:
@@ -706,6 +801,13 @@ def code_fuer(schluessel, anlegen=True):
         codes[schluessel] = c
         schreiben_json(DATEN / "codes.json", codes)
     return codes.get(schluessel)
+
+
+def nur_videolink(s):
+    """Videos, Platzhalter, Titel und Art gibt es am Kalenderlink nicht (er zeigt nur den Content Kalender des Kunden)."""
+    if ist_kalenderlink(lesen_json(projekt_datei(s), {})):
+        fehler("Das ist der Kalenderlink des Kunden, dort gibt es keine Videos. Videos kommen in einen Pipeline oder Galerie Link")
+    return s
 
 
 def schluessel_fuer(text):
@@ -973,11 +1075,11 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
     if groessen_neu:
         schreiben_json(projekt_datei(schluessel), projekt)
     pj = {"stand": stand, "titel": projekt["titel"], "kunde": projekt.get("kunde", ""), "firma": projekt.get("firma", ""),
-          "dreh": projekt.get("dreh"), "art": "pipeline" if projekt.get("art") == "pipeline" else "galerie",
+          "dreh": projekt.get("dreh"), "art": projekt.get("art") if projekt.get("art") in ("pipeline", "kalender") else "galerie",
           "videos": eintraege, "seite": version}
     if projekt.get("hinweis"):
         pj["hinweis"] = projekt["hinweis"]
-    if projekt.get("kalender") is True:  # Content Kalender (StageBoard) in der Kalender Ansicht, seit 14.12.2026 nur, wenn eingeschaltet
+    if projekt.get("kalender") is True or ist_kalenderlink(projekt):  # Content Kalender (StageBoard), seit 14.12.2026 nur, wenn an
         pj["kalender"] = True
     benutzt = [g for g in gruppen if any(e.get("gruppe") == g for e in eintraege)]
     if benutzt:
@@ -990,9 +1092,18 @@ def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
     logo_v = hashlib.sha1((SEITE / LOGO_VORSCHAU).read_bytes()).hexdigest()[:8]
     logo_bild = (f"{BASIS_URL}/{LOGO_VORSCHAU}?v={logo_v}", 1200, 630)
     bild = vorschaubild(eintraege[0]) if len(eintraege) == 1 and eintraege[0].get("playback_id") else logo_bild
-    anzahl = "1 Video" if len(eintraege) == 1 else f"{len(eintraege)} Videos"
-    schreiben(ordner / "index.html", seite.replace("<!--KOPF-->", kopf_html(pj["titel"], " · ".join(x for x in (wer, anzahl) if x),
-                                                                          bild[0], f"{BASIS_URL}/{code}", *bild[1:])))
+    anzahl = "" if ist_kalenderlink(projekt) else "1 Video" if len(eintraege) == 1 else f"{len(eintraege)} Videos"
+    kal = ist_kalenderlink(projekt)
+    kopf_teil = kopf_html(pj["titel"], " · ".join(x for x in (wer, anzahl) if x), bild[0], kalender_url(code) if kal else f"{BASIS_URL}/{code}", *bild[1:])
+    if kal:  # die Seite lädt den Kalender so schon vor projekt.json
+        kopf_teil += '\n<meta name="sv-art" content="kalender">'
+    if kal:  # nginx liefert /kalender/<code> aus dieser Datei (nur Kalenderlinks haben sie), alles darunter geht ans StageBoard.
+        # Keine index.html: die alte Form /<code> ist seit 14.12.2026 aus (Ole: „deaktiviere den alten Link“), nginx antwortet dort 404
+        # wie bei einem offline Link. projekt.json bleibt, die Seite lädt sie von dort
+        schreiben(ordner / "kalenderlink.html", seite.replace("<!--KOPF-->", kopf_teil))
+        (ordner / "index.html").unlink(missing_ok=True)
+    else:
+        schreiben(ordner / "index.html", seite.replace("<!--KOPF-->", kopf_teil))
     for alt in ordner.iterdir():
         if alt.is_dir() and alt.name.isdigit():
             shutil.rmtree(alt)
@@ -1020,6 +1131,7 @@ def bauen(nur=None, assets=None):
             schreiben(ziel, f.read_bytes())
     admin_bauen()
     benennung_bauen()
+    app_links_schreiben()
     raus = {}
     for s, p in alle_projekte().items():
         if nur and s != nur:
@@ -1030,7 +1142,7 @@ def bauen(nur=None, assets=None):
 
 def melden(ergebnis):
     for s, (code, n, fehlt) in ergebnis.items():
-        print(f"  {s}: {n} {'Video' if n == 1 else 'Videos'} → {BASIS_URL}/{code}")
+        print(f"  {s}: {n} {'Video' if n == 1 else 'Videos'} → {kalender_url(code) if (WEB / code / 'kalenderlink.html').exists() else f'{BASIS_URL}/{code}'}")
         if fehlt:
             print(f"    noch nicht bei Mux fertig: {', '.join(fehlt)}")
 
@@ -1129,7 +1241,7 @@ def link_karte(p, code, mit_videos):
     werte = [status_von(d, v) for v in vids]
     hoch = sum(ist_hoch(v) for v in vids) * 2 > len(vids)
     bilder = [mux_bild(v, 180, 320) for v in vids[:4]] if hoch and len(vids) > 1 else [mux_bild(vids[0], 640, 360)] if vids else []
-    eintrag = {"titel": p.get("titel") or "", "kunde": p.get("kunde") or "", "link": f"{BASIS_URL}/{code}", "bilder": bilder,
+    eintrag = {"titel": p.get("titel") or "", "kunde": p.get("kunde") or "", "link": link_url(code, p), "bilder": bilder,
                "format": "hoch" if hoch else "quer", "videos": len(vids), "freigegeben": werte.count("online"),
                "aenderung": werte.count("bearbeitung"), "offen": sum(offen.values()), "datum": kurzdatum(p.get("angelegt")),
                # seit 12.12.2026 (TESS App ab Version 36): Art und die vier Stufen, freigegeben/aenderung bleiben für ältere Apps
@@ -1465,6 +1577,8 @@ def kontext_text(code, v, ordner, ana, tr, kommentare):
 # ---------------------------------------------------------------- Befehle
 def art_text(p):
     """Art des Links für TESS, Alfred und Claude (12.12.2026, Ole: „dass TESS und Alfred … alles einsehen“)."""
+    if ist_kalenderlink(p):
+        return "Kalenderlink (nur der Content Kalender des Kunden)"
     if p.get("art") != "pipeline":
         return "Galerie Link"
     if p.get("online_auto") is False:
@@ -1476,7 +1590,7 @@ def b_liste(a):
     """Alle Links, das neueste zuerst. --kunde Justus nur seine, --neueste 1 nur der letzte, --videos mit jedem Video Link und Drive Datei
     (16.11.2026, Ole: TESS und Alfred sollen auf „den neuesten Link“ oder „alle Links von Justus“ sofort antworten können)."""
     codes = lesen_json(DATEN / "codes.json", {})
-    projekte = alle_projekte()
+    projekte = {s: p for s, p in alle_projekte().items() if not ist_kalenderlink(p)}  # Kalenderlinks: stageview kalenderlink
     if a.kunde:
         k = kunde_finden(a.kunde)
         projekte = {s: p for s, p in projekte.items() if gehoert_zu(p, {"id": k["ordner"], "name": k["name"]})}
@@ -1509,7 +1623,7 @@ def b_zeigen(a):
     code = code_fuer(s, False)
     pj = lesen_json(WEB / code / "projekt.json", {}) if code else {}
     nr = {v["id"]: v["nr"] for v in pj.get("videos", [])}
-    print(f"{p.get('titel')} · {p.get('kunde')} {('· ' + p['firma']) if p.get('firma') else ''}\nLink: {BASIS_URL}/{code}\nSchlüssel: {s}\nArt: {art_text(p)}")
+    print(f"{p.get('titel')} · {p.get('kunde')} {('· ' + p['firma']) if p.get('firma') else ''}\nLink: {link_url(code, p)}\nSchlüssel: {s}\nArt: {art_text(p)}")
     for v in p.get("videos", []):
         k = v.get("drive") or v.get("id") or v.get("playback_id")
         art = "Platzhalter  " if v.get("platzhalter") else f"V{versionen_kette(v)[1]}  " if v.get("drive") else ""
@@ -1636,7 +1750,7 @@ def b_content_day(a):
 
 
 def b_dazu(a):
-    s = schluessel_fuer(a.projekt)
+    s = nur_videolink(schluessel_fuer(a.projekt))
     eintraege = eintraege_aus(a)
     if a.titel and len(eintraege) == 1:
         eintraege[0]["titel"] = a.titel
@@ -2622,7 +2736,7 @@ def b_entfernen(a):
 
 
 def b_projekt_titel(a):
-    s = schluessel_fuer(a.projekt)
+    s = nur_videolink(schluessel_fuer(a.projekt))
     with Sperre():
         p = lesen_json(projekt_datei(s), {})
         if a.kunde_id:  # Kunde aus der Liste zuteilen: Name, Ordner und (ohne --firma) die Firma des Kunden
@@ -2660,7 +2774,7 @@ def b_projekt_titel(a):
 
 def b_platzhalter(a):
     """Platzhalter dazu (seit 10.12.2026, Ole: „Platzhalter dazu“ im Dashboard, eine Zeile pro Video aus der Timeline)."""
-    s = schluessel_fuer(a.projekt)
+    s = nur_videolink(schluessel_fuer(a.projekt))
     neu = platzhalter_eintraege(a.titel, (a.gruppe or "").strip() or None)
     if not neu:
         fehler("Titel fehlt")
@@ -2865,7 +2979,34 @@ def b_wiederherstellen(a):
 
 def b_bauen(a):
     with Sperre():
+        if not a.projekt:
+            for k, s_, code, neu in kalenderlinks_sichern():
+                if neu:
+                    print(f"  Kalenderlink neu für {k['name']}: {kalender_url(code)}")
         melden(bauen(schluessel_fuer(a.projekt) if a.projekt else None))
+
+
+def b_kalenderlink(a):
+    """Kalenderlink eines Kunden (oder aller) zeigen. Fehlt einer, wird er angelegt und gebaut (seit 14.12.2026)."""
+    with Sperre():
+        if a.kunde:
+            k = kunde_finden(a.kunde)
+            k = kunde_aus_liste(k["ordner"])
+            reihe = [(k, *kalenderlink_sichern(k))]
+        else:
+            reihe = kalenderlinks_sichern()
+        neu = [s_ for _, s_, _, n in reihe if n]
+        for s_ in neu:
+            bauen(s_, assets={})
+    if a.json:
+        print(json.dumps([{"kunde": k["id"], "name": k["name"], "code": code, "link": kalender_url(code), "neu": n}
+                          for k, _, code, n in reihe], ensure_ascii=False))
+        return
+    for k, _, code, n in reihe:
+        print(f"{k['name']:<28} {kalender_url(code)}{'  (neu angelegt)' if n else ''}")
+    if a.kunde:
+        print("Der Kalender fragt zuerst das Passwort des Kunden (dasselbe wie bei Stage Reply und in allen Apps), danach merkt sich der Browser es 30 Tage.\n"
+              "Der Link öffnet sich immer im Browser, nie in der StageView App.")
 
 
 def b_kommentare(a):
@@ -3711,6 +3852,9 @@ def main():
     p.add_argument("--erlaubt", help="wer trotzdem rein darf, Komma getrennt (Standard ole, z.B. ole,jonas)")
     p.add_argument("--text", help="eigener Text auf der Wartungsseite"); p.set_defaults(f=b_wartung)
     p = sub.add_parser("bauen", help="Seiten neu bauen (alle oder eins)"); p.add_argument("projekt", nargs="?"); p.set_defaults(f=b_bauen)
+    p = sub.add_parser("kalenderlink", help="Kalenderlink (Einplanungslink) eines Kunden oder aller zeigen, fehlende werden angelegt")
+    p.add_argument("kunde", nargs="?", help="z.B. Clemens; ohne Angabe alle Kunden")
+    p.add_argument("--json", action="store_true"); p.set_defaults(f=b_kalenderlink)
     p = sub.add_parser("mux", help="alle Videos bei Mux mit Status und Stufe"); p.add_argument("--aufraeumen", action="store_true", help="ältere Fassungen löschen")
     p.add_argument("--ja", action="store_true"); p.set_defaults(f=b_mux)
     p = sub.add_parser("hochstufen", help="Videos mit 4K Original noch einmal in 4K zu Mux bringen"); p.add_argument("projekt", nargs="?")

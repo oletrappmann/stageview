@@ -137,8 +137,40 @@
   .sl-konto b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sl-konto button { color: var(--muted); font-size: 13px; padding: 6px 9px; border-radius: 9px; }
   .sl-konto button:hover { background: rgba(255,255,255,.07); color: var(--text); }
-  .kunde-aktionen { display: flex; gap: 8px; }
-  .kunde-aktionen:empty { display: none; }
+  /* Werkzeuge beim Kunden (Ole 14.12.2026: „größer, mehr Platz, unter dem Namen, die Tools mehr hervorheben“): Kalenderlink des Kunden
+     als eigene Fläche mit Öffnen, Kopieren, Passwort, daneben Einstellungen, Bearbeiten, Löschen in derselben Größe */
+  .kunde-werkzeuge { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin-top: -2px; }
+  .kunde-werkzeuge:empty { display: none; }
+  .kunde-werkzeuge .pille { height: 46px; font-size: 15px; padding: 0 19px 0 15px; gap: 8px; --s: 20px; }
+  .kw-kal { flex: 1 1 640px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 16px 16px 16px 18px; border-radius: 24px;
+    background: linear-gradient(135deg, rgba(147,170,152,.17), rgba(147,170,152,.05) 55%, rgba(255,255,255,.025));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 .5px rgba(147,170,152,.3), 0 18px 40px -24px rgba(0,0,0,.8); }
+  .kw-symbol { flex: none; width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; --s: 28px; color: #E3ECE5;
+    background: linear-gradient(180deg, rgba(147,170,152,.5), rgba(147,170,152,.22)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 16px -8px rgba(0,0,0,.6); }
+  .kw-text { flex: 1 1 220px; min-width: 0; }
+  .kw-text b { display: block; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+  .kw-text small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 4px; font-size: 13.5px; color: var(--muted); min-width: 0; }
+  .kw-text small > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
+  .kw-stand { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .kw-stand i { width: 7px; height: 7px; border-radius: 50%; background: var(--leise); }
+  .kw-stand.an { color: #A9C7AF; } .kw-stand.an i { background: #8FBF98; box-shadow: 0 0 0 3px rgba(143,191,152,.18); }
+  .kw-stand.aus { color: var(--beige); } .kw-stand.aus i { background: var(--beige); }
+  .kw-knoepfe, .kw-kunde { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .kw-kunde { flex: 1 1 100%; order: -1; }
+  .kw-kunde .pille.gefahr:hover { color: var(--kupfer); }
+  .kw-pw { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
+  .kw-pw code { flex: 1; min-width: 0; font: 600 19px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; -webkit-user-select: all; user-select: all; overflow-wrap: anywhere; }
+  .kw-pw-text { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
+  .kw-pw-text small { display: block; font-size: 12px; color: var(--leise); margin-bottom: 6px; }
+  .kw-pw-text p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+  .kw-laedt { padding: 18px 2px 4px; color: var(--muted); font-size: 14px; }
+  @container haupt (max-width: 820px) {
+    .kunde-werkzeuge .pille { height: 44px; font-size: 14.5px; padding: 0 15px 0 12px; }
+    .kw-knoepfe { flex-basis: 100%; } .kw-knoepfe .pille, .kw-kunde .pille { flex: 1 1 auto; justify-content: center; }
+    .kw-kunde .pille { flex: 1 1 auto; }
+    .kw-kunde .pille.gefahr { flex: none; width: 44px; padding: 0; justify-content: center; } .kw-kunde .gefahr .kw-t { display: none; }
+    .kw-text small > span:first-child { flex-basis: 100%; }
+  }
 
   .haupt { flex: 1; min-width: 0; container: haupt / inline-size; padding: 26px 30px 0; display: flex; flex-direction: column; gap: 18px; }
   .haupt-kopf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
@@ -702,9 +734,9 @@
     <main class="haupt">
       <div class="haupt-kopf">
         <div class="titel-block"><h1 id="h-titel">Alle Links</h1><div class="h-zahlen" id="h-zahlen"></div></div>
-        <div class="kunde-aktionen" id="kunde-aktionen"></div>
         <label class="suche"><span data-i="suche"></span><input id="suche" type="search" placeholder="Suchen" aria-label="Suchen" autocomplete="off" enterkeyhint="search"></label>
       </div>
+      <section class="kunde-werkzeuge" id="kunde-aktionen" aria-label="Werkzeuge für den Kunden"></section>
       <section class="auftraege" id="auftraege"></section>
       <section class="karte" id="liste" aria-label="Links"></section>
       <footer class="fuss"><svg class="made-bild" viewBox="0 0 393 90" role="img" aria-label="Made by Stagecraft"><use href="#madeby-logo" width="393" height="90"/></svg><nav class="recht-links" aria-label="Rechtliches"><a href="/impressum">Impressum</a><span aria-hidden="true">·</span><a href="/datenschutz">Datenschutz</a></nav></footer>
@@ -825,6 +857,14 @@
   </div>
 </dialog>
 
+<!-- Passwort für den Kalenderlink (seit 14.12.2026): dasselbe wie bei Stage Reply, gezeigt nur für Ole und Jonas -->
+<dialog id="kal-pw-dialog" aria-labelledby="kp-titel" tabindex="-1">
+  <div class="fenster klein">
+    <div class="d-kopf"><div class="d-titel"><div class="d-kunde" id="kp-kunde">Kunde</div><h3 id="kp-titel">Zugang zum Kalender</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+    <div class="d-inhalt" id="kp-inhalt"></div>
+  </div>
+</dialog>
+
 <!-- Neue Version (seit 10.12.2026): Drive Link zur Datei, sie nimmt den Platz des Videos oder Platzhalters ein -->
 <dialog id="version-dialog" aria-labelledby="ve-titel" tabindex="-1">
   <div class="fenster klein">
@@ -869,6 +909,7 @@
     ICONS['ordner'] = `<path d="M6.5 11.5C6.5 10.4 7.4 9.5 8.5 9.5H13L15.2 12H23.5C24.6 12 25.5 12.9 25.5 14V22.5C25.5 23.6 24.6 24.5 23.5 24.5H8.5C7.4 24.5 6.5 23.6 6.5 22.5V11.5Z" ${l}/>`;
     ICONS['hoch'] = `<path d="M10 18.5L16 12.5L22 18.5" ${l}/>`;
     ICONS['runter'] = `<path d="M10 13.5L16 19.5L22 13.5" ${l}/>`;
+    ICONS['auge'] = `<path d="M4.5 16C7 11 11.2 8.5 16 8.5S25 11 27.5 16C25 21 20.8 23.5 16 23.5S7 21 4.5 16Z" ${l}/><circle cx="16" cy="16" r="3.6" ${l}/>`;
     ICONS['muell'] = `<path d="M8 10H24M13.5 10V8.5C13.5 7.7 14.2 7 15 7H17C17.8 7 18.5 7.7 18.5 8.5V10M10 10L11 23.2C11.1 24.2 11.9 25 12.9 25H19.1C20.1 25 20.9 24.2 21 23.2L22 10" ${l}/>`;
     // Neu für Pipeline und Galerie (10.12.2026, aus dem Entwurf, 24er Raster auf 32 gestreckt)
     const k = 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"', g = s => `<g transform="scale(1.3333)">${s}</g>`;
@@ -998,7 +1039,7 @@
       fensterAuf(d);
     });
   }
-  async function kopieren(url, knopf) {
+  async function kopieren(url, knopf, meldung = 'Link kopiert') {
     let ok = false;
     try { await navigator.clipboard.writeText(url); ok = true; } catch {}
     if (!ok) {
@@ -1006,7 +1047,7 @@
       (document.querySelector('dialog[open]') || document.body).appendChild(f); f.select(); f.setSelectionRange(0, url.length);
       try { ok = document.execCommand('copy'); } catch {} f.remove();
     }
-    toast(ok ? 'Link kopiert' : 'Bitte von Hand kopieren', !ok);
+    toast(ok ? meldung : 'Bitte von Hand kopieren', !ok);
     if (ok && knopf) { knopf.classList.add('fertig'); setTimeout(() => knopf.classList.remove('fertig'), 1600); }
   }
 
@@ -1062,6 +1103,17 @@
   const kundeFarbe = name => { if (/^stagecraft$/i.test(name)) return ['#E8DDD0', '#1E1E1C']; let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KUNDEN_FARBEN[h % KUNDEN_FARBEN.length]; };
   const kuerzel = name => /^stagecraft$/i.test(name) ? 'SC' : String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 
+  // ---------- Kunde in der Adresse (Ole 14.12.2026: „wenn man auf den Kunden drückt, verändert sich die Domain“, damit man die
+  // Kundenseite an andere aus dem Team schicken kann): /admin?kunde=clemens-kauschke. Wer nicht angemeldet ist, meldet sich an und
+  // landet dann dort. Zurück im Browser geht zum vorigen Kunden bzw. zu allen Links
+  const kundeAusAdresse = () => { const k = new URLSearchParams(location.search).get('kunde'); return k && /^[a-z0-9-]{1,64}$/.test(k) ? k : null; };
+  let ADRESSE_GELESEN = false;
+  function kundeAdresse(neu) {   // neu = eigener Schritt im Verlauf (Klick), sonst nur angleichen
+    const soll = location.pathname + (KUNDE ? '?kunde=' + encodeURIComponent(KUNDE) : '');
+    if (location.pathname + location.search !== soll) history[neu ? 'pushState' : 'replaceState'](null, '', soll + location.hash);
+  }
+  addEventListener('popstate', () => { if (!D) return; const k = kundeAusAdresse(); KUNDE = k && kundeMit(k) ? k : null; zeichnen(); });
+
   // ---------- Laden
   let ladeUhr = null, KAT_OFFEN = 0;  // KAT_OFFEN: Kategorien werden gerade gespeichert (siehe katSpeichern)
   async function laden(still) {
@@ -1069,12 +1121,13 @@
     if (KAT_OFFEN > 0) { ladeUhr = setTimeout(() => laden(true), 1500); return; }  // Kategorien speichern gerade
     try {
       D = await api('uebersicht');
+      if (!ADRESSE_GELESEN) { ADRESSE_GELESEN = true; const k = kundeAusAdresse(); if (k && kundeMit(k)) KUNDE = k; }
       statusDrueber(); wartetDrueber();
       zeigen('dashboard'); zeichnen(); kontoZeichnen(); $('wartung-an').hidden = !D.wartung;
       if (OFFEN && $('projekt-dialog').open && !dialogBeschaeftigt()) projektZeichnen();
       // „Im Dashboard öffnen“ von einer Kundenseite (26.11.2026): /admin#link=<code> öffnet gleich das Fenster dieses Links
       const ziel = location.hash.match(/^#link=([a-z0-9]{6})$/);
-      if (ziel) { history.replaceState(null, '', location.pathname); const p = D.projekte.find(x => x.code === ziel[1]); if (p) projektAuf(p.schluessel); }
+      if (ziel) { history.replaceState(null, '', location.pathname + location.search); const p = D.projekte.find(x => x.code === ziel[1]); if (p) projektAuf(p.schluessel); }
     } catch (e) {
       if (e instanceof NichtAngemeldet) { D = null; return zeigen('anmeldung'); }
       if (e instanceof Wartung) { D = null; wartungZeigen(e.message); }  // weiter alle 30 s nachfragen, danach geht es von selbst weiter
@@ -1230,6 +1283,7 @@
       return `<button type="button" class="sl-punkt${an ? ' an' : ''}${a.unter ? ' unter' : ''}" data-ansicht="${k}"${an ? ' aria-current="page"' : ''}>${icon(a.i, a.unter ? 17 : 19)}<span class="name">${a.t}</span>${zahl}</button>`;
     }).join('');
     if (KUNDE && !kundeMit(KUNDE)) KUNDE = null;  // gelöscht oder umbenannt
+    kundeAdresse(false);
     $('sl-kunden').innerHTML = `<div class="sl-titel"><span>Kunden</span><button type="button" class="sl-plus" data-kunde-neu title="Neuer Kunde" aria-label="Neuer Kunde">${icon('plus', 17)}</button></div>`
       + D.kunden.map(k => {
         const [c, t] = kundeFarbe(k.name), an = KUNDE === k.id;
@@ -1240,8 +1294,8 @@
     $('h-titel').textContent = gewaehlt ? gewaehlt.name : ANSICHTEN[ANSICHT].t;
     $('h-zahlen').textContent = [gewaehlt && gewaehlt.firma, mehrzahl(liste.length, 'Link', 'Links'), mehrzahl(vids.length - ph, 'Video', 'Videos'),
       ph ? mehrzahl(ph, 'Platzhalter', 'Platzhalter') : '', offenAlle ? mehrzahl(offenAlle, 'offener Kommentar', 'offene Kommentare') : ''].filter(Boolean).join(' · ');
-    $('kunde-aktionen').innerHTML = gewaehlt ? `<button type="button" class="pille klein" data-kunde-einstellungen="${esc(gewaehlt.id)}" data-i="settings" title="Einstellungen für ${esc(gewaehlt.name)}">Einstellungen</button><button type="button" class="pille klein" data-kunde-bearbeiten="${esc(gewaehlt.id)}" data-i="stift">Bearbeiten</button><button type="button" class="pille klein" data-kunde-loeschen="${esc(gewaehlt.id)}" data-i="muell">Löschen</button>` : '';
-    symbole($('kunde-aktionen'));
+    const kw = gewaehlt ? kundeWerkzeuge(gewaehlt) : '';
+    if ($('kunde-aktionen').dataset.html !== kw) { $('kunde-aktionen').innerHTML = kw; $('kunde-aktionen').dataset.html = kw; symbole($('kunde-aktionen')); }
     auftraegeZeichnen();
     const kopf = (k, t) => `<button type="button" data-sort="${k}" class="${SORT === k ? 'an' : ''}"${SORT === k ? ' aria-pressed="true"' : ''}>${t}${SORT === k ? icon('chevron-down', 14) : ''}</button>`;
     $('liste').innerHTML = liste.length
@@ -1327,13 +1381,15 @@
   document.addEventListener('click', e => {
     const k = e.target.closest('[data-kopieren]'); if (k) { e.preventDefault(); menueZu(); return kopieren(k.dataset.kopieren, k); }
     const b = e.target.closest('[data-bearbeiten]'); if (b) return projektAuf(b.dataset.bearbeiten, b.dataset.ziel);
-    const a = e.target.closest('[data-ansicht]'); if (a) { ANSICHT = a.dataset.ansicht; KUNDE = null; merke('sc-admin-ansicht', ANSICHT); return zeichnen(); }
-    const ku = e.target.closest('[data-kunde]'); if (ku) { KUNDE = KUNDE === ku.dataset.kunde ? null : ku.dataset.kunde; return zeichnen(); }
+    const a = e.target.closest('[data-ansicht]'); if (a) { ANSICHT = a.dataset.ansicht; KUNDE = null; merke('sc-admin-ansicht', ANSICHT); kundeAdresse(true); return zeichnen(); }
+    const ku = e.target.closest('[data-kunde]'); if (ku) { KUNDE = KUNDE === ku.dataset.kunde ? null : ku.dataset.kunde; kundeAdresse(true); return zeichnen(); }
     const so = e.target.closest('[data-sort]'); if (so) { SORT = so.dataset.sort; merke('sc-admin-sort', SORT); return zeichnen(); }
     if (e.target.closest('[data-neu]')) return neuAuf();
     if (e.target.closest('[data-kunde-neu]')) return kundeDialog(null);
     const kb = e.target.closest('[data-kunde-bearbeiten]'); if (kb) return kundeDialog(kb.dataset.kundeBearbeiten);
     const ke = e.target.closest('[data-kunde-einstellungen]'); if (ke) return kundeEinstellungen(ke.dataset.kundeEinstellungen);
+    const kk = e.target.closest('[data-kal-kopieren]'); if (kk) return kopieren(kk.dataset.kalKopieren, kk, 'Kalenderlink kopiert');
+    const kpw = e.target.closest('[data-kal-passwort]'); if (kpw) return kalPasswort(kpw.dataset.kalPasswort, kpw);
     const kl = e.target.closest('[data-kunde-loeschen]'); if (kl) return kundeLoeschen(kl.dataset.kundeLoeschen);
     if (e.target.closest('[data-abmelden]')) return abmelden();
     const w = e.target.closest('[data-weg]'); if (w) { const weg = JSON.parse(lies('sc-admin-weg') || '[]'); weg.push(w.dataset.weg); merke('sc-admin-weg', JSON.stringify(weg.slice(-200))); return auftraegeZeichnen(); }
@@ -2183,6 +2239,71 @@
     } catch (err) { toast(err.message, true); }
     knopf.disabled = false; knopf.textContent = text;
   });
+  // ---------- Werkzeuge beim Kunden: Kalenderlink (seit 14.12.2026, Ole: „Kalenderlink aufrufen, kopieren, Passwort anzeigen, wie bei
+  // Stage Reply“), darunter die Knöpfe für den Kunden selbst
+  const KAL_STAND = {};   // Code → {s: 'an' | 'aus' | 'fehler', t}
+  function kalStand(code) {
+    const x = KAL_STAND[code];
+    if (!x || Date.now() - x.t > 300e3) kalPruefen(code);
+    if (!x) return '<span class="kw-stand"><i></i>wird geprüft</span>';
+    if (x.s === 'an') return `<span class="kw-stand an" title="Der Kunde meldet sich mit seinem Passwort an, sieht seinen Kalender und kann verschieben"><i></i>Aktiv${x.n != null ? ' · ' + mehrzahl(x.n, 'Video', 'Videos') + ' geplant' : ''}</span>`;
+    if (x.s === 'aus') return '<span class="kw-stand aus" title="Der Kunde ist noch nicht im StageBoard mit Metricool verbunden. Bis dahin steht auf der Seite „Dein Content Kalender wird gerade eingerichtet“."><i></i>Noch nicht verbunden</span>';
+    return '<span class="kw-stand"><i></i>Gerade nicht erreichbar</span>';
+  }
+  function kalPruefen(code) {
+    if (kalPruefen.laeuft && kalPruefen.laeuft[code]) return;
+    (kalPruefen.laeuft = kalPruefen.laeuft || {})[code] = true;
+    fetch('/kalender/' + code + '/api/kalender', { cache: 'no-store', credentials: 'same-origin' }).then(async r => {
+      let n = null;
+      if (r.ok) { try { const d = await r.json(), jetzt = String(d.jetzt || d.heute || ''); n = (d.eintraege || []).filter(e => e.status !== 'online' && String(e.wann || '') >= jetzt.slice(0, 16)).length; } catch {} }
+      // 401: Kalender läuft, nur dieser Browser ist dort noch nicht angemeldet (Kalenderlink fragt seit 14.12.2026 zuerst das Passwort)
+      KAL_STAND[code] = { s: r.ok || r.status === 401 ? 'an' : r.status === 404 ? 'aus' : 'fehler', n, t: Date.now() };
+    }).catch(() => { KAL_STAND[code] = { s: 'fehler', t: Date.now() }; }).finally(() => {
+      delete kalPruefen.laeuft[code];
+      const el = document.querySelector(`.kw-stand-platz[data-code="${code}"]`); if (el) el.innerHTML = kalStand(code);
+    });
+  }
+  function kundeWerkzeuge(k) {
+    const kl = k.kalender_link, pw = !!(D && D.ich && D.ich.passwort);
+    const kal = kl ? `<div class="kw-kal"><span class="kw-symbol">${icon('kal')}</span>
+        <div class="kw-text"><b>Content Kalender</b><small><span>${esc(kl.link.replace(/^https:\/\//, ''))}</span><span class="kw-stand-platz" data-code="${esc(kl.code)}">${kalStand(kl.code)}</span></small></div>
+        <div class="kw-knoepfe"><a class="pille gruen" href="${esc(kl.link)}" target="_blank" rel="noopener" data-i="oeffnen">Kalender öffnen</a>
+          <button type="button" class="pille" data-kal-kopieren="${esc(kl.link)}" data-i="kopieren">Link kopieren</button>
+          ${pw ? `<button type="button" class="pille" data-kal-passwort="${esc(k.id)}" data-i="auge">Passwort zeigen</button>` : ''}</div></div>` : '';
+    return kal + `<div class="kw-kunde"><button type="button" class="pille" data-kunde-einstellungen="${esc(k.id)}" data-i="settings" title="Einstellungen für ${esc(k.name)}">Einstellungen</button>`
+      + `<button type="button" class="pille" data-kunde-bearbeiten="${esc(k.id)}" data-i="stift">Bearbeiten</button>`
+      + `<button type="button" class="pille gefahr" data-kunde-loeschen="${esc(k.id)}" data-i="muell" title="${esc(k.name)} löschen" aria-label="${esc(k.name)} löschen"><span class="kw-t">Löschen</span></button></div>`;
+  }
+  async function kalPasswort(id, knopf) {
+    const k = kundeMit(id); if (!k || !k.kalender_link) return;
+    const vor = k.name.split(' ')[0];
+    $('kp-kunde').textContent = k.name + (k.firma ? ' · ' + k.firma : '');
+    $('kp-inhalt').innerHTML = '<p class="kw-laedt">Einen Moment, Stage Reply wird gefragt …</p>';
+    fensterAuf($('kal-pw-dialog'));
+    if (knopf) knopf.disabled = true;
+    try {
+      const r = await api(`kunden/${id}/passwort`, { method: 'POST', body: {} });
+      const name = esc(r.vorname || vor);
+      if (!r.gespeichert) {
+        $('kp-inhalt').innerHTML = `<p class="hilfe" style="font-size:14px;color:var(--muted)">Das Passwort von ${name} lässt sich nicht anzeigen. Es wurde angelegt, bevor Stage Reply Passwörter zum Anzeigen gespeichert hat. Ein neues gibt es im Reply Admin unter „Neues Passwort“, danach steht es auch hier.</p>`;
+        return;
+      }
+      const text = `Hier ist dein Content Kalender: ${k.kalender_link.link}\nDein Passwort: ${r.passwort}\n(Das Passwort aus deinem Onboarding, dasselbe wie in allen unseren Apps.)`;
+      $('kp-inhalt').innerHTML = `<p class="hilfe" style="font-size:14px;color:var(--muted);margin-top:4px">Der Kalender fragt zuerst nach diesem Passwort, danach merkt sich der Browser es 30 Tage. Es ist das Passwort aus dem Onboarding, dasselbe wie bei Stage Reply und in allen Apps. Das Anzeigen steht im Reply Protokoll.</p>
+        <div class="kw-pw"><code>${esc(r.passwort)}</code><button type="button" class="pille" data-kp-kopie="pw" data-i="kopieren">Kopieren</button></div>
+        <div class="kw-pw-text"><small>Zum Schicken an ${name}</small><p>${esc(text)}</p><button type="button" class="pille" data-kp-kopie="text" data-i="kopieren">Text kopieren</button></div>`;
+      $('kp-inhalt').dataset.pw = r.passwort; $('kp-inhalt').dataset.text = text;
+      symbole($('kp-inhalt'));
+    } catch (err) { $('kp-inhalt').innerHTML = `<p class="hilfe" style="font-size:14px;color:var(--muted)">${esc(err.message)}</p>`; }
+    finally { if (knopf) knopf.disabled = false; }
+  }
+  $('kp-inhalt').addEventListener('click', e => {
+    const b = e.target.closest('[data-kp-kopie]'); if (!b) return;
+    const pw = b.dataset.kpKopie === 'pw';
+    kopieren(pw ? $('kp-inhalt').dataset.pw : $('kp-inhalt').dataset.text, b, pw ? 'Passwort kopiert' : 'Text kopiert');
+  });
+  $('kal-pw-dialog').addEventListener('close', () => { $('kp-inhalt').innerHTML = ''; delete $('kp-inhalt').dataset.pw; delete $('kp-inhalt').dataset.text; });
+
   let KUNDE_EINST = null;
   function kundeEinstellungen(id) {
     const k = kundeMit(id); if (!k) return; KUNDE_EINST = k.id;

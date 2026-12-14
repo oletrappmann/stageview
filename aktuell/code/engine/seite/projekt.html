@@ -135,6 +135,11 @@
   .ck-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 4px 4px; }
   .ck-nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ck-nav h2 { margin: 0 6px; font-size: 21px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }
+  /* Pfeile bleiben beim Durchklicken stehen (Ole 14.12.2026: „egal wie lang der Name vom Monat ist“): die Überschrift ist so breit wie
+     der längste mögliche Titel der Ansicht. Alle Möglichkeiten liegen unsichtbar im selben Rasterfeld, der Titel steht mittig */
+  .ck-nav h2.ck-titel { display: grid; justify-items: center; font-variant-numeric: tabular-nums; }
+  .ck-titel > span { grid-area: 1 / 1; }
+  .ck-titel > span[aria-hidden] { visibility: hidden; }
   .ck-nav .zahl { font-size: 13.5px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
   .ck-rund { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; --s: 18px; color: var(--text); flex: none;
     background: var(--glas-flaeche); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.08); transition: transform .35s var(--kurve), background .2s; }
@@ -408,11 +413,22 @@
   dialog.ck-handy .ck-caption.bearbeiten .ck-cap-meta > span { display: inline; }
   dialog.ck-handy .ck-cap-feld { font-size: 16px; max-height: none; overflow: hidden; resize: none; }
   /* Handy Kopf (Ole 13.12.2026: „weniger Text, Icons reichen“): Status, daneben nur die Plattform Icons */
-  dialog.ck-handy .ckh-f-text .ck-chips { flex-wrap: nowrap; align-items: center; gap: 10px; padding-right: 0; }
+  dialog.ck-handy .ckh-f-text .ck-chips { flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-right: 0; }   /* bricht nur um, wenn Status und Icons nicht passen */
   dialog.ck-handy .ckh-f-text .ck-wo { height: 26px; padding: 0; color: rgba(243,242,238,.6); }
   dialog.ck-handy .ckh-f-text .ck-wo .ck-netze { gap: 9px; }
   dialog.ck-handy .ckh-f-text .ck-wo .ck-netze svg { width: 15px; height: 15px; }
   dialog .ck-cap-leer { margin: 0; font-size: 14px; color: var(--muted); }
+  /* Plattformen im Bearbeiten Fenster (Ole 14.12.2026: „anstatt zu schreiben, auf welche Plattformen das gegangen ist, nur diese drei
+     Plattform Icons, die leuchten oder nicht leuchten“): immer Instagram, TikTok, YouTube. Grün = dort online, normal = dort eingeplant,
+     geht noch raus, grau = nicht auf dieser Plattform. Nur im Fenster, die Kalenderübersicht bleibt, wie sie ist */
+  .ck-plattformen { display: inline-flex; align-items: center; gap: 6px; }
+  .ck-pf { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box;
+    color: rgba(243,242,238,.24); background: rgba(255,255,255,.045); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .ck-pf svg { width: 14px; height: 14px; display: block; }
+  .ck-pf.plan { color: rgba(243,242,238,.92); background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .ck-pf.an { color: #10130F; background: var(--akzent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 16px -3px rgba(147,170,152,.75); }
+  dialog.ck-handy .ck-pf { width: 30px; height: 30px; }
+  dialog.ck-handy .ck-pf svg { width: 15px; height: 15px; }
   @media (max-width: 820px) {
     .ck-f-oben { flex-direction: column; }
     .ck-buehne { width: auto; margin: 12px 12px 0; --vb: min(300px, calc(100vw - 96px)); }
@@ -506,15 +522,61 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06), 0 20px 44px -20px rgba(0,0,0,.8); }
   .ck-info svg { flex: none; width: 22px; height: 22px; color: var(--akzent); }
   .ck-laedt .ck-tag:not(.aussen) { animation: ck-laedt 1.1s ease-in-out infinite alternate; }   /* Gerüst, solange der Kalender lädt */
+  /* Kalenderlink (seit 14.12.2026, Ole: „ein Projektlink, aber nur mit dem Kalender drin“): kein Umschalter, kein Verwalten */
+  .art-kalender .wz, .art-kalender [data-verwalten] { display: none !important; }
+  /* kein Teilen (Ole 14.12.2026), aber der Platz bleibt, sonst wird die Leiste oben dünner (Ole: „genauso breit wie mit dem Teilen Knopf“) */
+  .art-kalender [data-teilen] { visibility: hidden !important; pointer-events: none !important; }
+  .ckh-geruest { display: grid; gap: 12px; padding: 4px 2px; }
+  .ckh-geruest i { display: block; height: 76px; border-radius: 20px; background: rgba(255,255,255,.035); animation: ck-laedt 1.1s ease-in-out infinite alternate; }
+  .ckh-geruest i:first-child { height: 58px; border-radius: 999px; }
+  .ck-nichts { display: grid; justify-items: center; gap: 10px; margin: 10px auto 0; max-width: 520px; padding: 44px 28px; border-radius: 24px; text-align: center;
+    background: linear-gradient(180deg, #232321, #1D1D1B); box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 0 0 .5px rgba(255,255,255,.06); }
+  .ck-nichts svg { width: 34px; height: 34px; color: var(--akzent); }
+  .ck-nichts b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .ck-nichts small { font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+  .ck-nichts button { margin-top: 6px; }
+  /* Anmeldung am Kalenderlink (Ole 14.12.2026: „erst mit einem Login Screen, wo man das Passwort eingeben muss“): Passwort als Pille
+     mit rundem Pfeil wie StageHub, das Passwort aus dem Onboarding (wie Dashboard und Stage Reply), danach merkt sich der Browser es 30 Tage */
+  /* Vor der Anmeldung (Ole 14.12.2026): Name und „Content Kalender“ erst danach, Karte genau in der Mitte, Made by ganz unten */
+  .ck-tor .held, .ck-tor .leiste .mitte-titel { display: none; }
+  .ck-tor #uebersicht:not([hidden]) { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+  .ck-tor #raster { flex: 1; display: grid; place-items: center; align-content: center; padding-top: 54px; padding-bottom: 24px; }   /* oben mehr: Mitte des Fensters, nicht der Fläche */
+  @media (max-width: 700px) { .ck-tor #raster { padding-top: 62px; } }
+  .ck-tor .fuss { padding-bottom: max(26px, env(safe-area-inset-bottom)); }
+  .ck-login { animation: ck-login-auf .55s cubic-bezier(.32,.72,0,1) both; }
+  @keyframes ck-login-auf { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+  .ck-login, .ck-login * { box-sizing: border-box; }
+  .ck-login { display: grid; justify-items: center; gap: 8px; margin: 0 auto; width: min(440px, 100%); padding: 34px 28px 28px; border-radius: 28px; text-align: center;
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 0 0 .5px rgba(255,255,255,.08), 0 24px 60px -28px rgba(0,0,0,.9);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .ck-login .ck-schloss { margin-bottom: 6px; }
+  .ck-login b { font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+  .ck-login small { font-size: 14.5px; line-height: 1.5; color: var(--muted); max-width: 330px; text-wrap: balance; }
+  .ck-login-feld { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 14px; padding: 6px 6px 6px 20px; border-radius: 999px;
+    background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); transition: box-shadow .2s; }
+  .ck-login-feld:focus-within { box-shadow: inset 0 0 0 1px rgba(147,170,152,.6), 0 0 0 3px rgba(147,170,152,.18); }
+  .ck-login-feld input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; letter-spacing: .02em; }
+  .ck-login-feld input::placeholder { color: var(--leise); letter-spacing: 0; }
+  .ck-login-feld button { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #10130F; background: var(--akzent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: transform .2s, opacity .2s; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .ck-login-feld button svg { width: 20px; height: 20px; }
+  .ck-login-feld button:disabled { opacity: .55; }
+  .ck-login-feld button:active:not(:disabled) { transform: scale(.94); }
+  .ck-login-feld.wackeln { animation: ck-wackeln .4s var(--kurve); }
+  .ck-login-fehler { min-height: 0; margin: 4px 0 0; font-size: 13.5px; color: #EDB595; }
+  .ck-login-fehler:empty { display: none; }
+  .ck-login p.klein { margin: 6px 0 0; font-size: 12.5px; color: var(--leise); text-wrap: balance; }
+  @media (max-width: 700px) { .ck-login { padding: 30px 20px 24px; } }
   @keyframes ck-laedt { to { background: rgba(255,255,255,.05); } }
   /* Am Handy kein Kasten, nur eine leise Zeile Text unter der Leiste (Ole 14.12.2026: „kein Widget mehr für die Informationsanzeige“) */
   .ckh .ck-info { display: block; margin: 18px 6px 0; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 13px; line-height: 1.5;
     color: var(--leise); text-align: center; }
   .ckh .ck-info svg { display: none; }
-  /* Leiste „noch ohne Termin“ (Ole 14.12.2026: „deutlich größer“ und ganz oben, solange noch nicht gescrollt ist, noch größer,
-     beim Scrollen mit Animation auf die normale Größe) */
-  .ckh-ohne { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 14px; height: 74px; margin-top: 18px;
-    padding: 0 16px 0 12px; border-radius: 22px; transition: height .36s cubic-bezier(.32,.72,0,1), border-radius .36s cubic-bezier(.32,.72,0,1), padding .36s cubic-bezier(.32,.72,0,1), gap .36s cubic-bezier(.32,.72,0,1); text-align: left; color: var(--text); background: rgba(46,46,43,.82); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  /* Leiste „noch ohne Termin“ (Ole 14.12.2026: „deutlich größer“). Oben und beim Scrollen normal, erst ganz am Ende der Seite groß
+     (Ole 14.12.2026: „erst ganz am Ende soll es größer werden“). Groß wächst sie nach oben in ihren Rand hinein (margin-top und height
+     ändern sich gleich schnell), so bleibt die Seite gleich lang und die Leiste springt am Ende nicht hin und her */
+  .ckh-ohne { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 14px; height: 74px; margin-top: 52px;
+    padding: 0 16px 0 12px; border-radius: 22px; transition: height .36s cubic-bezier(.32,.72,0,1), margin-top .36s cubic-bezier(.32,.72,0,1), border-radius .36s cubic-bezier(.32,.72,0,1), padding .36s cubic-bezier(.32,.72,0,1), gap .36s cubic-bezier(.32,.72,0,1); text-align: left; color: var(--text); background: rgba(46,46,43,.82); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 .5px rgba(255,255,255,.09), 0 10px 28px -10px rgba(0,0,0,.8); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .ckh-ohne b { display: block; font-size: 16.5px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* Schrift wechselt sofort, sonst bricht sie mitten im Übergang um */
   .ckh-ohne small { display: block; font-size: 13px; color: var(--muted); }
@@ -523,7 +585,7 @@
   .ckh-stapel > span { position: relative; width: 29px; height: 51px; border-radius: 6px; overflow: hidden; background: var(--panel-2); box-shadow: 0 0 0 1.5px #2E2E2B;
     transition: width .36s cubic-bezier(.32,.72,0,1), height .36s cubic-bezier(.32,.72,0,1), margin .36s cubic-bezier(.32,.72,0,1), border-radius .36s cubic-bezier(.32,.72,0,1); }
   .ckh-stapel > span + span { margin-left: -10px; }
-  .ckh-ohne.gross { height: 108px; border-radius: 26px; padding: 0 18px 0 14px; gap: 16px; }
+  .ckh-ohne.gross { height: 108px; margin-top: 18px; border-radius: 26px; padding: 0 18px 0 14px; gap: 16px; }
   .ckh-ohne.gross b { font-size: 15.5px; font-weight: 600; color: rgba(243,242,238,.86); }
   .ckh-ohne.gross .n { display: block; font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1.2; }
   .ckh-stapel .sv-mitte { display: none; }   /* im Stapel nur das Zeichen, kein Status Wort (lief im großen Bild über) */
@@ -1886,8 +1948,14 @@
 
   // ---------- Adresse: /<projekt>/ ist die Übersicht, /<projekt>/<video>/ die Videoseite
   // Kurze Links (seit 13.11.2026): /<code> ist die Übersicht, /<code>/<nr> ein Video. Die Nummer ist fest (nummern.json)
-  const ORDNER = location.pathname.split('/').filter(Boolean)[0] || '';
-  const GALERIE = '/' + ORDNER, BASIS = GALERIE + '/';
+  // Kalenderlink in der Form /kalender/<code> (Ole 14.12.2026: der reine Kalenderlink soll sich nie in der StageView App öffnen; diese
+  // Form beansprucht die App nie, auch nicht mit einer alten App Link Liste auf dem iPhone). Dann steht der Code an zweiter Stelle,
+  // die Adresse bleibt /kalender/<code>, Daten kommen weiter aus /<code>/. Alle anderen Links wie immer /<code>.
+  const PFAD = location.pathname.split('/').filter(Boolean);
+  const KAL_FORM = PFAD[0] === 'kalender' && /^[a-z0-9]{6}$/.test(PFAD[1] || '');
+  const ORDNER = (KAL_FORM ? PFAD[1] : PFAD[0]) || '';
+  const GALERIE = (KAL_FORM ? '/kalender/' : '/') + ORDNER, BASIS = '/' + ORDNER + '/';
+  const imLink = pfad => pfad === GALERIE || pfad.startsWith(GALERIE + '/');
   const videoLink = v => `${GALERIE}/${v.nr}`;
   document.querySelectorAll('a[href="./"]').forEach(a => a.setAttribute('href', GALERIE));
   const API = '/api/' + ORDNER + '/';
@@ -1924,6 +1992,9 @@
   // Art des Links: Pipeline (Platzhalter, Status, Posting, Kalender) oder Galerie (nur fertige Videos). Ohne Angabe Galerie.
   // Art wechseln löscht nie etwas (Ole): die Galerie blendet Platzhalter, Status und Posting nur aus
   const istPipeline = () => !!P && P.art === 'pipeline';
+  // Kalenderlink des Kunden (seit 14.12.2026): ein Link nur mit dem Content Kalender, ohne eigene Videos
+  const istKalLink = () => !!P && P.art === 'kalender';
+  const ckLink = () => istPipeline() || istKalLink();
   const sichtbar = () => P.videos.filter(v => istPipeline() || !v.platzhalter);
   const fertige = () => P.videos.filter(v => !v.platzhalter);  // nur die lassen sich abspielen
   const pad = n => String(n).padStart(2, '0');
@@ -2071,15 +2142,18 @@
   // Am Handy gab es erst keinen Kalender (Ole, 12.12.2026). Seit 13.12.2026 (Ole: „Lass uns A umsetzen“) zeigt das Handy den Content
   // Kalender als Tagesliste, sobald er da ist. Den einfachen Kalender gibt es am Handy weiter nicht
   const handyBreite = matchMedia('(max-width: 700px)');
-  const kalenderMoeglich = () => istPipeline() && (!handyBreite.matches || (CK.an === true && !!CK.d && P.kalender === true));
+  const kalenderMoeglich = () => ckLink() && (!handyBreite.matches || (CK.an === true && !!CK.d && P.kalender === true));
   // Handy und /kalender in der Adresse: warten, bis der Content Kalender geladen ist
-  const kalenderWartet = () => handyBreite.matches && istPipeline() && P.kalender === true && (CK.an === null || CK.an === 'fragt');
+  const kalenderWartet = () => handyBreite.matches && ckLink() && P.kalender === true && (CK.an === null || CK.an === 'fragt');
   // Knopf „Kalender“ am Handy sofort zeigen (Ole 14.12.2026: „wird beim Neuladen so spät geladen“), nicht erst, wenn die Daten da sind.
   // Die Seite merkt sich pro Link, ob es dort keinen gibt (sv-ck-<link> = 0), dann bleibt er gleich weg
+  // Kalenderlink: merkt sich, ob dieser Browser schon angemeldet war (das Cookie selbst sieht die Seite nicht). Dann gleich mit Kopf und
+  // Gerüst, sonst ruhig ohne Kopf, bis klar ist, ob die Anmeldung kommt (kein Springen von Kalender auf Anmeldung)
+  const ckTor = (w) => { try { if (w === undefined) return localStorage.getItem('sv-ck-an-' + CK_API); localStorage.setItem('sv-ck-an-' + CK_API, w); } catch { return null; } };
   const ckMerk = (w) => { try { if (w === undefined) return localStorage.getItem('sv-ck-' + CK_API); localStorage.setItem('sv-ck-' + CK_API, w); } catch { return null; } };
-  const kalenderWartetPc = () => !handyBreite.matches && istPipeline() && P.kalender === true && (CK.an === null || CK.an === 'fragt') && ckMerk() !== '0';
+  const kalenderWartetPc = () => !handyBreite.matches && ckLink() && P.kalender === true && (CK.an === null || CK.an === 'fragt') && ckMerk() !== '0';
   const kalenderKnopf = () => kalenderMoeglich() || (kalenderWartet() && ckMerk() !== '0');
-  const standardAnsicht = () => istPipeline() && !sichtbar().some(v => !v.platzhalter) && sichtbar().length ? 'liste' : 'raster';
+  const standardAnsicht = () => istKalLink() ? 'kalender' : istPipeline() && !sichtbar().some(v => !v.platzhalter) && sichtbar().length ? 'liste' : 'raster';
   function ansichtPruefen() {
     const st = standardAnsicht();
     contentKalenderPruefen();
@@ -2087,6 +2161,7 @@
     if (wunschAnsicht && !warten) { ansicht = wunschAnsicht; letzterStandard = st; wunschAnsicht = null; }
     else if (st !== letzterStandard) { ansicht = st; letzterStandard = st; }
     if (ansicht === 'kalender' && !kalenderMoeglich()) ansicht = st;
+    if (istKalLink()) ansicht = 'kalender';   // Kalenderlink: es gibt nur den Kalender
     ansichtAdresse();
     const seg = $('ansicht-seg');
     (st === 'raster' ? ['raster', 'liste', 'kalender'] : ['liste', 'raster', 'kalender']).forEach(k => seg.appendChild(seg.querySelector(`[data-ansicht=${k}]`)));
@@ -2277,16 +2352,19 @@
   }
   // Schon beim Start mitladen (Ole 14.12.2026: „schneller, wie beim Handy“), nicht erst nach projekt.json
   let ckVorab = null;
-  try { if (ORDNER && (/\/kalender\/?$/.test(location.pathname) || localStorage.getItem('sv-ck-' + CK_API) === '1'))
+  try { if (ORDNER && (/\/kalender\/?$/.test(location.pathname) || document.querySelector('meta[name="sv-art"][content="kalender"]') || localStorage.getItem('sv-ck-' + CK_API) === '1'))
     ckVorab = fetch(CK_API + 'api/kalender', { cache: 'no-store', credentials: 'same-origin' }); } catch {}
   async function ckHolen() {
     if (CK.holt) return false;
     CK.holt = true;
-    try { const v = ckVorab; ckVorab = null; const r = await (v || fetch(CK_API + 'api/kalender', { cache: 'no-store', credentials: 'same-origin' })); if (r.status === 404) ckMerk('0'); return r.ok ? ckNeu(await r.json()) : false; }
+    try { const v = ckVorab; ckVorab = null; const r = await (v || fetch(CK_API + 'api/kalender', { cache: 'no-store', credentials: 'same-origin' })); CK.fehlt = r.status === 404; CK.pw = r.status === 401; if (r.status === 404) ckMerk('0');
+      if (r.status === 401) { ckTor('0'); try { CK.vorname = String((await r.json()).vorname || '').slice(0, 40); } catch {} }
+      if (r.ok && istKalLink()) ckTor('1');
+      return r.ok ? ckNeu(await r.json()) : false; }
     catch { return false; } finally { CK.holt = false; }
   }
   function contentKalenderPruefen() {
-    if (CK.an !== null || !P || !istPipeline() || P.kalender !== true) return;
+    if (CK.an !== null || !P || !ckLink() || P.kalender !== true) return;
     CK.an = 'fragt';
     ckHolen().then(ok => { CK.an = ok; if (ok) ckMerk('1'); if (!$('uebersicht').hidden && (ansicht === 'kalender' || wunschAnsicht === 'kalender' || handyBreite.matches)) uebersichtZeichnen(); });
   }
@@ -2315,8 +2393,41 @@
     return `<section class="kal ck ck-laedt" aria-busy="true"><div class="ck-kopf"><div class="ck-nav">${pf(-1, 'Monat davor')}<h2>${CK_MON[m - 1]} ${y}</h2>${pf(1, 'Monat danach')}</div></div><div class="ck-unter"><div class="ck-legende">&nbsp;</div></div>
       <div class="ck-wt" aria-hidden="true">${['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'].map(w => `<span>${w}</span>`).join('')}</div><div class="ck-raster">${z}</div></section>`;
   }
+  // Nur im Pipeline Link: dort sieht man auch Videos aus anderen Links. Am reinen Kalenderlink kein Hinweis (Ole 14.12.2026)
   function ckInfo() {
+    if (istKalLink()) return '';
     return `<p class="ck-info">${CK_I.info}<span>Dieser Kalender zeigt alle Videos, die eingeplant oder bereit zum Posten sind, auch aus anderen Content Days. Nicht nur die Videos aus diesem Link.</span></p>`;
+  }
+  function ckLogin() {
+    const pfeil = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+    const vor = CK.vorname || String(P.kunde || '').split(/\s+/)[0] || '';
+    return `<form class="ck-login" data-ck-login novalidate><span class="ck-schloss" aria-hidden="true">${CK_I.schloss}</span><b>${vor ? 'Hi ' + esc(vor) : 'Hi'}</b>
+      <small>Hier ist dein Content Kalender. Gib dein Passwort ein, dann siehst du alle geplanten Videos und kannst sie verschieben.</small>
+      <input type="text" name="name" autocomplete="username" value="${esc(P.kunde || '')}" hidden>
+      <div class="ck-login-feld"><input type="password" name="passwort" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" enterkeyhint="go"><button type="submit" aria-label="Anmelden">${pfeil}</button></div>
+      <p class="ck-login-fehler" role="alert"></p><p class="klein">Das Passwort, das du in allen unseren Apps nutzt und am Anfang im Onboarding bekommen hast.</p></form>`;
+  }
+  $('raster').addEventListener('submit', async e => {
+    const f = e.target.closest('[data-ck-login]'); if (!f) return;
+    e.preventDefault();
+    const feld = f.querySelector('input[type=password]'), knopf = f.querySelector('button[type=submit]'), fehler = f.querySelector('.ck-login-fehler'), rahmen = f.querySelector('.ck-login-feld');
+    if (!feld.value) { feld.focus(); return; }
+    knopf.disabled = true; fehler.textContent = '';
+    try {
+      const r = await fetch(CK_API + 'api/anmelden', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passwort: feld.value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.fehler || 'Das hat nicht geklappt.');
+      CK.an = null; CK.pw = false; ckTor('1'); contentKalenderPruefen(); uebersichtZeichnen();   // jetzt mit Freigabe laden, solange das Gerüst
+    } catch (x) {
+      fehler.textContent = x.message === 'Failed to fetch' ? 'Keine Verbindung. Bitte gleich noch einmal.' : x.message;
+      rahmen.classList.remove('wackeln'); void rahmen.offsetWidth; rahmen.classList.add('wackeln'); feld.select(); knopf.disabled = false;
+    }
+  });
+  function ckNichts() {
+    const kal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>';
+    return CK.fehlt
+      ? `<div class="ck-nichts">${kal}<b>Dein Content Kalender wird gerade eingerichtet</b><small>Sobald er bereit ist, siehst du hier alle Videos, die geplant oder bereit zum Posten sind.</small></div>`
+      : `<div class="ck-nichts">${kal}<b>Der Kalender lädt gerade nicht</b><small>Bitte lade die Seite gleich noch einmal.</small><a class="pille" href="">Neu laden</a></div>`;
   }
   function ckKopf() {
     const d = CK.d, a = CK.ansicht, heute = ckHeute();
@@ -2329,7 +2440,9 @@
       heuteKnopf = CK.woche !== ckMontag(heute);
     }
     const schritt = (n, t) => `<button type="button" class="ck-rund" data-ck-schritt="${n}" aria-label="${t}">${icon(n < 0 ? 'chevron-left' : 'chevron-right')}</button>`;
-    const nav = schritt(-1, a === 'woche' ? 'Woche davor' : 'Monat davor') + `<h2>${titel}</h2>` + schritt(1, a === 'woche' ? 'Woche danach' : 'Monat danach')
+    const muster = a === 'woche' ? CK_MON.map((m, i) => `28. ${m} bis 30. ${CK_MON[(i + 1) % 12]}`) : CK_MON.map(m => m + ' ' + CK.monat.slice(0, 4));
+    const h2 = `<h2 class="ck-titel"><span>${titel}</span>${muster.map(t => `<span aria-hidden="true">${t}</span>`).join('')}</h2>`;
+    const nav = schritt(-1, a === 'woche' ? 'Woche davor' : 'Monat davor') + h2 + schritt(1, a === 'woche' ? 'Woche danach' : 'Monat danach')
         + (heuteKnopf ? '<button type="button" class="pille klein" data-ck-heute>Heute</button>' : '');
     // Live: nur Name und wann, nie woher. Die Zeit steht nur im offenen Hinweis, sonst zeichnet die Seite nicht jede Minute neu
     const live = d.live !== false;
@@ -2381,6 +2494,15 @@
   const ckhMon = t => CK_MON[+t.slice(5, 7) - 1].slice(0, 3);
   const ckhTag = t => ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][ckWt(t)] + ' ' + +t.slice(8, 10) + '.';
   const CKH_NETZ = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', threads: 'Threads' };
+  // Drei Plattform Icons fürs Bearbeiten Fenster: online (Link zum Post da) grün, eingeplant normal, nicht dabei grau (Ole 14.12.2026)
+  function ckPlattformen(e) {
+    const teile = [['instagram', CK_I.ig], ['tiktok', CK_I.tt], ['youtube', CK_I.yt]].map(([netz, ic]) => {
+      const n = (e.netze || []).find(x => x.netz === netz), stand = n && n.url ? 'an' : n ? 'plan' : 'aus';
+      const t = CKH_NETZ[netz] + (stand === 'an' ? ': online' : stand === 'plan' ? ': eingeplant, geht noch raus' : ': nicht dabei');
+      return { t, h: `<span class="ck-pf ${stand}" title="${esc(t)}">${ic}</span>` };
+    });
+    return `<span class="ck-plattformen" role="img" aria-label="${esc(teile.map(x => x.t).join(', '))}">${teile.map(x => x.h).join('')}</span>`;
+  }
   const CKH_PFEIL = '<svg class="ckh-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   function ckhKarte(e) {
     const online = e.status === 'online', entwurf = e.status === 'entwurf', sv = ckSv(e);
@@ -2425,15 +2547,21 @@
     freiRaus();
     const ende = karten ? '<p class="ckh-ende">Danach ist noch nichts geplant.</p>' : '<p class="ckh-ende">Ab hier ist noch nichts geplant. Sobald wir die nächsten Videos einplanen, stehen sie hier.</p>';
     const o = K.ohneTermin || [];
-    const ohne = o.length ? `<button type="button" class="ckh-ohne${scrollY < 24 ? ' gross' : ''}" data-ckh-ohne><span class="ckh-stapel" aria-hidden="true">${o.slice(0, 3).map(e => `<span>${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" draggable="false">` : ckZeichen(e)}</span>`).join('')}</span><span style="flex:1;min-width:0"><b><span class="n">${o.length === 1 ? '1 Video' : o.length + ' Videos'}</span> noch ohne Termin</b><small>Antippen zum Einplanen</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted)"><path d="m18 15-6-6-6 6"/></svg></button>` : '';
+    const ohne = o.length ? `<button type="button" class="ckh-ohne${ckhGrossAn ? ' gross' : ''}" data-ckh-ohne><span class="ckh-stapel" aria-hidden="true">${o.slice(0, 3).map(e => `<span>${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" draggable="false">` : ckZeichen(e)}</span>`).join('')}</span><span style="flex:1;min-width:0"><b><span class="n">${o.length === 1 ? '1 Video' : o.length + ' Videos'}</span> noch ohne Termin</b><small>Antippen zum Einplanen</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted)"><path d="m18 15-6-6-6 6"/></svg></button>` : '';
+    if (ohne) requestAnimationFrame(ckhGrossPruefen);     // nach dem Einsetzen: steht die Seite schon am Ende (oder passt ganz drauf)?
     return `<section class="ckh" aria-label="Content Kalender">${kopf}<div class="ckh-woche">${streifen}</div><div class="ckh-liste">${liste}${ende}</div>${ohne}${ckInfo()}</section>`;   // Info unter „noch ohne Termin“ (Ole 14.12.2026)
   }
-  // Ganz oben groß, sobald gescrollt wird normal (Ole 14.12.2026). Nur die Klasse wechselt (gleicher Wert ändert nichts), die Übergänge macht CSS
-  let ckhGrossAn = null;
-  addEventListener('scroll', () => {
-    const an = scrollY < 24; if (an === ckhGrossAn) return; ckhGrossAn = an;
-    const b = document.querySelector('.ckh-ohne'); if (b) b.classList.toggle('gross', an);
-  }, { passive: true });
+  // Erst ganz am Ende der Seite groß, oben und beim Scrollen normal (Ole 14.12.2026). Nur die Klasse wechselt (gleicher Wert ändert
+  // nichts), die Übergänge macht CSS. var statt let, weil die Leiste schon gezeichnet werden kann, bevor diese Zeile gelaufen ist
+  var ckhGrossAn = false;
+  function ckhGrossPruefen() {
+    const b = document.querySelector('.ckh-ohne'); if (!b) return;
+    const an = document.documentElement.scrollHeight - innerHeight - scrollY < 40;
+    if (an === ckhGrossAn && b.classList.contains('gross') === an) return; ckhGrossAn = an;
+    b.classList.toggle('gross', an);
+  }
+  addEventListener('scroll', ckhGrossPruefen, { passive: true });
+  addEventListener('resize', ckhGrossPruefen, { passive: true });
   $('raster').addEventListener('click', ev => {
     const b = ev.target.closest('.ckh [data-ckh-tag], .ckh [data-ckh-schritt], .ckh [data-ckh-heute], .ckh [data-ckh-ohne]'); if (!b) return;
     const heute = ckHeute();
@@ -2785,8 +2913,7 @@
     const setzen = (n, h) => { const el = d.querySelector(`[data-f="${n}"]`); if (el && el.innerHTML !== h) el.innerHTML = h; };
     // Kopf: Stand als Chip (Entwürfe mit dem StageView Status)
     const chip = entwurf ? { t: sv.t, c: sv.c } : online ? { t: 'Online', c: '#93AA98' } : laeuft ? { t: 'Geht gerade raus', c: '#93AA98' } : { t: 'Eingeplant', c: '#F3F2EE' };
-    const woText = (online ? 'Online auf ' : 'Geht raus auf ') + ckListe((e.netze || []).map(n => CKH_NETZ[n.netz] || n.netz));
-    const wo = !entwurf && (e.netze || []).length && f.handy ? `<span class="ck-wo" role="img" aria-label="${esc(woText)}" title="${esc(woText)}">${ckNetze(e)}</span>` : !entwurf && (e.netze || []).length ? `<span class="ck-wo">${ckNetze(e)}<span>${online ? 'Online auf ' : laeuft ? 'Geht raus auf ' : 'Geht raus auf '}${esc(ckListe((e.netze || []).map(n => CKH_NETZ[n.netz] || n.netz)))}</span></span>` : '';
+    const wo = !entwurf && (e.netze || []).length ? ckPlattformen(e) : '';
     setzen('kopf', `<span class="st" style="--c:${chip.c}"><span class="punkt" style="--c:${chip.c}"></span>${esc(chip.t)}</span>${wo}${entwurf && !f.handy ? `<span class="st ohne">${esc(alt ? 'Entwurf, noch nicht eingeplant' : 'Noch ohne Termin' + (e.linkTitel ? ' · ' + e.linkTitel : ''))}</span>` : ''}`);
     // Termin als Karte mit Kalenderblatt
     let termin = '';
@@ -2928,7 +3055,7 @@
         <p>Dieser Link ist öffentlich. Damit nur ihr den Plan ändert, gib einmal das Passwort ein. Danach merkt sich dieser Browser das.</p>
         <form novalidate><input type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort"><div class="ck-pw-fehler" role="alert"></div>
         <div class="ck-knoepfe"><button type="button" class="ab" data-ck-ab>Abbrechen</button><button type="submit" class="los">Bestätigen</button></div></form>
-        <p class="klein">Dasselbe Passwort wie für dein Dashboard und Stage Reply.</p>`);
+        <p class="klein">Das Passwort, das du in allen unseren Apps nutzt und am Anfang im Onboarding bekommen hast.</p>`);
       d.setAttribute('aria-labelledby', 'ck-pw-t');
       let ok = false;
       const feld = d.querySelector('input'), knopf = d.querySelector('[type=submit]'), fehler = d.querySelector('.ck-pw-fehler');
@@ -3118,6 +3245,7 @@
   function uebersichtZeichnen() {
     if (ORDNEN) return;  // Kategorien ordnen läuft: die Ansicht gehört ordnenZeichnen
     ansichtPruefen();
+    $('app').classList.toggle('ck-tor', istKalLink() && CK.an === false && !!CK.pw);   // Anmeldung am Kalenderlink
     const r = $('raster'), vs = sichtbar();
     r.classList.toggle('ist-liste', ansicht === 'liste'); r.classList.toggle('ist-kalender', ansicht === 'kalender');
     // Content Kalender (Pipeline Link): nur neu zeichnen, wenn sich etwas geändert hat, sonst bleiben Vorschau und Ziehen ungestört
@@ -3127,6 +3255,14 @@
       const h = ckHtml();
       if (h !== CK.html || !r.querySelector('.ck:not(.ck-laedt), .ckh')) { ckVorschauWeg(true); r.innerHTML = h; CK.html = h; daumen(); }
       ckZurueckPruefen();
+      return;
+    }
+    if (istKalLink()) {   // Kalenderlink: lädt der Kalender noch, ein ruhiges Gerüst, gibt es (noch) keinen, ein Hinweis
+      r.classList.add('ck-modus');
+      if (CK.an !== false && ckTor() !== '1') { $('app').classList.add('ck-tor'); if (!r.querySelector('.ck-tor-warten')) r.innerHTML = '<div class="ck-tor-warten" aria-busy="true"></div>'; return; }
+      if (CK.an === false && CK.pw) { if (!r.querySelector('[data-ck-login]')) { r.innerHTML = ckLogin(); setTimeout(() => { const i = r.querySelector('[data-ck-login] input[type=password]'); if (i && !handyBreite.matches) i.focus(); }, 60); } return; }
+      if (CK.an === false) { r.innerHTML = ckNichts(); return; }
+      if (!r.querySelector(handyBreite.matches ? '.ckh-geruest' : '.ck-laedt')) r.innerHTML = handyBreite.matches ? '<div class="ckh-geruest" aria-busy="true"><i></i><i></i><i></i><i></i></div>' : ckSkelett();
       return;
     }
     $('app').classList.toggle('alles-quer', vs.length > 0 && vs.every(querVideo));
@@ -3267,8 +3403,8 @@
   }
 
   function kopfFuellen() {
-    P.art = P.art === 'pipeline' ? 'pipeline' : 'galerie';
-    $('app').classList.toggle('art-pipeline', istPipeline()); $('app').classList.toggle('art-galerie', !istPipeline());
+    P.art = P.art === 'pipeline' || P.art === 'kalender' ? P.art : 'galerie';
+    $('app').classList.toggle('art-pipeline', istPipeline()); $('app').classList.toggle('art-galerie', P.art === 'galerie'); $('app').classList.toggle('art-kalender', istKalLink());
     $('h-kunde').textContent = P.kunde + (P.firma ? ' · ' + P.firma : '');
     $('h-titel').textContent = P.titel; $('leiste-titel').textContent = P.titel;
     // Im Kopf nur Kunde und Headline (Ole, 10.12.2026). Ein eigener Hinweis des Links (z.B. auf Vorschau Seiten) steht weiter darunter
@@ -3297,7 +3433,7 @@
   // Zurück zur Übersicht (runder Pfeil und Esc): in die Ansicht, aus der man kam. Kam man aus dem Kalender eines anderen Links, dorthin
   function zurUebersicht() {
     const z = svZurueck();
-    if (z && z.pfad.split('/')[1] !== ORDNER) {
+    if (z && !imLink(z.pfad)) {
       let ref = ''; try { ref = new URL(document.referrer).pathname; } catch {}
       if (!eigeneSchritte && ref === z.pfad && history.length > 1) history.back(); else location.href = z.pfad;
       return;
@@ -3305,7 +3441,7 @@
     gehe(P ? uebersichtUrl() : GALERIE);
   }
   function route() {
-    const rest = location.pathname.split('/').filter(Boolean)[1] || '';
+    const rest = (location.pathname.startsWith(GALERIE + '/') ? location.pathname.slice(GALERIE.length + 1) : '').split('/').filter(Boolean)[0] || '';
     const v = sichtbar().find(x => String(x.nr) === rest || x.slug === rest);  // Galerie: Platzhalter gibt es dort nicht
     const wort = !v && ANSICHT_WOERTER.includes(rest) ? rest : null;  // /<code>/kalender usw.: Übersicht in dieser Ansicht
     if (wort) wunschAnsicht = wort;

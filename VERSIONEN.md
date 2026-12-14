@@ -75,3 +75,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-12_1134 | Code |
 | 2026-12-13_0340 | Daten, Code |
 | 2026-12-14_0052 | Daten, Code |
+| 2026-12-14_0217 | Daten, Code |
