@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Kalenderlink des Kunden auf seiner Seite (Web Dashboard seit 14.12.2026, Ole: „Kalenderlink aufrufen, kopieren, Passwort anzeigen,
 /// wie bei Stage Reply“, „größer, mehr Platz, unter dem Namen, die Tools mehr hervorheben“): Salbei Fläche mit Link und Stand,
-/// „Kalender öffnen“ (immer im Browser, nie in der App), „Link kopieren“, „Passwort zeigen“ (nur Ole und Jonas). Darunter die
-/// Einstellung des Kunden: neue Pipeline Links mit Content Kalender
+/// „Kalender öffnen“ (immer im Browser, nie in der App), „Link kopieren“, „Passwort zeigen“ (nur Ole und Jonas). Die
+/// Einstellungen des Kunden stehen im eigenen Fenster (CustomerSettingsDialog, Zahnrad neben Bearbeiten)
 struct CustomerCalendarBox: View {
     let customer: Customer
     @State private var store = Store.shared
@@ -14,9 +14,8 @@ struct CustomerCalendarBox: View {
     private static let sage = Color(UIColor(hex: 0x93AA98))
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        Group {
             if let link = customer.calendarLink { linkCard(link) }
-            settings
         }
         .task(id: customer.calendarCode) { await check() }
         .fullScreenCover(isPresented: $showPassword) {
@@ -95,27 +94,6 @@ struct CustomerCalendarBox: View {
             Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(ink)
         }
         .padding(.top, 1)
-    }
-
-    private var settings: some View {
-        CardBox {
-            Toggle(isOn: Binding(get: { customer.calendarDefault }, set: { on in
-                Haptics.select()
-                Task { await store.setCalendarDefault(customer, on) }
-            })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Content Kalender in neuen Pipeline Links").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
-                    Text(customer.calendarDefault
-                         ? "An. Jeder neue Pipeline Link von \(customer.name) bekommt den Content Kalender gleich mit. Bestehende Links stellst du im Link unter Einstellungen."
-                         : "Aus (Standard). Neue Pipeline Links starten ohne Content Kalender, du kannst ihn pro Link unter Einstellungen einschalten.")
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .tint(Palette.approved)
-            .disabled(store.isBusy("kalender-standard-\(customer.id)"))
-            .accessibilityIdentifier("kalender-standard")
-        }
     }
 
     /// Stand wie im Dashboard (kalPruefen): 200 oder 401 = Kalender läuft, 404 = noch kein StageBoard mit Metricool
@@ -247,6 +225,101 @@ struct CustomerPasswordDialog: View {
     }
 
     private func close() {
+        withAnimation(.easeOut(duration: 0.16)) { shown = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(170))
+            finish()
+        }
+    }
+}
+
+/// Einstellungen eines Kunden als Fenster in der Mitte (Ole, 14.12.2026: „einen extra Einstellungsbutton, dann ein Popup … in Zukunft
+/// kommen noch mehr Einstellungen für einzelne Kundenseiten“, wie das Zahnrad beim Kunden im Dashboard). Bisher ein Schalter: neue
+/// Pipeline Links bekommen den Content Kalender gleich mit. Neue Einstellungen kommen als weitere Zeile in `rows` dazu
+struct CustomerSettingsDialog: View {
+    let id: String
+    let finish: () -> Void
+
+    @State private var store = Store.shared
+    @State private var shown = false
+
+    private static let panel = Color(UIColor(hex: 0x1E1E1C))
+    private static let panel2 = Color(UIColor(hex: 0x2A2A27))
+    private static let ink = Color(UIColor(hex: 0xF3F2EE))
+
+    private var customer: Customer? { store.customers.first { $0.id == id } }
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).opacity(shown ? 0.85 : 0)
+                .overlay(Color.black.opacity(shown ? 0.4 : 0))
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { close() }
+            card.opacity(shown ? 1 : 0).scaleEffect(shown ? 1 : 0.94)
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear { withAnimation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.26)) { shown = true } }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text([customer?.name ?? "", customer?.company ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Self.ink.opacity(0.55))
+                    Text("Einstellungen").font(.system(size: 20, weight: .semibold)).foregroundStyle(Self.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Spacer(minLength: 0)
+                Button { close() } label: {
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Self.ink)
+                        .frame(width: 38, height: 38).background(Self.panel2, in: Circle())
+                }
+                .buttonStyle(PressStyle(scale: 0.94))
+                .accessibilityLabel("Schließen")
+                .accessibilityIdentifier("kunde-einstellungen-zu")
+            }
+            if let customer { rows(customer).padding(.top, 18) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 20)
+        .frame(maxWidth: 400)
+        .background(Self.panel, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.45), radius: 40, y: 26)
+        .padding(.horizontal, 22)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityIdentifier("kunde-einstellungen-fenster")
+    }
+
+    private func rows(_ customer: Customer) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { customer.calendarDefault }, set: { on in
+                Haptics.select()
+                Task { await store.setCalendarDefault(customer, on) }
+            })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Content Kalender in neuen Pipeline Links").font(.system(size: 16, weight: .semibold)).foregroundStyle(Self.ink)
+                    Text(customer.calendarDefault
+                         ? "An. Jeder neue Pipeline Link von \(customer.name) bekommt den Content Kalender gleich mit. Bestehende Links stellst du im Link unter Einstellungen."
+                         : "Aus (Standard). Neue Pipeline Links starten ohne Content Kalender, du kannst ihn pro Link unter Einstellungen einschalten.")
+                        .font(.system(size: 13)).foregroundStyle(Self.ink.opacity(0.55))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(Palette.approved)
+            .disabled(store.isBusy("kalender-standard-\(customer.id)"))
+            .padding(16)
+            .background(Self.panel2.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityIdentifier("kalender-standard")
+        }
+    }
+
+    private func close() {
+        Haptics.select()
         withAnimation(.easeOut(duration: 0.16)) { shown = false }
         Task {
             try? await Task.sleep(for: .milliseconds(170))
