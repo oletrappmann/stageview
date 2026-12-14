@@ -392,6 +392,7 @@ struct ProjectPage: View {
             .padding(.top, 6)
             if project.isPipeline && project.code != nil {
                 onlineBox(project).padding(.top, 22)
+                calendarBox(project).padding(.top, 22)
             }
             ProjectSettingsForm(project: project)
                 .id([project.title, project.company, project.note, project.customer, project.customerFolder].joined(separator: "|"))
@@ -662,6 +663,32 @@ struct ProjectPage: View {
         .buttonStyle(PressStyle())
         .disabled(busy)
         .accessibilityIdentifier(id)
+    }
+
+    /// Content Kalender im Link (Web seit 13.12.2026, Standard aus seit 14.12.2026, Ole: „standardmäßig Nein“): an zeigt die Kalender
+    /// Ansicht den ganzen Plan des Kunden wie im Kundendashboard, aus gibt es am Handy keinen Kalender
+    private func calendarBox(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Content Kalender").font(.label).foregroundStyle(Palette.muted).padding(.leading, 4)
+            CardBox {
+                Toggle(isOn: Binding(get: { project.calendar }, set: { on in
+                    Haptics.select()
+                    Task { await store.setCalendar(project, on) }
+                })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Content Kalender im Link").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
+                        Text(project.calendar
+                             ? "Die Kalender Ansicht zeigt den ganzen Plan des Kunden wie im Dashboard. Ansehen geht für alle mit dem Link, Verschieben und Einplanen erst nach einmal Passwort des Kunden."
+                             : "Aus (Standard). Am Handy gibt es dann keinen Kalender, am Rechner nur die Videos dieses Links mit Posting Datum.")
+                            .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Palette.approved)
+                .disabled(store.isBusy("kalender-\(project.code ?? "")"))
+                .accessibilityIdentifier("kalender-schalter")
+            }
+        }
     }
 
     /// Online aus Metricool im Reiter Einstellungen (nur Pipeline Link): Schalter, Erklärung mit Stand, „Jetzt prüfen“

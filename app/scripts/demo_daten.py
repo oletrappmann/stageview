@@ -20,12 +20,15 @@ def slug(t):
 
 liste = subprocess.run(["ssh", "-i", str(Path.home() / ".ssh/id_ed25519"), "hermes@82.165.217.31", "stageview liste"],
                        capture_output=True, text=True, timeout=60).stdout
-zeilen = [re.match(r"^(\w{6})\s+\S+\s+(.*) · ([^·]*?)\s+\((\d+) Videos?, angelegt (\d\d)\.(\d\d)\.(\d{4})\)\s+\[(.*)\]$", z) for z in liste.splitlines()]
+zeilen = [re.match(r"^(\w{6})\s+\S+\s+(.*) · ([^·]*?)\s+\((\d+) Videos?, angelegt (\d\d)\.(\d\d)\.(\d{4})(?:, [^)]*)?\)\s+\[(.*)\]$", z) for z in liste.splitlines()]
 # Drive Abgleich (seit 22.11.2026): ausgeblendete Videos und Hinweis pro Link, nur Titel und Datum
 drive = json.loads(subprocess.run(["ssh", "-i", str(Path.home() / ".ssh/id_ed25519"), "hermes@82.165.217.31",
     "python3 -c 'import json,glob,os;print(json.dumps({os.path.basename(f)[:-5]: {\"weg\": [{\"titel\": w.get(\"titel\"), \"am\": w.get(\"weg_am\")} "
     "for w in (d.get(\"drive_weg\") or [])], \"hinweis\": d.get(\"drive_hinweis\")} for f in glob.glob(os.path.expanduser(\"~/.hermes/data/stageview/projekte/*.json\")) "
     "for d in [json.load(open(f))]}))'"], capture_output=True, text=True, timeout=60).stdout or "{}")
+# Kalenderlinks der Kunden (seit 14.12.2026): Code steht in codes.json unter kalender-<kunde>
+codes = json.loads(subprocess.run(["ssh", "-i", str(Path.home() / ".ssh/id_ed25519"), "hermes@82.165.217.31", "cat ~/.hermes/data/stageview/codes.json"],
+                                  capture_output=True, text=True, timeout=60).stdout or "{}")
 projekte, kommentare_alle, kunden, seiten = [], {}, {}, {}
 for m in [m for m in zeilen if m]:
     code, titel, kunde, _, tag, monat, jahr, schluessel = m.groups()
@@ -58,14 +61,17 @@ for m in [m for m in zeilen if m]:
                "erstellt": k["erstellt"], "nr": nr.get(k["video"])}
               for k in sorted(api["kommentare"], key=lambda k: -k["id"]) if k.get("antwort_auf") is None and not k["erledigt"]][:30]
     kid = slug(kunde)
-    kunden.setdefault(kid, {"id": kid, "name": kunde, "firma": "", "quelle": "content-brain", "links": 0})["links"] += 1
+    kal = codes.get(f"kalender-{kid}")
+    kunden.setdefault(kid, {"id": kid, "name": kunde, "firma": "", "quelle": "content-brain", "links": 0,
+                            "kalender_link": {"code": kal, "link": f"https://videos.stagecraft.media/kalender/{kal}"} if kal else None})["links"] += 1
     projekte.append({"schluessel": schluessel, "code": code, "link": f"https://videos.stagecraft.media/{code}", "titel": pj.get("titel") or titel, "art": pj.get("art") or "galerie",
                      "kunde": kunde, "kunde_ordner": kid, "firma": pj.get("firma") or "", "hinweis": pj.get("hinweis") or "",
                      "gruppen": pj.get("gruppen") or [], "dreh": pj.get("dreh"), "angelegt": f"{jahr}-{monat}-{tag}",
                      "stand": pj.get("stand"), "letzte": letzte, "videos": videos, "wartend": 0, "kommentare": offene,
-                     "drive_weg": (drive.get(schluessel) or {}).get("weg") or [], "drive_hinweis": (drive.get(schluessel) or {}).get("hinweis")})
+                     "drive_weg": (drive.get(schluessel) or {}).get("weg") or [], "drive_hinweis": (drive.get(schluessel) or {}).get("hinweis"),
+                     "kalender": pj.get("kalender") is True})
     print(f"{code}  {len(videos):2} Videos  {sum(offen.values()):2} offen  {titel}")
 uebersicht = {"projekte": projekte, "kunden": sorted(kunden.values(), key=lambda k: k["name"].lower()), "auftraege": [],
-              "ich": {"zugang": "tess", "name": "Ole"}}
+              "ich": {"zugang": "tess", "name": "Ole", "passwort": True}}
 ZIEL.write_text(json.dumps({"uebersicht": uebersicht, "kommentare": kommentare_alle, "seiten": seiten}, ensure_ascii=False), encoding="utf-8")
 print("geschrieben:", ZIEL, f"{len(projekte)} Links")
