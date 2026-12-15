@@ -2367,6 +2367,19 @@ window.svPlayer = (function () {
   const svZurueck = () => { try { const z = JSON.parse(sessionStorage.getItem('sv-zurueck') || 'null');
     return z && Date.now() - z.t < 30 * 60e3 && typeof z.pfad === 'string' && /^\/(kalender\/)?[a-z0-9]{6}(\/[a-z]+)?$/.test(z.pfad) ? z : null; } catch { return null; } };
   const svZurueckWeg = () => { try { sessionStorage.removeItem('sv-zurueck'); } catch {} };
+  // Zurück ins Kunden Board (Ole 14.12.2026 abends: „wie im Kalender der Kundenübersicht“): das Board liegt auf einer anderen Adresse und
+  // gibt den Rückweg als ?zurueck=<Adresse> mit. Angenommen nur von dort, im Tab gemerkt (2 Stunden), der Parameter verschwindet gleich
+  // wieder aus der Adresse. Pfeil und Esc führen dann zurück ins Board (Kalender mit dem offenen Fenster des Videos)
+  const ZURUECK_ERLAUBT = ['https://kundenboard.stagecraft.media'];
+  (() => { try {
+    const q = new URLSearchParams(location.search), z = q.get('zurueck'); if (!z) return;
+    const u = new URL(z);
+    if (ZURUECK_ERLAUBT.includes(u.origin)) sessionStorage.setItem('sv-zurueck-board', JSON.stringify({ url: u.href, t: Date.now() }));
+    q.delete('zurueck'); const rest = q.toString();
+    history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  } catch {} })();
+  const svZurueckBoard = () => { try { const z = JSON.parse(sessionStorage.getItem('sv-zurueck-board') || 'null');
+    return z && Date.now() - z.t < 2 * 3600e3 && typeof z.url === 'string' && ZURUECK_ERLAUBT.includes(new URL(z.url).origin) ? z : null; } catch { return null; } };
   const ckZurueckMerken = () => { try { sessionStorage.setItem('sv-zurueck', JSON.stringify({ pfad: uebersichtUrl(), id: CKF ? CKF.id : null, t: Date.now() })); } catch {} };
   function ckZurueckPruefen() {
     const z = svZurueck(); if (!z || $('uebersicht').hidden) return;
@@ -3497,6 +3510,13 @@ window.svPlayer = (function () {
   function gehe(url) { eigeneSchritte++; history.pushState(null, '', url + (LAYOUT_URL ? '?layout=' + LAYOUT_URL : '')); route(); }
   // Zurück zur Übersicht (runder Pfeil und Esc): in die Ansicht, aus der man kam. Kam man aus dem Kalender eines anderen Links, dorthin
   function zurUebersicht() {
+    const b = svZurueckBoard();
+    if (b) {   // aus dem Kunden Board gekommen: dorthin zurück, ohne eigene Schritte per Verlauf (Board steht dann genau wie vorher)
+      try { sessionStorage.removeItem('sv-zurueck-board'); } catch {}
+      let ref = ''; try { ref = new URL(document.referrer).origin; } catch {}
+      if (!eigeneSchritte && ref === new URL(b.url).origin && history.length > 1) history.back(); else location.href = b.url;
+      return;
+    }
     const z = svZurueck();
     if (z && !imLink(z.pfad)) {
       let ref = ''; try { ref = new URL(document.referrer).pathname; } catch {}
