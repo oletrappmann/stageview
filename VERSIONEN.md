@@ -85,3 +85,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-16_1927 | Code, App (Mitteilungen: Auswahl mit Profilbildern beim Kunden und im Link, eigene Seite mi) |
 | 2026-12-16_1934 | Daten, Code |
 | 2026-12-16_1940 | Daten, Code |
+| 2026-12-16_1951 | Daten, App (Einstellungen mit Kategorien über das Profilbild: Mitteilungen, StageView, Kont) |

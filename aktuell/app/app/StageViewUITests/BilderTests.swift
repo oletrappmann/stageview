@@ -523,9 +523,8 @@ final class BilderTests: XCTestCase {
         var a = app("liste")
         Thread.sleep(forTimeInterval: 3)
         a.buttons["konto"].firstMatch.tap()
-        bild("n01-konto", warten: 1)
-        a.buttons["Mitteilungen"].firstMatch.tap()
-        bild("n02-mitteilungen", warten: 1.5)
+        bild("n02-einstellungen", warten: 1.5)
+        for k in ["mitteilungen", "stageview", "konto"] { XCTAssertTrue(a.descendants(matching: .any)["kategorie-\(k)"].firstMatch.exists, "Kategorie \(k)") }
         let team = a.switches["schalter-team"].firstMatch
         XCTAssertEqual(team.value as? String, "0")
         team.switches.firstMatch.tap()
@@ -534,8 +533,16 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(a.switches["schalter-link-nk9w5u"].exists, "abweichender Link steht unter dem Kunden")
         a.switches["schalter-kunde-johannes-petter"].firstMatch.switches.firstMatch.tap()
         bild("n03-umgeschaltet", warten: 1)
-        a.swipeUp()
+        for _ in 0..<4 where !a.buttons["abmelden"].firstMatch.isHittable { a.swipeUp() }
         bild("n04-unten", warten: 1)
+        // Was vorher im Menü am Profilbild stand, geht hier weiter. Abmelden fragt erst nach
+        a.buttons["kunden-verwalten"].firstMatch.tap()
+        bild("n04b-kunden", warten: 1.2)
+        a.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+        a.buttons["abmelden"].firstMatch.tap()
+        bild("n04c-abmelden", warten: 1)
+        XCTAssertTrue(a.staticTexts["Abmelden?"].firstMatch.exists)
         a.terminate()
 
         a = app("kundenseite:clemens-kauschke")
@@ -576,7 +583,6 @@ final class BilderTests: XCTestCase {
             XCTAssertTrue(a.buttons["konto"].firstMatch.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 2)
             a.buttons["konto"].firstMatch.tap()
-            a.buttons["Mitteilungen"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 1.5)
             return a
         }
