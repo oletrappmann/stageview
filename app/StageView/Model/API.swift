@@ -72,7 +72,13 @@ enum APIError: LocalizedError {
 /// Kommentare und Freigabe. Das Token aus der Anmeldung geht als Cookie sv_sitzung mit, so wie im Browser. Am Server muss dafür
 /// nichts anders sein.
 enum API {
-    static let host = URL(string: "https://videos.stagecraft.media")!
+    static let host: URL = {
+        #if DEBUG
+        // Testbuild gegen einen eigenen Server auf dem Mac (testMitteilungenEcht), nie im Release
+        if let test = ProcessInfo.processInfo.environment["SV_SERVER"], let url = URL(string: test) { return url }
+        #endif
+        return URL(string: "https://videos.stagecraft.media")!
+    }()
 
     /// Eigene Sitzung ohne Cookie Speicher: das Token verwaltet die App selbst, nichts landet in geteilten Cookies
     private static let session: URLSession = {

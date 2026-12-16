@@ -53,6 +53,7 @@ struct StartGlow: View {
 struct StartTopBar: View {
     @Binding var searching: Bool
     var customers: () -> Void
+    var notifications: () -> Void
     @State private var store = Store.shared
     @State private var confirmSignOut = false
     @FocusState private var focused: Bool
@@ -123,6 +124,7 @@ struct StartTopBar: View {
     private var account: some View {
         Menu {
             Section {
+                if store.overview?.notify != nil { Button(action: notifications) { Label("Mitteilungen", systemImage: "bell") } }
                 Button(action: customers) { Label("Kunden verwalten", systemImage: "person.2") }
                 Link(destination: URL(string: "https://videos.stagecraft.media/admin")!) { Label("Dashboard im Browser", systemImage: "safari") }
             }
