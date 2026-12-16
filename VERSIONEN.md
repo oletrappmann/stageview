@@ -81,3 +81,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-14_1615 | Daten, App (Einstellungen des Kunden als eigenes Fenster hinter einem Zahnrad) |
 | 2026-12-15_0340 | Daten, Code |
 | 2026-12-16_0340 | Daten, Code |
+| 2026-12-16_1902 | Daten, Code |

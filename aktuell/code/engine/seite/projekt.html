@@ -459,11 +459,8 @@ window.svPlayer = (function () {
   .ck-kom-zeile p b { font-weight: 650; margin-right: 6px; }
   .ck-kom .ck-cap-feld { min-height: 84px; }
   .ck-kom-satz { max-width: 680px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
-  .ck-kom-alle { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--text); cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  .ck-kom-alle input { width: 20px; height: 20px; margin: 0; accent-color: #93AA98; cursor: pointer; }
   [data-ck-kom-zahl].zuviel { color: #EDB595; }
   dialog.ck-handy .ck-kom.bearbeiten .ck-cap-meta { order: 0; flex: none; margin-left: auto; }
-  dialog.ck-handy .ck-kom-alle { min-height: 44px; margin-top: 6px; }
   /* Wo der Post rausgeht, oben im Fenster (Ole 13.12.2026) */
   .ck-wo { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 2px 0 4px; font-size: 12.5px; font-weight: 600; color: rgba(243,242,238,.72); white-space: nowrap; }
   .ck-wo .ck-netze { color: inherit; gap: 5px; }
@@ -3090,7 +3087,6 @@ window.svPlayer = (function () {
     return `<section class="ck-caption ck-kom bearbeiten" data-ck-kom aria-label="Kommentar bearbeiten">${ckKomKopf('Kommentar bearbeiten', 'Gilt für Instagram', '<span data-ck-kom-zahl></span>')}
       <textarea class="ck-cap-feld" data-ck-kom-feld rows="3" aria-label="Kommentar" spellcheck="true">${esc(k.text)}</textarea>
       ${k.wort ? `<div class="ck-kom-satz">„${esc(k.wort)}“ bitte stehen lassen. Wer das kommentiert, bekommt automatisch die Nachricht mit dem Link.</div>` : ''}
-      <label class="ck-kom-alle"><input type="checkbox" data-ck-kom-alle>Für alle geplanten Podcast Clips übernehmen</label>
       <div class="ck-cap-fehler" role="alert" data-ck-kom-fehler></div>
       <div class="ck-knoepfe"><button type="button" class="ab" data-ck-kom-ab>Abbrechen</button><button type="button" class="los" data-ck-kom-speichern>Speichern</button></div></section>`;
   }
@@ -3111,7 +3107,7 @@ window.svPlayer = (function () {
     const d = f.d, feld = d.querySelector('[data-ck-kom-feld]'), knopf = d.querySelector('[data-ck-kom-speichern]'), fe = d.querySelector('[data-ck-kom-fehler]');
     if (!feld || f.komLaeuft) return;
     f.komLaeuft = true; knopf.disabled = true; knopf.innerHTML = '<span class="laden" aria-hidden="true"></span>Wird gespeichert …'; fe.textContent = '';
-    const r = await ckSenden('api/kalender/kommentar', { id: f.id, text: feld.value, alle: d.querySelector('[data-ck-kom-alle]').checked });
+    const r = await ckSenden('api/kalender/kommentar', { id: f.id, text: feld.value });
     f.komLaeuft = false;
     if (CKF !== f) return;
     if (r && r.ok) ckKomUmschalten(f, false, r.text || 'Kommentar gespeichert.');
