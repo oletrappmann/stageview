@@ -133,13 +133,18 @@
   .sl-plus:hover { background: rgba(255,255,255,.06); color: var(--text); }
   .sl-neu-kunde { display: none !important; }
   .sl-trenn { display: none; }
-  /* Glocke für die eigenen Mitteilungen oben neben dem Logo (16.12.2026): unten beim Konto läge sie am Laptop unter dem Rand */
-  .sl-mit { margin-left: auto; margin-block: -6px; }
+  /* Unten fest das eigene Profil mit Zahnrad für die Einstellungen (Ole, 16.12.2026: „unten ein Einstellungssymbol neben dem Profil“,
+     die Glocke oben war „viel zu unübersichtlich“). Nur Ansichten und Kunden dazwischen scrollen, so ist es immer zu sehen */
   .seitenleiste > * { flex-shrink: 0; }
-  .sl-konto { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 16px; background: var(--glas); box-shadow: var(--glas-kante); }
+  .sl-mitte { display: flex; flex-direction: column; gap: 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 0 -14px -8px; padding: 0 14px 12px;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+  .sl-mitte::-webkit-scrollbar { display: none; }
+  .sl-mitte > * { flex-shrink: 0; }
+  .sl-konto { width: 100%; text-align: left; transition: background .2s; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 16px; background: var(--glas); box-shadow: var(--glas-kante); }
   .sl-konto b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sl-konto button { color: var(--muted); font-size: 13px; padding: 6px 9px; border-radius: 9px; }
-  .sl-konto button:hover { background: rgba(255,255,255,.07); color: var(--text); }
+  .sl-konto:hover { background: var(--glas-hover); }
+  .sl-konto .rad { width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--muted); --s: 20px; transition: color .2s, transform .5s var(--kurve); }
+  .sl-konto:hover .rad { color: var(--text); transform: rotate(40deg); }
   /* Werkzeuge beim Kunden (Ole 14.12.2026: „größer, mehr Platz, unter dem Namen, die Tools mehr hervorheben“): Kalenderlink des Kunden
      als eigene Fläche mit Öffnen, Kopieren, Passwort, daneben Einstellungen, Bearbeiten, Löschen in derselben Größe */
   .kunde-werkzeuge { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin-top: -2px; }
@@ -291,6 +296,7 @@
     .rahmen { flex-direction: column; }
     .seitenleiste { width: auto; height: auto; position: static; flex-direction: row; overflow-x: auto; padding: 10px 16px 4px; gap: 6px;
       background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .sl-mitte { display: contents; }
     .sl-logo, .sl-neu, .sl-konto, .sl-titel { display: none; }
     .sl-neu-kunde { display: flex !important; color: var(--muted); }
     .sl-gruppe { flex-direction: row; gap: 6px; }
@@ -366,15 +372,6 @@
   .konto-knopf { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex: none; transition: box-shadow .2s;
     background: linear-gradient(180deg, #5E6B60, #3E4740); box-shadow: 0 0 0 .5px rgba(255,255,255,.14), 0 2px 6px rgba(0,0,0,.35); }
   .konto-knopf img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .konto-knopf[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #B3C1B5; }
-  .konto-menue { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 270px; max-width: calc(100vw - 32px); padding: 6px; border-radius: 18px;
-    background: linear-gradient(180deg, #37372F, #30302B); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 .5px rgba(255,255,255,.08), 0 18px 44px rgba(0,0,0,.5); }
-  .konto-menue button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 12px; text-align: left; }
-  .konto-menue button:hover { background: rgba(255,255,255,.07); }
-  .konto-menue button b { font-size: 14.5px; font-weight: 600; }
-  .konto-menue .menue-kopf { padding: 10px 12px 8px; }
-  .konto-menue .menue-kopf b { display: block; font-size: 15px; }
-  .konto-menue .menue-kopf small { display: block; font-size: 13px; color: var(--muted); }
 
   /* ================= Fenster: der <dialog> ist nur die Hülle, die Glasfläche ist .fenster (dann bleiben die festen Menüs darüber) */
   dialog { border: 0; padding: 0; color: var(--text); background: transparent; overflow: visible; max-width: none; max-height: none; }
@@ -655,8 +652,15 @@
   dialog.ganz[open] { display: flex; }
   dialog.ganz .fenster { width: min(620px, calc(100vw - 28px)); max-height: none; margin: auto; flex: none; }
   dialog.ganz .d-inhalt { overflow: visible; }
+  .ei-titel { margin: 4px 2px 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+  .ei-titel + .hilfe { margin: 2px 2px 0; font-size: 13px; color: var(--muted); }
+  .ei-titel ~ .mk-titel:first-of-type { margin-top: 16px; }
+  .ei-konto { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding-top: 18px; border-top: .5px solid rgba(255,255,255,.1); }
+  .ei-konto > div { flex: 1; min-width: 0; }
+  .ei-konto b { display: block; font-size: 14.5px; font-weight: 600; }
+  .ei-konto small { display: block; font-size: 12.5px; color: var(--muted); }
+  .ei-konto .pille { padding: 0 16px; }
   .mk-titel { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .d-inhalt > .mk-titel:first-child { margin-top: 2px; }
   .mk-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; align-items: start; }
   .mk-block { border-radius: 16px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
   .mk { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 50px; padding: 0 12px 0 14px; text-align: left; font-size: 14.5px; font-weight: 600; border-radius: 16px; transition: background .15s; }
@@ -724,8 +728,7 @@
     <span class="admin-marke">Admin</span>
     <div class="knoepfe" id="kopf-knoepfe" hidden>
       <button class="pille salbei klein" type="button" id="neu-knopf" data-neu data-i="plus">Neuer Link</button>
-      <div class="status-wahl"><button type="button" class="konto-knopf" id="konto-knopf" aria-haspopup="menu" aria-expanded="false" aria-label="Konto"></button>
-        <div class="konto-menue" id="konto-menue" role="menu" hidden></div></div>
+      <div class="status-wahl"><button type="button" class="konto-knopf" id="konto-knopf" data-einstellungen aria-haspopup="dialog" aria-label="Einstellungen"></button></div>
     </div>
   </header>
 
@@ -767,12 +770,14 @@
   <!-- ================= Dashboard: Seitenleiste aus Glas mit Ansichten, Kunden und Konto, daneben die Liste -->
   <div class="rahmen" id="dashboard" hidden>
     <aside class="seitenleiste" aria-label="Menü">
-      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span><span class="admin-marke wartung-an" id="wartung-an" title="Wartungsarbeiten: nur du kommst gerade rein" hidden>Wartung</span><button type="button" class="rk klein flach sl-mit" id="sl-mit" data-mitteilungen data-i="glocke" title="Mitteilungen einstellen" aria-label="Mitteilungen einstellen" hidden></button></div>
+      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span><span class="admin-marke wartung-an" id="wartung-an" title="Wartungsarbeiten: nur du kommst gerade rein" hidden>Wartung</span></div>
       <button type="button" class="pille salbei sl-neu" data-neu data-i="plus">Neuer Link</button>
+      <div class="sl-mitte">
       <nav class="sl-gruppe" id="sl-ansichten" aria-label="Ansichten"></nav>
       <span class="sl-trenn" aria-hidden="true"></span>
       <div class="sl-gruppe" id="sl-kunden" role="group" aria-label="Kunden"></div>
-      <div class="sl-konto" id="sl-konto"></div>
+      </div>
+      <button type="button" class="sl-konto" id="sl-konto" data-einstellungen aria-haspopup="dialog" title="Einstellungen" aria-label="Einstellungen"></button>
     </aside>
     <main class="haupt">
       <div class="haupt-kopf">
@@ -900,10 +905,11 @@
   </div>
 </dialog>
 
-<!-- Eigene Mitteilungen (seit 16.12.2026, dieselbe Seite wie in der StageView App): Kommentare von Kunden, aus dem Team, welche Kunden -->
+<!-- Einstellungen der Person (Ole, 16.12.2026): zuerst die Mitteilungen (wie in der StageView App), ganz unten Abmelden. Neues kommt als
+     weiterer Abschnitt dazwischen (einstellungenHtml) -->
 <dialog class="ganz" id="mit-dialog" aria-labelledby="mi-titel" tabindex="-1">
   <div class="fenster">
-    <div class="d-kopf"><div class="d-titel"><div class="d-kunde" id="mi-wer"></div><h3 id="mi-titel">Mitteilungen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+    <div class="d-kopf"><div class="d-titel"><div class="d-kunde">StageView</div><h3 id="mi-titel">Einstellungen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
     <div class="d-inhalt" id="mi-inhalt"></div>
   </div>
 </dialog>
@@ -1302,26 +1308,18 @@
     } finally { knopf.classList.remove('laedt'); knopf.disabled = !feld.value; }
   });
 
-  // Konto oben rechts (schmal) und unten links (breit): wer angemeldet ist, Abmelden (meldet das Gerät auch in der TESS App ab)
-  $('konto-knopf').addEventListener('click', e => {
-    e.stopPropagation(); const m = $('konto-menue'), k = $('konto-knopf');
-    if (!m.hidden) { m.hidden = true; return k.setAttribute('aria-expanded', 'false'); }
-    m.innerHTML = `<div class="menue-kopf"><b>Angemeldet als ${esc(D && D.ich ? D.ich.name : '')}</b><small>Browser StageView ${esc(geraetName())}</small></div>
-      ${D && D.mitteilungen ? '<button type="button" data-mitteilungen><b>Mitteilungen</b></button>' : ''}<button type="button" data-abmelden><b>Abmelden</b></button>`;
-    m.hidden = false; k.setAttribute('aria-expanded', 'true');
-  });
+  // Konto: unten links das Profil mit Zahnrad, schmal das Profilbild oben rechts. Beide öffnen die Einstellungen, dort ist Abmelden
   async function abmelden() {
-    $('konto-menue').hidden = true; $('konto-knopf').setAttribute('aria-expanded', 'false');
+    if ($('mit-dialog').open) $('mit-dialog').close();
     try { await fetch('/api/admin/abmelden', { method: 'POST', credentials: 'same-origin' }); } catch {}
     D = null; clearTimeout(ladeUhr); zeigen('anmeldung');
   }
   const avaHtml = () => { const ich = (D && D.ich) || {}, b = bildVon(ich.zugang); return b ? `<img src="${esc(b)}" alt="">` : `<span>${esc((ich.name || '?')[0])}</span>`; };
   function kontoZeichnen() {
     $('konto-knopf').innerHTML = avaHtml();
-    $('konto-knopf').title = D && D.ich ? 'Angemeldet als ' + D.ich.name : '';
+    $('konto-knopf').title = 'Einstellungen';
     const ich = (D && D.ich) || {};
-    $('sl-mit').hidden = !(D && D.mitteilungen);
-    $('sl-konto').innerHTML = `<span class="ava">${avaHtml()}</span><b>${esc(ich.name || '')}</b><button type="button" data-abmelden>Abmelden</button>`;
+    $('sl-konto').innerHTML = `<span class="ava">${avaHtml()}</span><b>${esc(ich.name || '')}</b><span class="rad">${icon('settings')}</span>`;
   }
 
   // ---------- Übersicht zeichnen
@@ -1455,7 +1453,6 @@
       merke('sc-admin-weg', JSON.stringify([...new Set(weg)].slice(-200))); return auftraegeZeichnen();
     }
     if (e.target.closest('[data-meldungen-klappen]')) { merke('sc-admin-meldungen-zu', lies('sc-admin-meldungen-zu') === '1' ? null : '1'); return auftraegeZeichnen(); }
-    if (!e.target.closest('.status-wahl')) { $('konto-menue').hidden = true; $('konto-knopf').setAttribute('aria-expanded', 'false'); }
   });
   $('suche').addEventListener('input', e => { SUCHE = e.target.value; zeichnen(); });
   // Tipp irgendwo auf die Zeile öffnet Bearbeiten. Der Listener hängt an der Liste selbst, sonst schickt das iPhone für normale Flächen keinen Klick
@@ -2413,11 +2410,15 @@
           b ? `<img src="${esc(b)}" alt="">` : esc(p.name[0] || '?')}</span><span class="mw-haken">${icon('haken', 17)}</span></span><span>${esc(p.name)}</span></button>`; }).join('')}</div>
       ${text ? `<p class="hilfe${wichtig ? ' warnung' : ''}">${esc(text)}</p>` : ''}</div>`;
   }
+  function einstellungenHtml() {   // zuerst Mitteilungen, zuletzt das Konto mit Abmelden
+    return (D.mitteilungen ? `<h4 class="ei-titel">Mitteilungen</h4>${mitteilungenHtml()}` : '')
+      + `<div class="ei-konto"><span class="ava">${avaHtml()}</span><div><b>${esc(D.ich.name || '')}</b><small>Angemeldet auf ${esc(geraetName())}</small></div><button type="button" class="pille" data-abmelden>Abmelden</button></div>`;
+  }
   function mitteilungenHtml() {
     const ich = D.ich.zugang, m = D.mitteilungen, ohne = !(leute().find(p => p.zugang === ich) || {}).iphone;
     const schalter = '<span class="schalter" aria-hidden="true"></span>';
     const eigene = (f, t) => `<div class="mk-block"><button type="button" class="mk" role="switch" aria-checked="${!!m[f]}" data-mit-schalter="${f}"><span class="name">${t}</span>${schalter}</button></div>`;
-    return `<div class="mk-titel">Kommentare</div><div class="mk-liste">${eigene('kunden', 'Von Kunden')}${eigene('team', 'Aus dem Team')}</div>
+    return `<p class="hilfe">Kommt auf dein iPhone, wenn jemand etwas an ein Video schreibt.</p><div class="mk-titel">Kommentare</div><div class="mk-liste">${eigene('kunden', 'Von Kunden')}${eigene('team', 'Aus dem Team')}</div>
       <p class="hilfe">Antworten auf deine eigenen Kommentare kommen immer.${ohne ? ' Du hast noch kein iPhone angemeldet: StageView App öffnen und Mitteilungen erlauben.' : ''}</p>
       <div class="mk-titel">Kunden</div><div class="mk-liste">${D.kunden.map(k => { const [c, t] = kundeFarbe(k.name), an = (k.mitteilungen || []).includes(ich);
         const anders = D.projekte.filter(p => p.mitteilungen && gehoertZu(p, k) && p.mitteilungen.includes(ich) !== an);   // Links mit eigener Auswahl, bei denen es für mich anders ist
@@ -2435,7 +2436,7 @@
     if (!D) return;
     if ($('kunde-einst-dialog').open) { const k = kundeMit(KUNDE_EINST); if (k) mitSetzen($('ke-mit'), mitWahl('kunde', k)); }
     if (OFFEN && $('projekt-dialog').open && $('p-mit')) { const p = projekt(OFFEN); if (p) mitSetzen($('p-mit'), mitWahl('link', p)); }
-    if ($('mit-dialog').open && D.mitteilungen) mitSetzen($('mi-inhalt'), mitteilungenHtml());
+    if ($('mit-dialog').open) mitSetzen($('mi-inhalt'), einstellungenHtml());
   }
   // Sofort sichtbar, gespeichert wird der Reihe nach. Erst wenn nichts mehr unterwegs ist, gilt die Antwort des Servers
   function mitSpeichern(pfad, body, danach) {
@@ -2452,12 +2453,10 @@
   }
   document.addEventListener('click', e => {
     if (!D) return;
-    const b = e.target.closest('[data-mw], [data-mw-zurueck], [data-mit-schalter], [data-mit-kunde], [data-mit-link], [data-mitteilungen]'); if (!b) return;
+    const b = e.target.closest('[data-mw], [data-mw-zurueck], [data-mit-schalter], [data-mit-kunde], [data-mit-link], [data-einstellungen]'); if (!b) return;
     const d = b.dataset, w = b.closest('[data-mw-art]'), ich = D.ich && D.ich.zugang, an = b.getAttribute('aria-checked') !== 'true';
-    if ('mitteilungen' in d) {
-      $('konto-menue').hidden = true; $('konto-knopf').setAttribute('aria-expanded', 'false');
-      $('mi-wer').textContent = `${D.ich.name} · kommt auf dein iPhone`; delete $('mi-inhalt').dataset.html;
-      fensterAuf($('mit-dialog')); $('mit-dialog').scrollTop = 0; return mitZeichnen();
+    if ('einstellungen' in d) {
+      delete $('mi-inhalt').dataset.html; fensterAuf($('mit-dialog')); $('mit-dialog').scrollTop = 0; return mitZeichnen();
     }
     if (w) {
       const art = w.dataset.mwArt, x = art === 'kunde' ? kundeMit(w.dataset.mwId) : D.projekte.find(p => p.code === w.dataset.mwId); if (!x) return;
