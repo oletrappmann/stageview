@@ -49,13 +49,11 @@ struct StartGlow: View {
     }
 }
 
-/// Kopf der Startseite: StageView links, rechts Suche und das eigene Gesicht (Konto Menü). Beim Suchen wird daraus ein Glasfeld.
+/// Kopf der Startseite: StageView links, rechts Suche und das eigene Gesicht (Einstellungen). Beim Suchen wird daraus ein Glasfeld.
 struct StartTopBar: View {
     @Binding var searching: Bool
-    var customers: () -> Void
-    var notifications: () -> Void
+    var settings: () -> Void
     @State private var store = Store.shared
-    @State private var confirmSignOut = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -115,23 +113,13 @@ struct StartTopBar: View {
                 }
                 .allowsHitTesting(false)
         }
-        .centerConfirm("Abmelden?", isPresented: $confirmSignOut, action: "Abmelden", symbol: "rectangle.portrait.and.arrow.right",
-                       message: { "Dieses iPhone wird auch in der TESS App abgemeldet. Danach braucht es wieder Name und Passwort." }) {
-            Task { await store.signOut() }
-        }
     }
 
+    /// Öffnet die Einstellungen (seit 16.12.2026, vorher ein Menü)
     private var account: some View {
-        Menu {
-            Section {
-                if store.overview?.notify != nil { Button(action: notifications) { Label("Mitteilungen", systemImage: "bell") } }
-                Button(action: customers) { Label("Kunden verwalten", systemImage: "person.2") }
-                Link(destination: URL(string: "https://videos.stagecraft.media/admin")!) { Label("Dashboard im Browser", systemImage: "safari") }
-            }
-            Section("Angemeldet als \(store.me?.name ?? "")") {
-                Button(role: .destructive) { confirmSignOut = true } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
-            }
-            Section("StageView \(AppInfo.version) · \(AppInfo.built)") {}
+        Button {
+            Haptics.select()
+            settings()
         } label: {
             Group {
                 if let access = store.me.flatMap({ Access(rawValue: $0.zugang) }) {
@@ -143,8 +131,8 @@ struct StartTopBar: View {
             .padding(4)
             .glassEffect(.regular.interactive(), in: .circle)
         }
-        .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
-        .accessibilityLabel("Konto")
+        .buttonStyle(.plain)
+        .accessibilityLabel("Einstellungen")
         .accessibilityIdentifier("konto")
     }
 
