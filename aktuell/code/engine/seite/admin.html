@@ -42,7 +42,7 @@
   [hidden] { display: none !important; }
   :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
   /* Bedienflächen nicht markierbar (Ole, 29.11.2026), Eingabefelder und Inhaltstext bleiben es */
-  button, a.rk, a.pille, a.p-knopf, .zeile, .sl-punkt, .seg, .v-zeile, .menue, .leiste, .d-kopf, .d-leiste, .d-reiter, .kat-kopf, .km a, .d-ordner, .auftrag, .agent, .agenten-punkte, .st, .po, .art-tag, .t-kopf, .sl-konto, .mw, .mk, .mk-titel {
+  button, a.rk, a.pille, a.p-knopf, .zeile, .sl-punkt, .seg, .v-zeile, .menue, .leiste, .d-kopf, .d-leiste, .d-reiter, .kat-kopf, .km a, .d-ordner, .auftrag, .agent, .agenten-punkte, .st, .po, .art-tag, .t-kopf, .sl-konto, .mw, .mk, .mk-titel, .ei-kat > h4, .ei-konto {
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   img, svg { -webkit-user-drag: none; }
   html.gesperrt, html.gesperrt body { overflow: hidden; overscroll-behavior: none; }
@@ -652,22 +652,30 @@
   dialog.ganz[open] { display: flex; }
   dialog.ganz .fenster { width: min(620px, calc(100vw - 28px)); max-height: none; margin: auto; flex: none; }
   dialog.ganz .d-inhalt { overflow: visible; }
-  .ei-titel { margin: 4px 2px 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
-  .ei-titel + .hilfe { margin: 2px 2px 0; font-size: 13px; color: var(--muted); }
-  .ei-titel ~ .mk-titel:first-of-type { margin-top: 16px; }
-  .ei-konto { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding-top: 18px; border-top: .5px solid rgba(255,255,255,.1); }
+  /* Einstellungen in Kategorien wie in der StageHub App (Ole, 16.12.2026: „damit du noch für mehrere Kategorien vorbereitest“): Symbol auf
+     Waldgrün, großer Titel, darunter ein großes Widget. Neue Kategorie = ein Eintrag in EINSTELLUNGEN */
+  .ei-kat + .ei-kat { margin-top: 30px; }
+  .ei-kat > h4 { display: flex; align-items: center; gap: 10px; margin: 12px 2px 11px; font-size: 18.5px; font-weight: 650; letter-spacing: -.018em; line-height: 1.2; }
+  .ei-symbol { width: 28px; height: 28px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--knopf); color: #fff; --s: 19px; }
+  .ei-widget { border-radius: 22px; padding: 4px 18px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
+  .ei-teil { padding: 14px 0 12px; }
+  .ei-teil + .ei-teil { border-top: .5px solid rgba(255,255,255,.1); }
+  .ei-teil > .hilfe { margin: 6px 0 2px; }
+  .ei-konto { display: flex; align-items: center; gap: 13px; padding: 12px 0; }
+  .ei-konto .ava { width: 44px; height: 44px; }
   .ei-konto > div { flex: 1; min-width: 0; }
-  .ei-konto b { display: block; font-size: 14.5px; font-weight: 600; }
+  .ei-konto b { display: block; font-size: 15.5px; font-weight: 600; }
   .ei-konto small { display: block; font-size: 12.5px; color: var(--muted); }
   .ei-konto .pille { padding: 0 16px; }
-  .mk-titel { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .mk-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; align-items: start; }
-  .mk-block { border-radius: 16px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
-  .mk { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 50px; padding: 0 12px 0 14px; text-align: left; font-size: 14.5px; font-weight: 600; border-radius: 16px; transition: background .15s; }
-  .mk:hover { background: rgba(255,255,255,.035); }
+  .mk-titel { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .mk-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; align-items: start; }
+  .mk-block:nth-child(n+3) { border-top: .5px solid rgba(255,255,255,.07); }
+  .mk { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 50px; text-align: left; font-size: 14.5px; font-weight: 600; border-radius: 10px; }
   .mk .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mk .kunde-ava { width: 28px; height: 28px; flex: none; }
-  .mk.unter { min-height: 42px; padding-left: 53px; font-size: 13.5px; font-weight: 500; color: var(--muted); border-top: .5px solid rgba(255,255,255,.07); border-radius: 0 0 16px 16px; }
+  .mk:hover .schalter { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3); }
+  .mk.unter { min-height: 40px; margin-top: -4px; padding-left: 39px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+  @media (max-width: 600px) { .mk-liste { grid-template-columns: minmax(0, 1fr); } .mk-block + .mk-block { border-top: .5px solid rgba(255,255,255,.07); } }
   .mk[aria-checked="true"] .schalter { background: var(--akzent); }
   .mk[aria-checked="true"] .schalter::after { transform: translateX(18px); }
   @media (prefers-reduced-motion: reduce) { .mw-bild .ava, .mw-haken { transition: none; } }
@@ -977,6 +985,7 @@
     ICONS['kal'] = g(`<rect x="4" y="5" width="16" height="15" rx="3" ${k}/><path d="M4 9.5h16M8.5 3v3.5M15.5 3v3.5" ${k}/>`);
     ICONS['platz'] = g(`<rect x="5" y="3.5" width="14" height="17" rx="3" ${k}/><path d="M10 9.2v5.6l4.6-2.8Z" ${k}/>`);
     ICONS['glocke'] = g(`<path d="M6.2 16.5c1-1.1 1.5-2.3 1.5-5a4.3 4.3 0 0 1 8.6 0c0 2.7.5 3.9 1.5 5Z" ${k}/><path d="M10.3 19.3a2 2 0 0 0 3.4 0" ${k}/>`);
+    ICONS['person'] = g(`<circle cx="12" cy="8.6" r="3.7" ${k}/><path d="M4.9 19.6c.8-3.4 3.6-5.2 7.1-5.2s6.3 1.8 7.1 5.2" ${k}/>`);
     ICONS['haken'] = `<path d="M9 16.8L13.8 21.6L23 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
     ICONS['griff'] = g('<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>');
   })();
@@ -2410,20 +2419,22 @@
           b ? `<img src="${esc(b)}" alt="">` : esc(p.name[0] || '?')}</span><span class="mw-haken">${icon('haken', 17)}</span></span><span>${esc(p.name)}</span></button>`; }).join('')}</div>
       ${text ? `<p class="hilfe${wichtig ? ' warnung' : ''}">${esc(text)}</p>` : ''}</div>`;
   }
-  function einstellungenHtml() {   // zuerst Mitteilungen, zuletzt das Konto mit Abmelden
-    return (D.mitteilungen ? `<h4 class="ei-titel">Mitteilungen</h4>${mitteilungenHtml()}` : '')
-      + `<div class="ei-konto"><span class="ava">${avaHtml()}</span><div><b>${esc(D.ich.name || '')}</b><small>Angemeldet auf ${esc(geraetName())}</small></div><button type="button" class="pille" data-abmelden>Abmelden</button></div>`;
-  }
+  // Kategorien der Einstellungen, in dieser Reihenfolge. Eine neue kommt als weitere Zeile dazu (vor Konto), leerer Inhalt blendet sie aus
+  const EINSTELLUNGEN = [
+    { id: 'mitteilungen', symbol: 'glocke', titel: 'Mitteilungen', inhalt: () => D.mitteilungen ? mitteilungenHtml() : '' },
+    { id: 'konto', symbol: 'person', titel: 'Konto', inhalt: () => `<div class="ei-konto"><span class="ava">${avaHtml()}</span><div><b>${esc(D.ich.name || '')}</b><small>${esc(geraetName())}</small></div><button type="button" class="pille" data-abmelden>Abmelden</button></div>` },
+  ];
+  const einstellungenHtml = () => EINSTELLUNGEN.map(k => { const h = k.inhalt(); return h ? `<section class="ei-kat" data-kategorie="${k.id}"><h4><span class="ei-symbol">${icon(k.symbol)}</span>${k.titel}</h4><div class="ei-widget">${h}</div></section>` : ''; }).join('');
   function mitteilungenHtml() {
     const ich = D.ich.zugang, m = D.mitteilungen, ohne = !(leute().find(p => p.zugang === ich) || {}).iphone;
     const schalter = '<span class="schalter" aria-hidden="true"></span>';
     const eigene = (f, t) => `<div class="mk-block"><button type="button" class="mk" role="switch" aria-checked="${!!m[f]}" data-mit-schalter="${f}"><span class="name">${t}</span>${schalter}</button></div>`;
-    return `<p class="hilfe">Kommt auf dein iPhone, wenn jemand etwas an ein Video schreibt.</p><div class="mk-titel">Kommentare</div><div class="mk-liste">${eigene('kunden', 'Von Kunden')}${eigene('team', 'Aus dem Team')}</div>
-      <p class="hilfe">Antworten auf deine eigenen Kommentare kommen immer.${ohne ? ' Du hast noch kein iPhone angemeldet: StageView App öffnen und Mitteilungen erlauben.' : ''}</p>
-      <div class="mk-titel">Kunden</div><div class="mk-liste">${D.kunden.map(k => { const [c, t] = kundeFarbe(k.name), an = (k.mitteilungen || []).includes(ich);
+    return `<div class="ei-teil"><div class="mk-titel">Kommentare aufs iPhone</div><div class="mk-liste">${eigene('kunden', 'Von Kunden')}${eigene('team', 'Aus dem Team')}</div>
+      <p class="hilfe">Antworten auf deine eigenen Kommentare kommen immer.${ohne ? ' Du hast noch kein iPhone angemeldet: StageView App öffnen und Mitteilungen erlauben.' : ''}</p></div>
+      <div class="ei-teil"><div class="mk-titel">Kunden</div><div class="mk-liste">${D.kunden.map(k => { const [c, t] = kundeFarbe(k.name), an = (k.mitteilungen || []).includes(ich);
         const anders = D.projekte.filter(p => p.mitteilungen && gehoertZu(p, k) && p.mitteilungen.includes(ich) !== an);   // Links mit eigener Auswahl, bei denen es für mich anders ist
         return `<div class="mk-block"><button type="button" class="mk" role="switch" aria-checked="${an}" data-mit-kunde="${esc(k.id)}"><span class="kunde-ava" style="--c:${c};--t:${t}">${esc(kuerzel(k.name))}</span><span class="name">${esc(k.name)}</span>${schalter}</button>${
-          anders.map(p => `<button type="button" class="mk unter" role="switch" aria-checked="${!an}" data-mit-link="${esc(p.code)}" title="Nur für diesen Link geändert"><span class="name">${esc(p.titel)}</span>${schalter}</button>`).join('')}</div>`; }).join('')}</div>`;
+          anders.map(p => `<button type="button" class="mk unter" role="switch" aria-checked="${!an}" data-mit-link="${esc(p.code)}" title="Nur für diesen Link geändert"><span class="name">${esc(p.titel)}</span>${schalter}</button>`).join('')}</div>`; }).join('')}</div></div>`;
   }
   // Zeichnet nur, was gerade offen ist, und lässt den Fokus, wo er war
   function mitSetzen(el, html) {
