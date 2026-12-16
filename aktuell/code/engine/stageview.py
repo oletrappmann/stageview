@@ -979,20 +979,52 @@ def bildrate(asset):
     return None
 
 
+def video_reihe(projekt):
+    """(gruppen, [(index, video)]) in der Reihenfolge der Seite. Kategorien (seit 17.11.2026): Reihenfolge aus „gruppen“ im Projekt, sonst
+    wie sie zuerst vorkommen. Videos ohne Kategorie kommen zuerst, dann jede Kategorie für sich, darin nach Posting Datum und Reihenfolge
+    im Projekt."""
+    gruppen = [g for g in projekt.get("gruppen") or [] if g]
+    for v in projekt["videos"]:
+        if v.get("gruppe") and v["gruppe"] not in gruppen:
+            gruppen.append(v["gruppe"])
+    rang = lambda v: gruppen.index(v["gruppe"]) + 1 if v.get("gruppe") in gruppen else 0
+    return gruppen, sorted(enumerate(projekt["videos"]), key=lambda iv: (rang(iv[1]), iv[1].get("posting") or "9999", iv[0]))
+
+
+def termine_eintragen(schluessel, projekt):
+    """Nur die Posting Daten in der fertigen projekt.json nachziehen, samt Reihenfolge (seit 15.12.2026, Ole: Verschieben im Kalender
+    „noch schneller“). Ein ganzer Bau fragt vorher alle Videos bei Mux ab, das sind rund 7 Sekunden für ein Datum. True, wenn es gereicht
+    hat. False heißt: ganz bauen (Seite noch nie oder mit einer älteren Fassung gebaut, unbekanntes Video, zwei gleiche Titel, deren
+    Adressen von der Reihenfolge abhängen)."""
+    pfad = WEB / code_fuer(schluessel, False) / "projekt.json"
+    pj = lesen_json(pfad, None)
+    if not pj or pj.get("seite") != seite_bauen()[1]:
+        return False
+    reihe = {(v.get("drive") or v.get("id") or v.get("playback_id")): (platz, v) for platz, (_, v) in enumerate(video_reihe(projekt)[1])}
+    if any(e.get("id") not in reihe for e in pj["videos"]):
+        return False
+    slugs = [v.get("slug") or slug(v.get("titel")) or "video" for _, v in reihe.values()]
+    if len(set(slugs)) < len(slugs):
+        return False
+    for e in pj["videos"]:
+        v = reihe[e["id"]][1]
+        e["posting"] = v.get("posting")
+        e.pop("posting_geplant", None)
+        if v.get("posting_metricool") and v.get("posting"):
+            e["posting_geplant"] = True
+    pj["videos"].sort(key=lambda e: reihe[e["id"]][0])
+    pj["stand"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    schreiben_json(pfad, pj)
+    return True
+
+
 def projekt_bauen(schluessel, projekt, assets, seite, version, stand):
     """Schreibt /var/www/videos/<code>/: projekt.json, index.html (Projekt) und <nr>/index.html pro Video."""
     code = code_fuer(schluessel)
     nummern = lesen_json(DATEN / "nummern.json", {})
     feste = nummern.setdefault(code, {})
     eintraege, vergeben, fehlt = [], set(), []
-    # Kategorien (seit 17.11.2026): Reihenfolge aus „gruppen“ im Projekt, sonst wie sie zuerst vorkommen. Videos ohne Kategorie
-    # kommen zuerst, dann jede Kategorie für sich, darin wie bisher nach Posting Datum und Reihenfolge im Projekt
-    gruppen = [g for g in projekt.get("gruppen") or [] if g]
-    for v in projekt["videos"]:
-        if v.get("gruppe") and v["gruppe"] not in gruppen:
-            gruppen.append(v["gruppe"])
-    rang = lambda v: gruppen.index(v["gruppe"]) + 1 if v.get("gruppe") in gruppen else 0
-    reihe = sorted(enumerate(projekt["videos"]), key=lambda iv: (rang(iv[1]), iv[1].get("posting") or "9999", iv[0]))
+    gruppen, reihe = video_reihe(projekt)
     groessen_neu = False
     for _, v in reihe:
         if v.get("drive"):
@@ -2014,7 +2046,7 @@ def drive_abgleich(s, neue=False, trocken=False, warten=0, leise=False, nur_plat
     die Seite die bisherige Fassung (fassung_offen, bei b über vorher), danach wechselt sie von selbst (spätestens im nächsten Cron)."""
     p = lesen_json(projekt_datei(s), {})
     code = code_fuer(s, False)
-    raus = {"weg": [], "zurueck": [], "neu": [], "ersetzt": [], "fertig": [], "hinweis": None}
+    raus = {"weg": [], "zurueck": [], "neu": [], "ersetzt": [], "fertig": [], "hinweis": None, "hinweis_neu": False}
     if not code:
         return raus
     vids = [v for v in p.get("videos", []) if v.get("drive")]
@@ -2918,7 +2950,8 @@ def b_posting(a):
                     v["posting_gesperrt"] = dict(v.get("metricool_plan") or {})
                 v.pop("posting_metricool", None)
         schreiben_json(projekt_datei(s), p)
-        melden(bauen(s))
+        if not termine_eintragen(s, p):
+            melden(bauen(s))
     print(f"{ziel['titel']}: Posting {wert[8:10] + '.' + wert[5:7] + '.' + wert[:4] + ('' if wert.endswith('T00:00') else ' ' + wert[11:]) if wert else 'entfernt'}")
 
 
@@ -3274,6 +3307,17 @@ def ist_recycled(q):
     return any(str((t or {}).get("name") or "").strip().lower() == RECYCLED_LABEL for t in (q.get("brandTags") or []))
 
 
+# Aus dem Content Kalender genommen (Ole 15.12.2026, „Videos wieder ins noch nicht eingeplant ziehen“): der Post bleibt in Metricool als
+# Entwurf mit dem Label „Noch ohne Termin“ (STAGECRAFT_STAGEBOARD, kalender.mjs herausnehmen). Er ist kein Plan: kein Posting Datum, nicht
+# offen. Er zählt aber weiter als Post des Videos, sonst hielte der Abgleich ein schon gelaufenes Test Reel mit derselben Datei für den
+# echten Post und setzte das Video auf Online.
+OHNE_TERMIN_LABEL = "noch ohne termin"
+
+
+def ist_herausgenommen(q):
+    return bool(q.get("draft")) and any(str((t or {}).get("name") or "").strip().lower() == OHNE_TERMIN_LABEL for t in (q.get("brandTags") or []))
+
+
 def metricool_posts(marke, von, bis):
     r = subprocess.run([str(METRICOOL_BEFEHL), "posts", str(marke), von.strftime("%Y-%m-%d"), bis.strftime("%Y-%m-%d"), "--json"],
                        capture_output=True, text=True, timeout=240)
@@ -3287,7 +3331,7 @@ def metricool_posts(marke, von, bis):
 def post_kurz(q, groessen):
     zeit = ((q.get("publicationDate") or {}).get("dateTime") or "")[:16]
     prov = q.get("providers") or []
-    return {"id": q.get("id"), "zeit": zeit, "trial": (q.get("instagramData") or {}).get("type") == "TRIAL_REEL",
+    return {"id": q.get("id"), "zeit": zeit, "heraus": ist_herausgenommen(q), "trial": (q.get("instagramData") or {}).get("type") == "TRIAL_REEL",
             "links": {x.get("network"): x.get("publicUrl") for x in prov if x.get("publicUrl")},
             "status": sorted({x.get("status") or "" for x in prov}), "text": (q.get("text") or "")[:120],
             "caption": (q.get("text") or "")[:600], "netze": sorted({x.get("network") or "" for x in prov} - {""}),
@@ -3346,7 +3390,7 @@ def online_pruefen(s, posts, trocken=False):
         # Posting Datum (Ole, 12.12.2026 mittags): online = erster echter Post. Nicht online: nur ein Plan in der ZUKUNFT, ein
         # Termin in der Vergangenheit ist nie ein Posting Datum (Post hängt oder ist nur ein Entwurf). Hat jemand das Datum gelöscht
         # („Datum löschen“, posting_gesperrt = Pläne zu dem Zeitpunkt), bleibt es leer, bis ein Plan verschoben, gelöscht oder neu ist.
-        kommend = sorted((q for q in basis if not q["links"] and q["zeit"] >= jetzt_t), key=lambda q: q["zeit"])
+        kommend = sorted((q for q in basis if not q["links"] and not q["heraus"] and q["zeit"] >= jetzt_t), key=lambda q: q["zeit"])
         plan = {str(q.get("id")): q["zeit"] for q in kommend}
         sperre = v.get("posting_gesperrt")
         ziel, sperre_weg = None, False
@@ -3384,7 +3428,7 @@ def online_pruefen(s, posts, trocken=False):
             erg["unfertig_geplant"].append({**kurz, "posting": q0["zeit"], "post": q0.get("id")})
         # Für TESS: Posting vorbei, aber nicht online (Post hängt, ist fehlgeschlagen oder fehlt in Metricool). Der vergangene
         # Termin kommt aus Metricool, auch wenn er seit 12.12.2026 nicht mehr als Posting Datum auf der Seite steht
-        vorbei = [q["zeit"] for q in basis if not q["links"] and q["zeit"] <= grenze_t]
+        vorbei = [q["zeit"] for q in basis if not q["links"] and not q["heraus"] and q["zeit"] <= grenze_t]
         pz = (max(vorbei) if vorbei and not kommend else None) or (posting_neu[vid] if vid in posting_neu else v.get("posting"))
         if not online and st != "online" and pz and pz <= grenze_t:
             erg["offen"].append({"nr": nr, "titel": v.get("titel"), "posting": pz,
@@ -3469,7 +3513,7 @@ def ohne_datei_finden(projekte, posts_je_marke, ergebnisse, heute):
         bekannt = set()
         for s, p in alle_links.items():  # auch Galerie und ruhende Links: ihre Posts sind zugeordnet, nicht „ohne Datei“
             bekannt |= {str(q.get("id")) for v in p.get("videos", []) if video_schluessel(v) for q in metricool_treffer(v, posts)}
-        offen = [q for q in posts if q["video"] and q["zeit"] >= grenze and str(q.get("id")) not in bekannt
+        offen = [q for q in posts if q["video"] and not q["heraus"] and q["zeit"] >= grenze and str(q.get("id")) not in bekannt
                  and str(q.get("id")) not in ignoriert]
         if not offen:
             continue

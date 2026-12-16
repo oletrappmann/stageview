@@ -80,3 +80,4 @@ Eine Zeile pro Version, neueste unten. Ordner in `versionen/`, Wiederherstellen 
 | 2026-12-14_1553 | Daten, Code, App (Content Kalender im Pipeline Link wie im Web am Handy, Kalenderlink beim Kunden,) |
 | 2026-12-14_1615 | Daten, App (Einstellungen des Kunden als eigenes Fenster hinter einem Zahnrad) |
 | 2026-12-15_0340 | Daten, Code |
+| 2026-12-16_0340 | Daten, Code |
