@@ -47,6 +47,8 @@ enum Route: Hashable {
     case customer(String)
     /// Kundenansicht eines Links wie videos.stagecraft.media/<code>
     case client(String)
+    /// Eigene Mitteilungen einstellen (seit 16.12.2026)
+    case notifications
 }
 
 /// Neuer Link, auf Wunsch schon mit Kunde
@@ -102,6 +104,7 @@ struct MainView: View {
                     case .project(let key): ProjectPage(key: key, path: $path)
                     case .customer(let id): CustomerPage(id: id, path: $path)
                     case .client(let key): ClientPage(key: key, path: $path)
+                    case .notifications: NotificationsPage()
                     }
                 }
         }

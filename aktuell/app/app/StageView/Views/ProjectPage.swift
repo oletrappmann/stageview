@@ -397,6 +397,18 @@ struct ProjectPage: View {
             ProjectSettingsForm(project: project)
                 .id([project.title, project.company, project.note, project.customer, project.customerFolder].joined(separator: "|"))
                 .padding(.top, 22)
+            if project.code != nil, !store.people.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Mitteilungen").font(.label).foregroundStyle(Palette.muted).padding(.leading, 4)
+                    CardBox {
+                        NotifyPicker(note: project.notified == nil ? "Wie beim Kunden eingestellt." : "Nur für diesen Link geändert.",
+                                     selected: store.notified(project), reset: project.notified == nil ? nil : { store.resetNotified(project) }) { person, on in
+                            store.setNotified(project, person, on)
+                        }
+                    }
+                }
+                .padding(.top, 22)
+            }
             if project.code != nil {
                 deleteBox(project).padding(.top, 26)
             }

@@ -518,6 +518,84 @@ final class BilderTests: XCTestCase {
         a.terminate()
     }
 
+    /// Mitteilungen (16.12.2026): Auswahl beim Kunden und im Link, eigene Seite, alles dieselben Daten
+    func testMitteilungenWahl() {
+        var a = app("liste")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["konto"].firstMatch.tap()
+        bild("n01-konto", warten: 1)
+        a.buttons["Mitteilungen"].firstMatch.tap()
+        bild("n02-mitteilungen", warten: 1.5)
+        let team = a.switches["schalter-team"].firstMatch
+        XCTAssertEqual(team.value as? String, "0")
+        team.switches.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertEqual(team.value as? String, "1")
+        XCTAssertTrue(a.switches["schalter-link-nk9w5u"].exists, "abweichender Link steht unter dem Kunden")
+        a.switches["schalter-kunde-johannes-petter"].firstMatch.switches.firstMatch.tap()
+        bild("n03-umgeschaltet", warten: 1)
+        a.swipeUp()
+        bild("n04-unten", warten: 1)
+        a.terminate()
+
+        a = app("kundenseite:clemens-kauschke")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["kunde-einstellungen"].firstMatch.tap()
+        bild("n05-kunde", warten: 1.2)
+        XCTAssertTrue(a.buttons["mitteilung-caspar"].firstMatch.isSelected)
+        for z in ["tess", "alfred", "caspar", "noah"] { a.buttons["mitteilung-\(z)"].firstMatch.tap() }
+        bild("n06-nur-niklas", warten: 1)
+        a.buttons["mitteilung-niklas"].firstMatch.tap()
+        bild("n07-niemand", warten: 1)
+        XCTAssertTrue(a.staticTexts["mitteilung-hinweis"].firstMatch.label.hasPrefix("Niemand gewählt."))
+        a.terminate()
+
+        a = app("projekt:nk9w5u")
+        Thread.sleep(forTimeInterval: 3)
+        a.buttons["reiter-einstellungen"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<4 where !a.buttons["mitteilung-zuruecksetzen"].firstMatch.isHittable { a.swipeUp(velocity: .slow) }
+        bild("n08-link", warten: 1.2)
+        a.buttons["mitteilung-zuruecksetzen"].firstMatch.tap()
+        bild("n09-link-zurueck", warten: 1)
+        XCTAssertFalse(a.buttons["mitteilung-zuruecksetzen"].exists)
+        a.terminate()
+    }
+
+    /// Speichern der Mitteilungen gegen einen Testserver auf dem Mac (TEST_RUNNER_SV_SERVER, videos_api.py mit kopierten Daten und
+    /// gestellter Anmeldung, Token „t-<zugang>“). Nach dem Neustart der App muss alles noch so stehen
+    func testMitteilungenEcht() throws {
+        guard let server = ProcessInfo.processInfo.environment["SV_SERVER"] else { throw XCTSkip("nur mit Testserver") }
+        func start() -> XCUIApplication {
+            let a = XCUIApplication()
+            a.launchEnvironment["SV_SERVER"] = server
+            a.launchEnvironment["SV_TESTTOKEN"] = "t-tess"
+            a.launch()
+            let erlauben = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'Erlauben', 'Allow'}")).firstMatch
+            if erlauben.waitForExistence(timeout: 4) { erlauben.tap() }
+            XCTAssertTrue(a.buttons["konto"].firstMatch.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 2)
+            a.buttons["konto"].firstMatch.tap()
+            a.buttons["Mitteilungen"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            return a
+        }
+        let kennungen = ["schalter-team", "schalter-kunde-anton-steffens", "schalter-kunde-clemens-kauschke"]
+        var a = start()
+        // schnell hintereinander, dann zweimal dasselbe (endet wie vorher)
+        for k in kennungen { a.switches[k].firstMatch.switches.firstMatch.tap() }
+        for _ in 0..<2 { a.switches["schalter-kunde-johannes-petter"].firstMatch.switches.firstMatch.tap() }
+        Thread.sleep(forTimeInterval: 2)
+        let vorher = (kennungen + ["schalter-kunde-johannes-petter"]).map { a.switches[$0].firstMatch.value as? String ?? "?" }
+        XCTAssertEqual(vorher, ["1", "0", "0", "1"])
+        bild("e01-gespeichert", warten: 0.3)
+        a.terminate()
+        a = start()
+        XCTAssertEqual((kennungen + ["schalter-kunde-johannes-petter"]).map { a.switches[$0].firstMatch.value as? String ?? "?" }, vorher)
+        bild("e02-neustart", warten: 0.3)
+        a.terminate()
+    }
+
     /// Sortierrichtung mit zwei Pfeilen und Online aus Metricool (12.12.2026)
     func testOnline() {
         var a = app("kundenansicht:8jberw")

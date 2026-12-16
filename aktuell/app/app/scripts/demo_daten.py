@@ -72,6 +72,12 @@ for m in [m for m in zeilen if m]:
                      "kalender": pj.get("kalender") is True})
     print(f"{code}  {len(videos):2} Videos  {sum(offen.values()):2} offen  {titel}")
 uebersicht = {"projekte": projekte, "kunden": sorted(kunden.values(), key=lambda k: k["name"].lower()), "auftraege": [],
-              "ich": {"zugang": "tess", "name": "Ole", "passwort": True}}
+              "ich": {"zugang": "tess", "name": "Ole", "passwort": True}, "mitteilungen": {"kunden": True, "team": False}}
+# Mitteilungen (seit 16.12.2026): Konten wie live, alle bei allen Kunden an, ein Link mit eigener Auswahl
+uebersicht["leute"] = [{**p, "iphone": p["zugang"] != "niklas", "kunden": True, "team": p["rolle"] != "admin"}
+                       for p in holen("https://videos.stagecraft.media/api/admin/profile")["profile"]]
+for k in kunden.values():
+    k["mitteilungen"] = [p["zugang"] for p in uebersicht["leute"]]
+next((p for p in projekte if p["code"] == "nk9w5u"), {})["mitteilungen"] = ["caspar"]
 ZIEL.write_text(json.dumps({"uebersicht": uebersicht, "kommentare": kommentare_alle, "seiten": seiten}, ensure_ascii=False), encoding="utf-8")
 print("geschrieben:", ZIEL, f"{len(projekte)} Links")

@@ -177,8 +177,11 @@ struct Overview: Decodable {
     var me: Me?
     /// Wartungsarbeiten an (seit 10.12.2026): nur wer trotzdem rein darf (Ole), bekommt die Übersicht und sieht das hier
     var maintenance = false
+    /// Alle Konten zum Auswählen, wer Mitteilungen bekommt, und die zwei eigenen Schalter (seit 16.12.2026)
+    var people: [NotifyPerson] = []
+    var notify: NotifySwitches?
 
-    enum CodingKeys: String, CodingKey { case projekte, kunden, auftraege, ich, wartung }
+    enum CodingKeys: String, CodingKey { case projekte, kunden, auftraege, ich, wartung, leute, mitteilungen }
 
     init(projects: [Project], customers: [Customer], jobs: [Job], me: Me?) {
         self.projects = projects; self.customers = customers; self.jobs = jobs; self.me = me
@@ -191,6 +194,51 @@ struct Overview: Decodable {
         jobs = c.lenient(.auftraege, [Lenient<Job>]()).compactMap(\.value)
         me = c.lenient(.ich)
         maintenance = c.lenient(.wartung, false)
+        people = c.lenient(.leute, [Lenient<NotifyPerson>]()).compactMap(\.value)
+        notify = c.lenient(.mitteilungen)
+    }
+}
+
+extension Overview {
+    /// Nur die Mitteilungen aus einem anderen Stand übernehmen
+    mutating func keepNotify(from other: Overview) {
+        notify = other.notify
+        people = people.map { p in other.people.first { $0.id == p.id } ?? p }
+        for i in customers.indices { if let c = other.customers.first(where: { $0.id == customers[i].id }) { customers[i].notified = c.notified } }
+        for i in projects.indices { if let p = other.projects.first(where: { $0.key == projects[i].key }) { projects[i].notified = p.notified } }
+    }
+}
+
+/// Die eigenen Schalter: Kommentare von Kunden, Kommentare aus dem Team. Antworten auf eigene Kommentare kommen immer
+struct NotifySwitches: Decodable, Equatable {
+    var kunden: Bool
+    var team: Bool
+}
+
+/// Ein Konto in der Auswahl „Wer bekommt Mitteilungen?“, mit dem, was der Hinweis darunter braucht
+struct NotifyPerson: Decodable, Identifiable, Hashable {
+    var access: Access
+    /// In der StageView App angemeldet und Mitteilungen erlaubt
+    var hasPhone: Bool
+    var fromClients: Bool
+    var fromTeam: Bool
+
+    var id: String { access.rawValue }
+    var name: String { access.person }
+    var reachable: Bool { hasPhone && fromClients }
+
+    enum CodingKeys: String, CodingKey { case iphone, kunden, team }
+
+    init(access: Access, hasPhone: Bool = true, fromClients: Bool = true, fromTeam: Bool = true) {
+        self.access = access; self.hasPhone = hasPhone; self.fromClients = fromClients; self.fromTeam = fromTeam
+    }
+
+    init(from decoder: Decoder) throws {
+        access = try Access(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hasPhone = c.lenient(.iphone, true)
+        fromClients = c.lenient(.kunden, true)
+        fromTeam = c.lenient(.team, true)
     }
 }
 
@@ -394,12 +442,14 @@ struct Project: Decodable, Identifiable, Hashable {
     var onlineCheckedAt: String?
     /// Content Kalender im Link (seit 13.12.2026, Standard aus seit 14.12.2026): die Kalender Ansicht zeigt den ganzen Plan des Kunden
     var calendar = false
+    /// Wer Mitteilungen zu diesem Link bekommt, nil = wie beim Kunden (seit 16.12.2026)
+    var notified: [String]?
 
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
         case schluessel, code, link, titel, kunde, kunde_ordner, firma, hinweis, gruppen, dreh, angelegt, stand, letzte, videos, wartend, kommentare
-        case drive_weg, drive_hinweis, art, online_auto, online_ruht, online_check, kalender
+        case drive_weg, drive_hinweis, art, online_auto, online_ruht, online_check, kalender, mitteilungen
     }
 
     private struct Gone: Decodable { var titel: String? }
@@ -438,6 +488,7 @@ struct Project: Decodable, Identifiable, Hashable {
         onlineRest = c.lenient(.online_ruht)
         onlineCheckedAt = (c.lenient(.online_check) as Check?)?.am
         calendar = kind == .pipeline && c.lenient(.kalender, false)
+        notified = c.lenient(.mitteilungen)
     }
 
     /// Erklärung unter dem Schalter, wie im Dashboard (onlineText in admin.html)
@@ -546,8 +597,10 @@ struct Customer: Decodable, Identifiable, Hashable {
     /// Öffnet sich nie in der App (Ole), sondern immer im Browser
     var calendarLink: URL?
     var calendarCode: String?
+    /// Wer Mitteilungen zu allen Links des Kunden bekommt (Zugänge, seit 16.12.2026)
+    var notified: [String] = []
 
-    enum CodingKeys: String, CodingKey { case id, name, firma, quelle, links, kalender_standard, kalender_link }
+    enum CodingKeys: String, CodingKey { case id, name, firma, quelle, links, kalender_standard, kalender_link, mitteilungen }
     private struct CalLink: Decodable { var code: String?; var link: String? }
 
     init(id: String, name: String, company: String = "", source: String = "stageview", links: Int = 0) {
@@ -565,6 +618,7 @@ struct Customer: Decodable, Identifiable, Hashable {
         let cal: CalLink? = c.lenient(.kalender_link)
         calendarLink = cal?.link.flatMap(URL.init(string:))
         calendarCode = cal?.code
+        notified = c.lenient(.mitteilungen, [])
     }
 
     var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }

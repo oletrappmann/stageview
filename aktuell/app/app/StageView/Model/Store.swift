@@ -174,7 +174,10 @@ final class Store {
         #endif
         guard signedIn else { return }
         do {
+            let stamp = notifyStamp
             var fresh: Overview = try await API.get("admin/uebersicht")
+            // Währenddessen Mitteilungen umgeschaltet oder noch am Speichern: der lokale Stand gilt, die Antwort ist schon alt
+            if notifyPending > 0 || stamp != notifyStamp, let now = overview { fresh.keepNotify(from: now) }
             // Kategorien, die gerade gespeichert werden, nicht mit dem alten Stand vom Server überschreiben
             for (key, local) in categoryHold {
                 if let i = fresh.projects.firstIndex(where: { $0.key == key }) { fresh.projects[i].apply(local) }
@@ -547,6 +550,78 @@ final class Store {
             try await API.post("admin/kunden/\(customer.id)", ["kalender_standard": on])
         }
         await refresh()
+    }
+
+    // MARK: Mitteilungen (Ole, 16.12.2026)
+    // Beim Kunden, im Link und auf der Seite Mitteilungen sind es dieselben Daten: wer gewählt ist, steht beim Kunden, ein Link kann
+    // abweichen, dazu hat jeder zwei eigene Schalter. Sofort sichtbar, gespeichert nacheinander, am Ende gilt der Stand vom Server
+
+    private var notifyPending = 0
+    private var notifyStamp = 0
+    private var notifyChain: Task<Void, Never>?
+
+    var people: [NotifyPerson] { overview?.people ?? [] }
+
+    func customer(of project: Project) -> Customer? { customers.first { $0.owns(project) } }
+
+    func notified(_ project: Project) -> [String] { project.notified ?? customer(of: project)?.notified ?? [] }
+
+    private func ordered(_ list: [String], _ person: String, _ on: Bool) -> [String] {
+        people.map(\.id).filter { $0 == person ? on : list.contains($0) }
+    }
+
+    func setNotified(_ customer: Customer, _ person: String, _ on: Bool) {
+        guard let i = overview?.customers.firstIndex(where: { $0.id == customer.id }), let list = overview?.customers[i].notified else { return }
+        let new = ordered(list, person, on)
+        saveNotify("admin/kunden/\(customer.id)/mitteilungen", ["zugang": person, "an": on]) { $0.customers[i].notified = new }
+    }
+
+    /// Nur für diesen Link. Entspricht er danach wieder dem Kunden, ist es keine Ausnahme mehr
+    func setNotified(_ project: Project, _ person: String, _ on: Bool) {
+        guard let code = project.code, let i = overview?.projects.firstIndex(where: { $0.key == project.key }), let now = overview?.projects[i] else { return }
+        let new = ordered(notified(now), person, on), same = new == ordered(customer(of: now)?.notified ?? [], "", false)
+        saveNotify("admin/projekt/\(code)/mitteilungen", ["zugang": person, "an": on]) { $0.projects[i].notified = same ? nil : new }
+    }
+
+    func resetNotified(_ project: Project) {
+        guard let code = project.code, let i = overview?.projects.firstIndex(where: { $0.key == project.key }) else { return }
+        saveNotify("admin/projekt/\(code)/mitteilungen", ["zuruecksetzen": true]) { $0.projects[i].notified = nil }
+    }
+
+    func setNotifySwitch(clients: Bool? = nil, team: Bool? = nil) {
+        guard var mine = overview?.notify else { return }
+        var body: [String: Any] = [:]
+        if let clients { mine.kunden = clients; body["kunden"] = clients }
+        if let team { mine.team = team; body["team"] = team }
+        let who = me?.zugang
+        saveNotify("admin/mitteilungen", body) { o in
+            o.notify = mine
+            if let j = o.people.firstIndex(where: { $0.id == who }) { o.people[j].fromClients = mine.kunden; o.people[j].fromTeam = mine.team }
+        }
+    }
+
+    private func saveNotify(_ path: String, _ body: [String: Any], _ change: (inout Overview) -> Void) {
+        guard var o = overview else { return }
+        change(&o)
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { overview = o }
+        #if DEBUG
+        if Demo.isOn { return }
+        #endif
+        notifyPending += 1
+        notifyStamp += 1
+        let before = notifyChain
+        notifyChain = Task { [weak self] in
+            await before?.value
+            guard let self else { return }
+            do { try await API.post(path, body) } catch {
+                show(error.localizedDescription, error: true)
+            }
+            notifyPending -= 1
+            guard notifyPending == 0 else { return }
+            notifyStamp += 1
+            // Zum Abgleich den Stand vom Server holen, nach einem Fehler springt die Anzeige damit zurück
+            await refresh()
+        }
     }
 
     /// Passwort des Kunden für den Kalender (= Stage Reply Passwort), nur Ole und Jonas, jedes Anzeigen steht im Reply Protokoll

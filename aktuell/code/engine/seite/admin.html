@@ -42,7 +42,7 @@
   [hidden] { display: none !important; }
   :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
   /* Bedienflächen nicht markierbar (Ole, 29.11.2026), Eingabefelder und Inhaltstext bleiben es */
-  button, a.rk, a.pille, a.p-knopf, .zeile, .sl-punkt, .seg, .v-zeile, .menue, .leiste, .d-kopf, .d-leiste, .d-reiter, .kat-kopf, .km a, .d-ordner, .auftrag, .agent, .agenten-punkte, .st, .po, .art-tag, .t-kopf, .sl-konto {
+  button, a.rk, a.pille, a.p-knopf, .zeile, .sl-punkt, .seg, .v-zeile, .menue, .leiste, .d-kopf, .d-leiste, .d-reiter, .kat-kopf, .km a, .d-ordner, .auftrag, .agent, .agenten-punkte, .st, .po, .art-tag, .t-kopf, .sl-konto, .mw, .mk, .mk-titel {
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   img, svg { -webkit-user-drag: none; }
   html.gesperrt, html.gesperrt body { overflow: hidden; overscroll-behavior: none; }
@@ -133,6 +133,9 @@
   .sl-plus:hover { background: rgba(255,255,255,.06); color: var(--text); }
   .sl-neu-kunde { display: none !important; }
   .sl-trenn { display: none; }
+  /* Glocke für die eigenen Mitteilungen oben neben dem Logo (16.12.2026): unten beim Konto läge sie am Laptop unter dem Rand */
+  .sl-mit { margin-left: auto; margin-block: -6px; }
+  .seitenleiste > * { flex-shrink: 0; }
   .sl-konto { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 16px; background: var(--glas); box-shadow: var(--glas-kante); }
   .sl-konto b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sl-konto button { color: var(--muted); font-size: 13px; padding: 6px 9px; border-radius: 9px; }
@@ -625,6 +628,46 @@
   .d-ordner .d-ic svg { width: 24px; height: 24px; }
   .d-ordner .d-pfeil svg { width: 22px; height: 22px; color: var(--muted); }
 
+  /* Wer bekommt Mitteilungen (Ole, 16.12.2026: „mit diesen Profilbildern, an denen man dann auswählt“, wie beim Zuteilen in StageHub):
+     beim Kunden und im Link dieselben Gesichter, dazu das Fenster Mitteilungen mit den eigenen Schaltern */
+  .mw { padding: 15px 14px 14px; border-radius: 18px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
+  .mw-kopf { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 0 2px; }
+  .mw-kopf > div { flex: 1; min-width: 0; }
+  .mw-kopf b { display: block; font-size: 14.5px; font-weight: 600; }
+  .mw-kopf small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+  .mw-leute { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 4px; margin-top: 12px; }
+  .mw-p { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 6px 0 4px; min-width: 0; border-radius: 14px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .mw-bild { position: relative; width: 50px; height: 50px; }
+  .mw-bild .ava { width: 50px; height: 50px; font-size: 20px; box-shadow: none; opacity: .5; filter: grayscale(1); transition: opacity .2s, filter .2s, box-shadow .2s, transform .35s var(--kurve); }
+  .mw-p:hover .ava { opacity: .78; }
+  .mw-p:active .ava { transform: scale(.94); }
+  .mw-haken { position: absolute; right: -4px; bottom: -3px; width: 21px; height: 21px; border-radius: 50%; background: var(--akzent); color: #161615; box-shadow: 0 0 0 2.5px #232321;
+    display: flex; align-items: center; justify-content: center; transform: scale(0); transition: transform .3s var(--kurve); }
+  .mw-p[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+  .mw-p[aria-pressed="true"] .ava { opacity: 1; filter: none; box-shadow: 0 0 0 2.5px #232321, 0 0 0 5px var(--akzent); }
+  .mw-p[aria-pressed="true"] .mw-haken { transform: none; }
+  .mw .hilfe { margin: 10px 4px 0; }
+  .mw + .reihe, .mw-platz + .reihe { margin-top: 12px; }
+  #p-mit { margin-top: 18px; }
+  #p-mit + .abstand { display: none; }
+  /* Fenster Mitteilungen: ist es höher als der Bildschirm, bewegt sich das ganze Fenster, nie ein Bereich darin (Ole, 14.12.2026) */
+  dialog.ganz { width: 100vw; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+  dialog.ganz[open] { display: flex; }
+  dialog.ganz .fenster { width: min(620px, calc(100vw - 28px)); max-height: none; margin: auto; flex: none; }
+  dialog.ganz .d-inhalt { overflow: visible; }
+  .mk-titel { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .d-inhalt > .mk-titel:first-child { margin-top: 2px; }
+  .mk-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; align-items: start; }
+  .mk-block { border-radius: 16px; background: var(--flaeche); box-shadow: var(--flaeche-kante); }
+  .mk { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 50px; padding: 0 12px 0 14px; text-align: left; font-size: 14.5px; font-weight: 600; border-radius: 16px; transition: background .15s; }
+  .mk:hover { background: rgba(255,255,255,.035); }
+  .mk .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mk .kunde-ava { width: 28px; height: 28px; flex: none; }
+  .mk.unter { min-height: 42px; padding-left: 53px; font-size: 13.5px; font-weight: 500; color: var(--muted); border-top: .5px solid rgba(255,255,255,.07); border-radius: 0 0 16px 16px; }
+  .mk[aria-checked="true"] .schalter { background: var(--akzent); }
+  .mk[aria-checked="true"] .schalter::after { transform: translateX(18px); }
+  @media (prefers-reduced-motion: reduce) { .mw-bild .ava, .mw-haken { transition: none; } }
+
   /* Rückfrage */
   .fenster.frage { width: min(400px, calc(100vw - 32px)); padding: 22px 22px 18px; }
   .frage h3 { margin: 0 0 6px; font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
@@ -724,7 +767,7 @@
   <!-- ================= Dashboard: Seitenleiste aus Glas mit Ansichten, Kunden und Konto, daneben die Liste -->
   <div class="rahmen" id="dashboard" hidden>
     <aside class="seitenleiste" aria-label="Menü">
-      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span><span class="admin-marke wartung-an" id="wartung-an" title="Wartungsarbeiten: nur du kommst gerade rein" hidden>Wartung</span></div>
+      <div class="sl-logo"><a class="logo" href="/admin" aria-label="StageView Admin"><svg class="logo-bild" viewBox="0 0 341 42" role="img" aria-label="StageView"><use href="#stageview-logo"/></svg></a><span class="admin-marke">Admin</span><span class="admin-marke wartung-an" id="wartung-an" title="Wartungsarbeiten: nur du kommst gerade rein" hidden>Wartung</span><button type="button" class="rk klein flach sl-mit" id="sl-mit" data-mitteilungen data-i="glocke" title="Mitteilungen einstellen" aria-label="Mitteilungen einstellen" hidden></button></div>
       <button type="button" class="pille salbei sl-neu" data-neu data-i="plus">Neuer Link</button>
       <nav class="sl-gruppe" id="sl-ansichten" aria-label="Ansichten"></nav>
       <span class="sl-trenn" aria-hidden="true"></span>
@@ -857,6 +900,14 @@
   </div>
 </dialog>
 
+<!-- Eigene Mitteilungen (seit 16.12.2026, dieselbe Seite wie in der StageView App): Kommentare von Kunden, aus dem Team, welche Kunden -->
+<dialog class="ganz" id="mit-dialog" aria-labelledby="mi-titel" tabindex="-1">
+  <div class="fenster">
+    <div class="d-kopf"><div class="d-titel"><div class="d-kunde" id="mi-wer"></div><h3 id="mi-titel">Mitteilungen</h3></div><button class="rk" type="button" data-zu title="Schließen" aria-label="Schließen" data-i="x-mark"></button></div>
+    <div class="d-inhalt" id="mi-inhalt"></div>
+  </div>
+</dialog>
+
 <!-- Passwort für den Kalenderlink (seit 14.12.2026): dasselbe wie bei Stage Reply, gezeigt nur für Ole und Jonas -->
 <dialog id="kal-pw-dialog" aria-labelledby="kp-titel" tabindex="-1">
   <div class="fenster klein">
@@ -919,6 +970,8 @@
     ICONS['alles-online'] = g(`<circle cx="12" cy="12" r="8.5" ${k}/><path d="m8.3 12.3 2.6 2.6 5-5.3" ${k}/>`);
     ICONS['kal'] = g(`<rect x="4" y="5" width="16" height="15" rx="3" ${k}/><path d="M4 9.5h16M8.5 3v3.5M15.5 3v3.5" ${k}/>`);
     ICONS['platz'] = g(`<rect x="5" y="3.5" width="14" height="17" rx="3" ${k}/><path d="M10 9.2v5.6l4.6-2.8Z" ${k}/>`);
+    ICONS['glocke'] = g(`<path d="M6.2 16.5c1-1.1 1.5-2.3 1.5-5a4.3 4.3 0 0 1 8.6 0c0 2.7.5 3.9 1.5 5Z" ${k}/><path d="M10.3 19.3a2 2 0 0 0 3.4 0" ${k}/>`);
+    ICONS['haken'] = `<path d="M9 16.8L13.8 21.6L23 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
     ICONS['griff'] = g('<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>');
   })();
   const icon = (n, s) => `<svg class="i" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"${s ? ` style="--s:${s}px"` : ''}>${ICONS[n] || ''}</svg>`;
@@ -1118,13 +1171,16 @@
   let ladeUhr = null, KAT_OFFEN = 0;  // KAT_OFFEN: Kategorien werden gerade gespeichert (siehe katSpeichern)
   async function laden(still) {
     clearTimeout(ladeUhr);
-    if (KAT_OFFEN > 0) { ladeUhr = setTimeout(() => laden(true), 1500); return; }  // Kategorien speichern gerade
+    if (KAT_OFFEN > 0 || MIT_OFFEN > 0) { ladeUhr = setTimeout(() => laden(true), 1500); return; }  // Kategorien oder Mitteilungen speichern gerade
     try {
-      D = await api('uebersicht');
+      const mitStand = MIT_N, neu = await api('uebersicht');
+      if (mitStand !== MIT_N) { ladeUhr = setTimeout(() => laden(true), 600); return; }  // währenddessen umgeschaltet: die Antwort ist schon alt
+      D = neu;
       if (!ADRESSE_GELESEN) { ADRESSE_GELESEN = true; const k = kundeAusAdresse(); if (k && kundeMit(k)) KUNDE = k; }
       statusDrueber(); wartetDrueber();
       zeigen('dashboard'); zeichnen(); kontoZeichnen(); $('wartung-an').hidden = !D.wartung;
       if (OFFEN && $('projekt-dialog').open && !dialogBeschaeftigt()) projektZeichnen();
+      mitZeichnen();
       // „Im Dashboard öffnen“ von einer Kundenseite (26.11.2026): /admin#link=<code> öffnet gleich das Fenster dieses Links
       const ziel = location.hash.match(/^#link=([a-z0-9]{6})$/);
       if (ziel) { history.replaceState(null, '', location.pathname + location.search); const p = D.projekte.find(x => x.code === ziel[1]); if (p) projektAuf(p.schluessel); }
@@ -1251,7 +1307,7 @@
     e.stopPropagation(); const m = $('konto-menue'), k = $('konto-knopf');
     if (!m.hidden) { m.hidden = true; return k.setAttribute('aria-expanded', 'false'); }
     m.innerHTML = `<div class="menue-kopf"><b>Angemeldet als ${esc(D && D.ich ? D.ich.name : '')}</b><small>Browser StageView ${esc(geraetName())}</small></div>
-      <button type="button" data-abmelden><b>Abmelden</b></button>`;
+      ${D && D.mitteilungen ? '<button type="button" data-mitteilungen><b>Mitteilungen</b></button>' : ''}<button type="button" data-abmelden><b>Abmelden</b></button>`;
     m.hidden = false; k.setAttribute('aria-expanded', 'true');
   });
   async function abmelden() {
@@ -1264,6 +1320,7 @@
     $('konto-knopf').innerHTML = avaHtml();
     $('konto-knopf').title = D && D.ich ? 'Angemeldet als ' + D.ich.name : '';
     const ich = (D && D.ich) || {};
+    $('sl-mit').hidden = !(D && D.mitteilungen);
     $('sl-konto').innerHTML = `<span class="ava">${avaHtml()}</span><b>${esc(ich.name || '')}</b><button type="button" data-abmelden>Abmelden</button>`;
   }
 
@@ -1541,7 +1598,7 @@
         <label class="feld breit"><span>Hinweis oben auf der Seite (leer lassen für den Standard Text)</span><textarea class="feld-e" name="hinweis" rows="2" maxlength="400">${esc(p.hinweis)}</textarea></label>
         <div class="form-fuss"><span class="leise">Der Link bleibt immer gleich, auch wenn sich der Titel ändert.</span><button class="pille hell" type="submit" disabled>Speichern</button></div>
       </form>
-      ${p.code ? `<div class="abstand"></div>
+      ${p.code ? `<div id="p-mit">${mitWahl('link', p)}</div><div class="abstand"></div>
       <div class="reihe"><div><b>Drive abgleichen</b><small>Holt neue Videos aus dem Ordner${pipe ? ' und ersetzt Platzhalter mit gleichem Namen' : ''}. Läuft sonst alle 5 Minuten von selbst.</small></div>
         <button type="button" class="pille klein${driveLaeuft ? ' dreht' : ''}" data-drive-abgleich${driveLaeuft ? ' disabled' : ''}>${icon('drive', 17)}${driveLaeuft ? 'Läuft …' : 'Abgleichen'}</button></div>
       ${pipe ? `<div class="reihe"><div><b>Online aus Metricool</b><small>${onlineText(p)}</small></div>
@@ -2312,7 +2369,7 @@
     fensterAuf($('kunde-einst-dialog'));
   }
   function keZeichnen(k) {
-    $('ke-inhalt').innerHTML = `<div class="reihe" style="margin-top:0"><div><b>Content Kalender in neuen Pipeline Links</b><small>${k.kalender_standard
+    $('ke-inhalt').innerHTML = `<div class="mw-platz" id="ke-mit">${mitWahl('kunde', k)}</div><div class="reihe"><div><b>Content Kalender in neuen Pipeline Links</b><small>${k.kalender_standard
       ? 'An. Jeder neue Pipeline Link von ' + esc(k.name) + ' bekommt den Content Kalender gleich mit. Bestehende Links stellst du im Link unter Einstellungen.'
       : 'Aus (Standard). Neue Pipeline Links starten ohne Content Kalender, du kannst ihn pro Link unter Einstellungen einschalten.'}</small></div>
       <button type="button" class="schalter" role="switch" aria-checked="${!!k.kalender_standard}" aria-label="Content Kalender in neuen Pipeline Links" data-ke-kalender></button></div>`;
@@ -2326,6 +2383,95 @@
       toast(an ? 'Neue Pipeline Links bekommen den Content Kalender' : 'Neue Pipeline Links starten ohne Content Kalender'); await laden(true); }
     catch (err) { s.setAttribute('aria-checked', String(!an)); s.disabled = false; toast(err.message, true); }
   });
+
+  // ---------- Mitteilungen (Ole, 16.12.2026: „alle Leute bekommen bei allen Projekten Notifications“). Beim Kunden und im Link wählt man
+  // mit Profilbildern, wer sie aufs iPhone bekommt, im Fenster Mitteilungen stellt jeder für sich ein, was kommt. Alles dieselben
+  // Daten: schaltet Caspar sich bei einem Kunden aus, ist Caspars Bild dort überall grau und lässt sich wieder antippen
+  let MIT_N = 0, MIT_OFFEN = 0, mitKette = Promise.resolve();
+  const leute = () => (D && D.leute) || [];
+  const reihung = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
+  const mitKunde = p => D.kunden.find(k => gehoertZu(p, k));
+  const mitListe = (art, x) => art === 'kunde' ? x.mitteilungen || [] : x.mitteilungen || (mitKunde(x) || {}).mitteilungen || [];
+  function mitHinweis(liste) {   // [Text, wichtig]
+    const g = leute().filter(p => liste.includes(p.zugang)), admins = leute().filter(p => p.rolle === 'admin'), namen = l => reihung(l.map(p => p.name));
+    const springt = admins.filter(p => p.iphone && p.kunden), ersatz = `Kommentare von Kunden gehen deshalb an ${namen(springt.length ? springt : admins)}.`;
+    if (!g.length) return ['Niemand gewählt. ' + ersatz, true];
+    const ohne = g.filter(p => !p.iphone), aus = g.filter(p => p.iphone && !p.kunden && !p.team), keiner = !g.some(p => p.iphone && p.kunden), t = [];
+    if (ohne.length) t.push(`${namen(ohne)} ${ohne.length > 1 ? 'haben' : 'hat'} noch kein iPhone in StageView angemeldet.`);
+    if (aus.length) t.push(`${namen(aus)} ${aus.length > 1 ? 'haben' : 'hat'} Mitteilungen in den eigenen Einstellungen aus.`);
+    if (keiner) t.push(ersatz);
+    return [t.join(' '), keiner];
+  }
+  function mitWahl(art, x) {
+    if (!leute().length) return '';
+    const liste = mitListe(art, x), eigen = art === 'link' && !!x.mitteilungen, [text, wichtig] = mitHinweis(liste);
+    return `<div class="mw" data-mw-art="${art}" data-mw-id="${esc(art === 'kunde' ? x.id : x.code)}"><div class="mw-kopf"><div><b>Wer bekommt Mitteilungen?</b><small>${
+      art === 'kunde' ? `Gilt für alle Links von ${esc(x.name)}, auch für neue.` : eigen ? 'Nur für diesen Link geändert.' : 'Wie beim Kunden eingestellt.'}</small></div>${
+      eigen ? '<button type="button" class="pille klein" data-mw-zurueck style="padding-left:14px">Zurücksetzen</button>' : ''}</div>
+      <div class="mw-leute" role="group" aria-label="Wer bekommt Mitteilungen">${leute().map((p, i) => { const b = p.bild || bildVon(p.zugang);
+        return `<button type="button" class="mw-p" data-mw="${esc(p.zugang)}" aria-pressed="${liste.includes(p.zugang)}"><span class="mw-bild"><span class="ava"${b ? '' : ` style="background:${TOENE[i % 4]}"`}>${
+          b ? `<img src="${esc(b)}" alt="">` : esc(p.name[0] || '?')}</span><span class="mw-haken">${icon('haken', 17)}</span></span><span>${esc(p.name)}</span></button>`; }).join('')}</div>
+      ${text ? `<p class="hilfe${wichtig ? ' warnung' : ''}">${esc(text)}</p>` : ''}</div>`;
+  }
+  function mitteilungenHtml() {
+    const ich = D.ich.zugang, m = D.mitteilungen, ohne = !(leute().find(p => p.zugang === ich) || {}).iphone;
+    const schalter = '<span class="schalter" aria-hidden="true"></span>';
+    const eigene = (f, t) => `<div class="mk-block"><button type="button" class="mk" role="switch" aria-checked="${!!m[f]}" data-mit-schalter="${f}"><span class="name">${t}</span>${schalter}</button></div>`;
+    return `<div class="mk-titel">Kommentare</div><div class="mk-liste">${eigene('kunden', 'Von Kunden')}${eigene('team', 'Aus dem Team')}</div>
+      <p class="hilfe">Antworten auf deine eigenen Kommentare kommen immer.${ohne ? ' Du hast noch kein iPhone angemeldet: StageView App öffnen und Mitteilungen erlauben.' : ''}</p>
+      <div class="mk-titel">Kunden</div><div class="mk-liste">${D.kunden.map(k => { const [c, t] = kundeFarbe(k.name), an = (k.mitteilungen || []).includes(ich);
+        const anders = D.projekte.filter(p => p.mitteilungen && gehoertZu(p, k) && p.mitteilungen.includes(ich) !== an);   // Links mit eigener Auswahl, bei denen es für mich anders ist
+        return `<div class="mk-block"><button type="button" class="mk" role="switch" aria-checked="${an}" data-mit-kunde="${esc(k.id)}"><span class="kunde-ava" style="--c:${c};--t:${t}">${esc(kuerzel(k.name))}</span><span class="name">${esc(k.name)}</span>${schalter}</button>${
+          anders.map(p => `<button type="button" class="mk unter" role="switch" aria-checked="${!an}" data-mit-link="${esc(p.code)}" title="Nur für diesen Link geändert"><span class="name">${esc(p.titel)}</span>${schalter}</button>`).join('')}</div>`; }).join('')}</div>`;
+  }
+  // Zeichnet nur, was gerade offen ist, und lässt den Fokus, wo er war
+  function mitSetzen(el, html) {
+    if (!el || el.dataset.html === html) return;
+    const a = el.contains(document.activeElement) && document.activeElement, d = a && Object.entries(a.dataset)[0];
+    el.innerHTML = html; el.dataset.html = html; symbole(el);
+    if (d) { const z = [...el.querySelectorAll('button')].find(b => b.dataset[d[0]] === d[1]); if (z) z.focus({ preventScroll: true }); }
+  }
+  function mitZeichnen() {
+    if (!D) return;
+    if ($('kunde-einst-dialog').open) { const k = kundeMit(KUNDE_EINST); if (k) mitSetzen($('ke-mit'), mitWahl('kunde', k)); }
+    if (OFFEN && $('projekt-dialog').open && $('p-mit')) { const p = projekt(OFFEN); if (p) mitSetzen($('p-mit'), mitWahl('link', p)); }
+    if ($('mit-dialog').open && D.mitteilungen) mitSetzen($('mi-inhalt'), mitteilungenHtml());
+  }
+  // Sofort sichtbar, gespeichert wird der Reihe nach. Erst wenn nichts mehr unterwegs ist, gilt die Antwort des Servers
+  function mitSpeichern(pfad, body, danach) {
+    MIT_N++; MIT_OFFEN++; mitZeichnen(); let schief = false;
+    mitKette = mitKette.then(() => api(pfad, { method: 'POST', body })).then(r => { if (MIT_OFFEN === 1) danach(r); })
+      .catch(err => { schief = true; toast(err.message || 'Nicht gespeichert', true); })
+      .finally(() => { MIT_OFFEN--; MIT_N++; mitZeichnen(); if (schief && !MIT_OFFEN) laden(true); });
+  }
+  function mitUmschalten(art, x, zugang, an) {
+    const alle = leute().map(p => p.zugang), vom = art === 'link' ? (mitKunde(x) || {}).mitteilungen || [] : null;
+    const neu = alle.filter(z => z === zugang ? an : mitListe(art, x).includes(z));
+    x.mitteilungen = art === 'link' && neu.join() === alle.filter(z => vom.includes(z)).join() ? null : neu;
+    mitSpeichern(art === 'kunde' ? `kunden/${x.id}/mitteilungen` : `projekt/${x.code}/mitteilungen`, { zugang, an }, r => { x.mitteilungen = r.mitteilungen; });
+  }
+  document.addEventListener('click', e => {
+    if (!D) return;
+    const b = e.target.closest('[data-mw], [data-mw-zurueck], [data-mit-schalter], [data-mit-kunde], [data-mit-link], [data-mitteilungen]'); if (!b) return;
+    const d = b.dataset, w = b.closest('[data-mw-art]'), ich = D.ich && D.ich.zugang, an = b.getAttribute('aria-checked') !== 'true';
+    if ('mitteilungen' in d) {
+      $('konto-menue').hidden = true; $('konto-knopf').setAttribute('aria-expanded', 'false');
+      $('mi-wer').textContent = `${D.ich.name} · kommt auf dein iPhone`; delete $('mi-inhalt').dataset.html;
+      fensterAuf($('mit-dialog')); $('mit-dialog').scrollTop = 0; return mitZeichnen();
+    }
+    if (w) {
+      const art = w.dataset.mwArt, x = art === 'kunde' ? kundeMit(w.dataset.mwId) : D.projekte.find(p => p.code === w.dataset.mwId); if (!x) return;
+      if (d.mw) return mitUmschalten(art, x, d.mw, b.getAttribute('aria-pressed') !== 'true');
+      x.mitteilungen = null; return mitSpeichern(`projekt/${x.code}/mitteilungen`, { zuruecksetzen: true }, r => { x.mitteilungen = r.mitteilungen; });
+    }
+    if (d.mitSchalter) {
+      D.mitteilungen = { ...D.mitteilungen, [d.mitSchalter]: an }; const p = leute().find(p => p.zugang === ich); if (p) p[d.mitSchalter] = an;
+      return mitSpeichern('mitteilungen', { [d.mitSchalter]: an }, r => { D.mitteilungen = r; });
+    }
+    if (d.mitKunde) { const k = kundeMit(d.mitKunde); return k && mitUmschalten('kunde', k, ich, an); }
+    if (d.mitLink) { const p = D.projekte.find(p => p.code === d.mitLink); return p && mitUmschalten('link', p, ich, an); }
+  });
+
   async function kundeLoeschen(id) {
     const k = kundeMit(id); if (!k) return;
     if (k.links) return toast(`${k.name} hat noch ${mehrzahl(k.links, 'Link', 'Links')}. Erst einem anderen Kunden zuteilen, dann löschen.`, true);

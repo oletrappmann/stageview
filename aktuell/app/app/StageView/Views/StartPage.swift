@@ -68,7 +68,7 @@ struct StartPage: View {
             if store.overview == nil { loading } else { pager }
         }
         .safeAreaBar(edge: .top) {
-            StartTopBar(searching: $searching, customers: { customersOpen = true })
+            StartTopBar(searching: $searching, customers: { customersOpen = true }, notifications: { path.append(.notifications) })
         }
         .safeAreaBar(edge: .bottom) { bottomBar }
         .background {

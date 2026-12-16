@@ -84,6 +84,15 @@ weckt die Schleife), alle weiteren werden gesammelt und gehen erst nach PUSH_RUH
 bei Dauerfeuer spätestens PUSH_HOECHSTENS nach dem ersten gesammelten. Die Sitzung endet nach PUSH_RUHE Stille, danach meldet sich
 der nächste Kommentar wieder sofort. Eigene Kommentare melden sich beim Schreiber nie (Team Name = Name des Zugangs). Antippen öffnet den Player beim ersten neuen Kommentar (Link mit ?t= und &k=). Apple Schlüssel der TESS App
 (~/.hermes/tess-app/apns.p8, gilt fürs ganze Team), Thema media.stagecraft.stageview. Im Log nur Zahlen, nie Texte oder Tokens.
+
+Wer sie bekommt (seit 16.12.2026, Ole: „alle Leute bekommen bei allen Projekten Notifications“, vorher jedes angemeldete iPhone):
+wer beim Kunden gewählt ist (push_kunde), für einzelne Links geht eine eigene Auswahl vor (push_link). Dazu zwei Schalter pro Person
+(push_person): Kommentare von Kunden, Kommentare aus dem Team. Antworten auf eigene Kommentare kommen immer. Ist von den Gewählten
+niemand erreichbar (keiner gewählt, kein iPhone, Schalter aus), geht es zusätzlich an die Admins. Logik: bekommt(), empfaenger().
+  POST   /api/admin/kunden/<id>/mitteilungen   {zugang, an}  eine Person beim Kunden an oder aus → {mitteilungen: [zugang]}
+  POST   /api/admin/projekt/<code>/mitteilungen {zugang, an} nur für diesen Link, oder {zuruecksetzen: true} wieder wie beim Kunden
+                                               → {mitteilungen: [zugang] oder null (= wie beim Kunden)}
+  POST   /api/admin/mitteilungen               {kunden?, team?}  die zwei eigenen Schalter, immer nur für den angemeldeten Zugang
 """
 import base64
 import hashlib
@@ -159,6 +168,7 @@ SCHREIBEN_PRO_10_MIN = 60
 SCHREIBEN_TEAM_PRO_10_MIN = 3000
 
 _sperre = threading.Lock()
+_wahl_sperre = threading.Lock()  # Auswahl der Mitteilungen: lesen, ändern, schreiben in einem Schritt
 _projekte = {}  # projekt -> (mtime, set(video ids))
 _schreiben = defaultdict(deque)  # ip -> Zeitpunkte
 _fehlversuche = defaultdict(deque)  # ip -> Zeitpunkte falscher Passwörter
@@ -203,7 +213,17 @@ def anlegen():
           token TEXT PRIMARY KEY, zugang TEXT NOT NULL, umgebung TEXT NOT NULL, am TEXT NOT NULL, ab INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS push_stand (
           projekt TEXT NOT NULL, token TEXT NOT NULL, bis INTEGER NOT NULL, PRIMARY KEY (projekt, token));
+        CREATE TABLE IF NOT EXISTS push_link (projekt TEXT PRIMARY KEY, leute TEXT NOT NULL, am TEXT NOT NULL, von TEXT);
+        CREATE TABLE IF NOT EXISTS push_person (
+          zugang TEXT PRIMARY KEY, kunden INTEGER NOT NULL, team INTEGER NOT NULL, am TEXT NOT NULL);
         """)
+        # Wer bekommt Mitteilungen (seit 16.12.2026). Beim ersten Start sind alle Konten bei allen vorhandenen Kunden an (Ole:
+        # damit am ersten Tag nichts verloren geht), neue Kunden fangen leer an und gehen bis zur Auswahl an Ole und Jonas
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='push_kunde'").fetchone():
+            alle = json.dumps([p["zugang"] for p in profile()])
+            kunden = [k["id"] for k in kundenliste(projekt_definitionen())]
+            con.execute("CREATE TABLE push_kunde (kunde TEXT PRIMARY KEY, leute TEXT NOT NULL, am TEXT NOT NULL, von TEXT)")
+            con.executemany("INSERT INTO push_kunde (kunde, leute, am, von) VALUES (?,?,?,?)", [(k, alle, jetzt(), "Start") for k in kunden])
         # Ein Verlauf ist immer als Ganzes erledigt oder offen (Ole, 13.11.2026): Antworten übernehmen den Zustand des Kommentars
         con.execute("""UPDATE kommentare SET
             erledigt = (SELECT p.erledigt FROM kommentare p WHERE p.id = kommentare.antwort_auf),
@@ -401,6 +421,10 @@ def gehoert_zu(p, k):
     return p.get("kunde_ordner") == k["id"] or (not p.get("kunde_ordner") and (p.get("kunde") or "") == k["name"])
 
 
+def projekt_definitionen():
+    return [lies_json(p, {}) for p in sorted((DATEN / "projekte").glob("*.json"))]
+
+
 def kundenliste(projekte):
     """Kunden in StageView, dieselbe Logik wie kunden_liste() in stageview.py: eigene aus data/stageview/kunden.json,
     dazu das Kundenregister im Content Brain ohne ausgeblendete, dazu Kunden, die nur an einem Link hängen."""
@@ -592,7 +616,15 @@ def uebersicht():
             # Content Kalender in der Kalender Ansicht (seit 13.12.2026): Schalter (fehlt = an)
             "kalender": d.get("art") == "pipeline" and d.get("kalender") is True,   # seit 14.12.2026 Standard aus
             "kommentare": [{**k, "nr": nr.get(k["video"])} for k in neueste.get(code, []) if k["video"] in nr]})
-    return {"projekte": projekte, "kunden": kundenliste(definitionen), "auftraege": auftraege(), "jetzt": jetzt()}
+    kunden, w = kundenliste(definitionen), wahl()
+    for k in kunden:
+        k["mitteilungen"] = w["kunden"].get(k["id"], [])
+    for p in projekte:
+        p["mitteilungen"] = w["links"].get(p["code"])  # None = wie beim Kunden
+    return {"projekte": projekte, "kunden": kunden, "auftraege": auftraege(), "jetzt": jetzt(),
+            # Konten zum Auswählen. iphone: in der StageView App angemeldet, kunden und team: ihre zwei eigenen Schalter
+            "leute": [{"zugang": z, "name": p["name"], "rolle": p["rolle"], "bild": p["bild"], "iphone": z in w["iphones"],
+                       **w["personen"][z]} for z, p in w["konten"].items()]}
 
 
 # ---------- Timecode und Marker für DaVinci (seit 23.11.2026, Ole: „wie bei Frame.io ein richtiger Timecode“)
@@ -862,6 +894,85 @@ def eigener_name(name, person):
     return bool(person and teile) and (" ".join(teile) == person or teile[0] == person.split()[0])
 
 
+# ---------- Wer bekommt Mitteilungen (seit 16.12.2026, siehe Kopf der Datei)
+
+def wahl(con=None):
+    """Alles zur Auswahl auf einmal: konten, kunden {id: [zugang]}, links {code: [zugang]}, personen {zugang: {kunden, team}}, iphones."""
+    konten = zugaenge()
+
+    def liste(text):
+        try:
+            drin = set(json.loads(text))
+        except (ValueError, TypeError):
+            drin = set()
+        return [z for z in konten if z in drin]
+
+    eigene = con or db()
+    try:
+        kunden = {r["kunde"]: liste(r["leute"]) for r in eigene.execute("SELECT kunde, leute FROM push_kunde")}
+        links = {r["projekt"]: liste(r["leute"]) for r in eigene.execute("SELECT projekt, leute FROM push_link")}
+        gesetzt = {r["zugang"]: {"kunden": bool(r["kunden"]), "team": bool(r["team"])} for r in eigene.execute("SELECT * FROM push_person")}
+        iphones = {r[0] for r in eigene.execute("SELECT DISTINCT zugang FROM push_geraete")}
+    finally:
+        if con is None:
+            eigene.close()
+    # Ohne eigene Wahl: Kommentare von Kunden an, aus dem Team nur bei Leuten, die schneiden (Ole und Jonas aus, Ole 16.12.2026)
+    personen = {z: gesetzt.get(z) or {"kunden": True, "team": p["rolle"] != "admin"} for z, p in konten.items()}
+    return {"konten": konten, "kunden": kunden, "links": links, "personen": personen, "iphones": iphones}
+
+
+def kunde_je_code():
+    """Code → Kunden ID, für alle Links."""
+    codes = lies_json(DATEN / "codes.json", {})
+    paare = [(codes.get(p.stem), lies_json(p, {})) for p in (DATEN / "projekte").glob("*.json")]
+    kunden = kundenliste([d for _, d in paare])
+    return {code: next((k["id"] for k in kunden if gehoert_zu(d, k)), None) for code, d in paare if code}
+
+
+def empfaenger(code, kunde, w, art):
+    """Gewählte Zugänge für einen Link, art = Schalter „kunden“ oder „team“ (wer schreibt). Erreicht das niemanden, kommen die
+    Admins dazu, damit kein Kommentar untergeht."""
+    gewaehlt = set(w["links"][code] if code in w["links"] else w["kunden"].get(kunde, []))
+    if not any(z in w["iphones"] and w["personen"][z][art] for z in gewaehlt):
+        gewaehlt |= {z for z, p in w["konten"].items() if p["rolle"] == "admin"}
+    return gewaehlt
+
+
+def art_von(k):
+    return "team" if k["rolle"] == "team" else "kunden"
+
+
+def bekommt(k, zugang, gewaehlt, w, schreiber):
+    """Soll dieser Zugang den Kommentar k gemeldet bekommen? schreiber = Namen im selben Verlauf vor k."""
+    if zugang not in w["konten"]:
+        return False
+    person = w["konten"][zugang]["name"].lower()
+    if eigener_name(k["name"], person):
+        return False
+    if any(eigener_name(n, person) for n in schreiber):  # Antwort auf einen eigenen Kommentar oder im selben Verlauf
+        return True
+    return zugang in gewaehlt and w["personen"][zugang][art_von(k)]
+
+
+def wahl_aendern(tabelle, schluessel, zugang, an, von, kunde=None):
+    """Eine Person an oder aus, beim Kunden (push_kunde) oder nur für einen Link (push_link). Entspricht der Link danach wieder dem
+    Kunden, fällt die eigene Auswahl weg. Gibt die neue Liste zurück, None = wie beim Kunden."""
+    spalte = {"push_kunde": "kunde", "push_link": "projekt"}[tabelle]
+    with _wahl_sperre, db() as con:
+        w = wahl(con)
+        if zugang not in w["konten"]:
+            raise Fehler(400, "Dieses Konto gibt es nicht")
+        beim_kunden = w["kunden"].get(kunde if tabelle == "push_link" else schluessel, [])
+        bisher = w["links"].get(schluessel, beim_kunden) if tabelle == "push_link" else beim_kunden
+        neu = [z for z in w["konten"] if (an if z == zugang else z in bisher)]
+        if tabelle == "push_link" and neu == beim_kunden:
+            con.execute("DELETE FROM push_link WHERE projekt=?", (schluessel,))
+            return None
+        con.execute(f"INSERT INTO {tabelle} ({spalte}, leute, am, von) VALUES (?,?,?,?) ON CONFLICT({spalte}) "
+                    "DO UPDATE SET leute=excluded.leute, am=excluded.am, von=excluded.von", (schluessel, json.dumps(neu), jetzt(), von))
+        return neu
+
+
 def push_runde(jetzt_s):
     """Pro Gerät und Link: der erste fremde Kommentar einer Sitzung sofort, die weiteren gesammelt nach PUSH_RUHE Stille."""
     if not (APNS_SCHLUESSEL.exists() and APNS_INFO.exists()):
@@ -873,20 +984,27 @@ def push_runde(jetzt_s):
         stand = {(r["projekt"], r["token"]): (r["bis"], r["letzte"])
                  for r in con.execute("SELECT projekt, token, bis, letzte FROM push_stand")}
         tiefste = min(g["ab"] for g in geraete)
-        neue = con.execute("SELECT id, projekt, video, zeit, text, name, rolle, erstellt FROM kommentare WHERE id > ? AND geloescht = 0 "
-                           "ORDER BY id", (tiefste,)).fetchall()
+        neue = con.execute("SELECT id, projekt, video, zeit, text, name, rolle, erstellt, antwort_auf FROM kommentare WHERE id > ? "
+                           "AND geloescht = 0 ORDER BY id", (tiefste,)).fetchall()
+        neue = [k for k in neue if any(k["id"] > max(g["ab"], stand.get((k["projekt"], g["token"]), (0, None))[0]) for g in geraete)]
+        if not neue:
+            return
+        w = wahl(con)
+        verlauf = {k["id"]: [r["name"] for r in con.execute("SELECT name FROM kommentare WHERE (id=? OR antwort_auf=?) AND id<? AND geloescht=0",
+                                                            (k["antwort_auf"], k["antwort_auf"], k["id"]))] if k["antwort_auf"] else [] for k in neue}
+    kunde_von = kunde_je_code()
+    gewaehlt = {(p, art): empfaenger(p, kunde_von.get(p), w, art) for p, art in {(k["projekt"], art_von(k)) for k in neue}}
     infos, gemacht, gesendet = {}, [], 0
     for g in geraete:
-        person = zugaenge().get(g["zugang"], {}).get("name", "").lower()
         nach_projekt = {}
         for k in neue:
             if k["id"] > max(g["ab"], stand.get((k["projekt"], g["token"]), (0, None))[0]):
                 nach_projekt.setdefault(k["projekt"], []).append(k)
         for projekt, ks in nach_projekt.items():
-            fremde = [k for k in ks if not eigener_name(k["name"], person)]
+            fremde = [k for k in ks if bekommt(k, g["zugang"], gewaehlt[projekt, art_von(k)], w, verlauf[k["id"]])]
             bis = ks[-1]["id"]
             letzte = stand.get((projekt, g["token"]), (0, None))[1]
-            if not fremde:  # nur eigene: nichts melden, aber abhaken
+            if not fremde:  # nur eigene oder nicht gewählt: nichts melden, aber abhaken
                 gemacht.append((projekt, g["token"], bis, letzte))
                 continue
             zeiten = [datetime.fromisoformat(k["erstellt"]).timestamp() for k in fremde]
@@ -1179,8 +1297,9 @@ class Api(BaseHTTPRequestHandler):
             return self.antwort(200, drive_ordner(rest[1]))
         if methode == "GET" and rest == ["uebersicht"]:
             ich = self.admin_sitzung()
+            eigene = wahl()["personen"].get(ich["zugang"]) if ich else None
             return self.antwort(200, {**uebersicht(), "ich": {**ich, "passwort": ich["zugang"] in KALENDER_PASSWORT} if ich else {"zugang": "team", "name": "Team"},
-                                      "wartung": bool(wartung())})
+                                      "mitteilungen": eigene, "wartung": bool(wartung())})
         if len(rest) >= 2 and rest[0] == "auftrag" and not (AUFTRAG_RE.match(rest[1]) and (DATEN / "auftraege" / f"{rest[1]}.json").exists()):
             raise Fehler(404, "Auftrag unbekannt")
         if methode == "GET" and len(rest) == 2 and rest[0] == "auftrag":
@@ -1226,6 +1345,33 @@ class Api(BaseHTTPRequestHandler):
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dreh):
                 args.append(f"--dreh={dreh}")
             return self.antwort(202, auftrag_starten("neu", titel, args))
+        if rest == ["mitteilungen"]:  # die zwei eigenen Schalter (16.12.2026), nie für andere
+            ich = self.admin_sitzung()
+            if not ich:
+                raise Fehler(403, "Nur mit Anmeldung im Admin Dashboard oder in der App")
+            with _wahl_sperre, db() as con:
+                neu = {**wahl(con)["personen"].get(ich["zugang"], {"kunden": True, "team": True}),
+                       **{f: d[f] for f in ("kunden", "team") if isinstance(d.get(f), bool)}}
+                con.execute("INSERT INTO push_person (zugang, kunden, team, am) VALUES (?,?,?,?) ON CONFLICT(zugang) DO UPDATE SET "
+                            "kunden=excluded.kunden, team=excluded.team, am=excluded.am", (ich["zugang"], neu["kunden"], neu["team"], jetzt()))
+            return self.antwort(200, neu)
+        if len(rest) == 3 and rest[0] in ("kunden", "projekt") and rest[2] == "mitteilungen":  # wer Mitteilungen bekommt (16.12.2026)
+            von = (self.admin_sitzung() or {}).get("name") or "Team"
+            zugang, an = str(d.get("zugang") or ""), d.get("an")
+            if d.get("zuruecksetzen") is not True and not isinstance(an, bool):
+                raise Fehler(400, "Angaben fehlen")
+            if rest[0] == "kunden":
+                if not isinstance(an, bool) or not any(k["id"] == rest[1] for k in kundenliste(projekt_definitionen())):
+                    raise Fehler(404, "Kunde unbekannt")
+                return self.antwort(200, {"mitteilungen": wahl_aendern("push_kunde", rest[1], zugang, an, von)})
+            kunde_von = kunde_je_code()
+            if rest[1] not in kunde_von:
+                raise Fehler(404, "Projekt unbekannt")
+            if d.get("zuruecksetzen") is True:
+                with _wahl_sperre, db() as con:
+                    con.execute("DELETE FROM push_link WHERE projekt=?", (rest[1],))
+                return self.antwort(200, {"mitteilungen": None})
+            return self.antwort(200, {"mitteilungen": wahl_aendern("push_link", rest[1], zugang, an, von, kunde_von[rest[1]])})
         if rest == ["kunden"]:
             name = sauber(d.get("name"), 80)
             if not name:

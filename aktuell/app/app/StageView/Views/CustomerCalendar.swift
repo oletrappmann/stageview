@@ -297,6 +297,13 @@ struct CustomerSettingsDialog: View {
 
     private func rows(_ customer: Customer) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            if !store.people.isEmpty {
+                NotifyPicker(note: "Gilt für alle Links, auch für neue.", selected: customer.notified) { person, on in
+                    store.setNotified(customer, person, on)
+                }
+                .padding(16)
+                .background(Self.panel2.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
             Toggle(isOn: Binding(get: { customer.calendarDefault }, set: { on in
                 Haptics.select()
                 Task { await store.setCalendarDefault(customer, on) }
