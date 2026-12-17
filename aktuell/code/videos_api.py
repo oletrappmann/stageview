@@ -32,6 +32,8 @@ an (nur Aufgaben Rechte, Telegram Hinweis an Ole), dessen Token als HttpOnly Coo
 Passwort ändern oder Gerät sperren in der TESS App gilt damit sofort auch hier. Zugang haben die Admins (Ole, Jonas) und seit
 17.11.2026 auch das Team (Caspar, Niklas, Rolle team in der Brücke; Ole: „als Nutzer Caspar und Niklas hinzufügen“), seit
 23.11.2026 jedes Konto der Brücke (Liste /profile, neue Konten sind sofort drin).
+Seit 16.12.2026 meldet man sich im Browser nur noch in StageHub an (Ole: einmal anmelden, überall drin): /sso/start und /sso/einlass
+(nginx, direkt zur Brücke, tess_sso.py) legen das Cookie sv_sitzung an. /api/admin/anmelden nutzt nur noch die iPhone App.
 Wer angemeldet ist, ist auch auf allen Kundenseiten als Stagecraft unterwegs (gleiches Cookie). X-Team geht weiter (Befehl
 stageview, Team Link). Änderungen laufen über den Befehl `stageview` (derselbe Weg wie bei TESS und Alfred), lange
 Aufträge (neuer Link, Videos dazu) als eigener systemd Dienst.
@@ -310,7 +312,7 @@ def anmelden_fehlgeschlagen(ip):
 
 def bruecke(pfad, methode="GET", daten=None, token=None, ip=None, warten=15):
     """Anfrage an die Brücke der TESS App. Gibt (status, json) zurück, status 0 = nicht erreichbar."""
-    kopf = {"Content-Type": "application/json"}
+    kopf = {"Content-Type": "application/json", "X-Dienst": "stageview"}  # Rechte pro Seite stehen in der Brücke (tess_sso.py)
     if token:
         kopf["Authorization"] = "Bearer " + token
     if ip:

@@ -2526,10 +2526,13 @@ window.svPlayer = (function () {
     if (CK.holt) return false;
     CK.holt = true; const nr = CK.aend;
     try { const v = ckVorab; ckVorab = null; const r = await (v || fetch(CK_API + 'api/kalender', { cache: 'no-store', credentials: 'same-origin' })); CK.fehlt = r.status === 404; CK.pw = r.status === 401; if (r.status === 404) ckMerk('0');
+      if (r.status === 401 && teamStill('/kalender')) return false;   // Team: kurz bei StageHub nachfragen statt Kundenpasswort (16.12.2026)
       if (r.status === 401) { ckTor('0'); try { CK.vorname = String((await r.json()).vorname || '').slice(0, 40); } catch {} }
       if (r.ok && istKalLink()) ckTor('1');
       if (!r.ok) return false;
-      const j = await r.json(); return CK.aend === nr ? ckNeu(j) : false; }   // dazwischen gespeichert: dieser Stand ist schon wieder alt
+      const j = await r.json();
+      if (j.link && !j.darf && teamStill('/kalender')) return false;   // Pipeline Link: ansehen geht, ändern darf das Team ohne Kundenpasswort
+      return CK.aend === nr ? ckNeu(j) : false; }   // dazwischen gespeichert: dieser Stand ist schon wieder alt
     catch { return false; } finally { CK.holt = false; }
   }
   function contentKalenderPruefen() {
@@ -4229,9 +4232,22 @@ window.svPlayer = (function () {
     document.querySelectorAll('.marker').forEach(el => el.classList.toggle('an', !!j && +el.dataset.id === j.id));
   }
 
+  // Eine Anmeldung für alle Stagecraft Seiten (Ole, 16.12.2026): wer in StageHub angemeldet ist, gilt hier als Stagecraft, ohne vorher ins
+  // Admin Dashboard zu müssen. Der Merker sc_team steht nur in Browsern vom Team, Kunden werden nie umgeleitet. Höchstens alle 10 Minuten
+  let SSO_WEG = false;
+  function teamStill(pfad) {
+    if (SSO_WEG) return true;
+    if (!/(?:^|; )sc_team=1/.test(document.cookie)) return false;
+    const k = 'sc-sso' + pfad;
+    try { if (Date.now() - (+sessionStorage.getItem(k) || 0) < 10 * 60e3) return false; sessionStorage.setItem(k, Date.now()); } catch { return false; }
+    SSO_WEG = true;
+    location.replace(pfad + '/sso/start?leise=1&ziel=' + encodeURIComponent(location.pathname + location.search + location.hash));
+    return true;
+  }
   async function laden(still) {
     try {
       const d = await api('');
+      if (!d.team && !still && teamStill('')) return;
       const vorher = JSON.stringify([K.kommentare, K.status, K.team]);
       K = d; statusDrueber(); KOK = true; $('stoerung').hidden = true;
       if (JSON.stringify([K.kommentare, K.status, K.team]) === vorher && still) return;

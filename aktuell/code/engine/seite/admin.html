@@ -313,51 +313,11 @@
     .karte { padding: 4px 6px 6px; border-radius: 20px; }
   }
 
-  /* ================= Anmeldung: derselbe Screen wie beim Aufgaben Dashboard (Ole, 14.11.2026), Maße und Farben aus
-     TESS_APP/web/aufgaben/stil.css (dunkel). Namen wählen, dann kommt das Passwort Feld mit rundem Pfeil */
-  .unsichtbar { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; margin: -1px; }
+  /* Karte in der Mitte für Wartungsarbeiten. Die Anmeldung selbst gibt es seit 16.12.2026 nur noch in StageHub */
   .anmeldung { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing: normal; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px 64px; }
   .anmelde-karte { width: 100%; max-width: 400px; text-align: center; }
   .anmelde-karte h1 { font-size: clamp(32px, 5.2vw, 46px); font-weight: 500; letter-spacing: -1px; margin: 0 0 30px; line-height: 1.06; }
-  /* Konten wie bei StageHub (23.11.2026, Ole: „Anordnung, kleiner Fade am Rand, Profilbilder“): je vier pro Seite, weitere
-     hinten zum Wischen, darunter Punkte pro Seite, Ränder weich ausgeblendet, sobald es etwas zu wischen gibt. Bis vier eine
-     Zeile ohne Punkte. Vorlage TESS_APP/web/aufgaben/stil.css (Abschnitt Anmeldung) und app.js (anmeldeSeiten) */
-  .agenten { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
-    scrollbar-width: none; margin: -6px 0 20px; }
-  .agenten::-webkit-scrollbar { display: none; }
-  .agenten.mit-punkten { margin: -6px -16px 4px;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
-  .agenten-seite { flex: 0 0 100%; display: flex; justify-content: center; gap: 4px; padding: 6px 0; scroll-snap-align: start; scroll-snap-stop: always; }
-  .agenten-punkte { display: flex; justify-content: center; margin-bottom: 16px; }
-  .agenten-punkte[hidden] { display: none; }
-  .agenten-punkte button { width: 22px; height: 22px; border: 0; padding: 0; background: none; display: grid; place-items: center; cursor: pointer; }
-  .agenten-punkte button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text); opacity: .2; transition: opacity .2s; }
-  .agenten-punkte button[aria-current="true"]::before { opacity: .75; }
-  .agent .ava.buchstabe { display: grid; place-items: center; font-size: 28px; font-weight: 600; color: #F6F6F3; background: var(--c, #48514A); }
-  .agent { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 84px; font-size: 15px; font-weight: 500; color: var(--muted); }
-  .agent .ava { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: var(--panel-2); display: block; transition: transform .15s, box-shadow .2s; box-shadow: none; }
-  .agent .ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .agent.an { color: var(--text); font-weight: 600; }
-  .agent.an .ava, .agent:focus-visible .ava { box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px #B3C1B5; }
-  .agent:active .ava { transform: scale(.94); }
-  .agent:focus-visible { outline: none; }
-  .anmelde-feld { position: relative; animation: feld-kommt .35s cubic-bezier(.2, .9, .25, 1); }
-  @keyframes feld-kommt { from { opacity: 0; translate: 0 12px; } }
-  #passwort { width: 100%; border: 0; background: #343432; color: var(--text); border-radius: 999px; padding: 15px 56px 15px 20px; font-size: 16px; outline: none;
-    box-shadow: inset 0 0 0 1px rgba(246,246,243,.10); }
-  #passwort::placeholder { color: var(--leise); }
-  #passwort:focus { box-shadow: 0 0 0 2px color-mix(in srgb, #B3C1B5 40%, transparent); }
-  .los { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 50%; background: var(--knopf); color: #fff; padding: 10px; display: grid; place-items: center; transition: opacity .2s; }
-  .los svg { width: 20px; height: 20px; display: block; }
-  .los:hover { opacity: .92; }
-  .los:disabled { opacity: .3; cursor: default; }
-  .los.laedt svg { animation: los-pulst 1s ease-in-out infinite; }
-  @keyframes los-pulst { 50% { opacity: .35; translate: 0 -2px; } }
-  .anmelde-fehler { min-height: 20px; margin: 10px 2px 0; font-size: 13.5px; color: var(--text); }
-  .anmelde-fehler:not(:empty)::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C4855A; margin-right: 8px; vertical-align: 1px; }
-  .anmelde-karte.wackelt { animation: wackeln .38s; }
-  @keyframes wackeln { 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
+  .unsichtbar { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; margin: -1px; }
   /* Wartungsarbeiten (10.12.2026, `stageview wartung an`): nur Ole kommt rein, alle anderen sehen diese Karte, die Seite fragt alle 30 s nach */
   .wartung-symbol { width: 64px; height: 64px; margin: 0 auto 22px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: #D9C3A5; }
   .wartung-symbol svg { width: 28px; height: 28px; display: block; }
@@ -739,31 +699,6 @@
       <div class="status-wahl"><button type="button" class="konto-knopf" id="konto-knopf" data-einstellungen aria-haspopup="dialog" aria-label="Einstellungen"></button></div>
     </div>
   </header>
-
-  <!-- ================= Anmeldung wie beim Aufgaben Dashboard: Namen wählen, Passwort, geprüft von der TESS App Brücke -->
-  <section class="anmeldung" id="anmeldung" hidden>
-    <form id="anmelde-form" class="anmelde-karte" autocomplete="on" novalidate>
-      <h1>Wer bist du?</h1>
-      <!-- Nur Rückfall: die Konten kommen aus /api/admin/profile (Liste von StageHub, seit 23.11.2026) -->
-      <div class="agenten" role="radiogroup" aria-label="Name">
-        <button type="button" class="agent" data-zugang="tess" role="radio" aria-checked="false"><span class="ava" aria-hidden="true"><img data-bild="tess" alt=""></span><span>Ole</span></button>
-        <button type="button" class="agent" data-zugang="alfred" role="radio" aria-checked="false"><span class="ava" aria-hidden="true"><img data-bild="alfred" alt=""></span><span>Jonas</span></button>
-        <button type="button" class="agent" data-zugang="caspar" role="radio" aria-checked="false"><span class="ava" aria-hidden="true"><img data-bild="caspar" alt=""></span><span>Caspar</span></button>
-        <button type="button" class="agent" data-zugang="niklas" role="radio" aria-checked="false"><span class="ava" aria-hidden="true"><img data-bild="niklas" alt=""></span><span>Niklas</span></button>
-      </div>
-      <div id="agenten-punkte" class="agenten-punkte" hidden></div>
-      <!-- Für den Passwort Speicher des Browsers: ein Eintrag pro Name -->
-      <input id="anmelde-name" class="unsichtbar" type="text" name="username" autocomplete="username" value="" tabindex="-1" aria-hidden="true">
-      <div id="anmelde-feld" class="anmelde-feld" hidden>
-        <label class="unsichtbar" for="passwort">Passwort</label>
-        <input id="passwort" type="password" name="password" autocomplete="current-password" placeholder="Passwort" required>
-        <button id="anmelde-knopf" class="los" type="submit" disabled aria-label="Anmelden">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
-        </button>
-      </div>
-      <p id="anmelde-fehler" class="anmelde-fehler" aria-live="polite"></p>
-    </form>
-  </section>
 
   <!-- ================= Wartungsarbeiten (10.12.2026): `stageview wartung an`, ins Dashboard kommt dann nur Ole -->
   <section class="anmeldung" id="wartung" hidden>
@@ -1200,7 +1135,7 @@
       const ziel = location.hash.match(/^#link=([a-z0-9]{6})$/);
       if (ziel) { history.replaceState(null, '', location.pathname + location.search); const p = D.projekte.find(x => x.code === ziel[1]); if (p) projektAuf(p.schluessel); }
     } catch (e) {
-      if (e instanceof NichtAngemeldet) { D = null; return zeigen('anmeldung'); }
+      if (e instanceof NichtAngemeldet) { D = null; return zurAnmeldung(); }
       if (e instanceof Wartung) { D = null; wartungZeigen(e.message); }  // weiter alle 30 s nachfragen, danach geht es von selbst weiter
       else if (!still) toast(e.message || 'Keine Verbindung', true);
     }
@@ -1215,47 +1150,31 @@
   }
 
   function zeigen(was) {
-    $('anmeldung').hidden = was !== 'anmeldung'; $('dashboard').hidden = was !== 'dashboard'; $('wartung').hidden = was !== 'wartung';
+    $('dashboard').hidden = was !== 'dashboard'; $('wartung').hidden = was !== 'wartung';
     $('kopf-knoepfe').hidden = was !== 'dashboard'; $('fuss-global').hidden = was === 'dashboard';
     $('app').classList.toggle('im-dashboard', was === 'dashboard'); document.body.classList.toggle('mit-lichtern', was === 'dashboard');
-    if (was === 'anmeldung') { const z = lies('sc-admin-zugang'); if (z) zugangWaehlen(z); }
   }
 
-  // ---------- Anmeldung wie beim Aufgaben Dashboard (app.js dort: agentWaehlen, anmelden, geraetName)
-  // Konten aus der Liste von StageHub (Ole, 23.11.2026: „immer, wenn ein neues Profil angelegt wird, auch direkt in StageView
-  // drin“): /api/admin/profile, im Browser gemerkt, damit die Anmeldung sofort steht. Die vier Knöpfe im HTML sind nur der Rückfall
+  // ---------- Eine Anmeldung für alle Stagecraft Seiten (Ole, 16.12.2026): „Wer bist du?“ gibt es nur noch in StageHub. Kennt StageHub den
+  // Browser, geht es in einem Zug hin und zurück, ohne Passwort (Brücke der TESS App, tess_sso.py). Abmelden gilt überall
+  function zurAnmeldung() { location.replace('/sso/start?ziel=' + encodeURIComponent(location.pathname + location.search + location.hash)); }
+
+  // Namen und Bilder aus der Liste von StageHub (Ole, 23.11.2026: „immer, wenn ein neues Profil angelegt wird, auch direkt in StageView
+  // drin“): /api/admin/profile, im Browser gemerkt
   let PERSON = { tess: 'Ole', alfred: 'Jonas', caspar: 'Caspar', niklas: 'Niklas' }, PROFILBILD = {};
-  let WAHL = null;
-  const PRO_SEITE = 4, TOENE = ['#48514A', '#6E7A70', '#A3AFA5', '#3A403B'];
+  const TOENE = ['#48514A', '#6E7A70', '#A3AFA5', '#3A403B'];
   const bildVon = z => PROFILBILD[z] || BILDER[z] || '';
   function profileZeigen(liste) {
     if (!Array.isArray(liste) || !liste.length) return;
     PERSON = Object.fromEntries(liste.map(p => [p.zugang, p.name]));
     PROFILBILD = Object.fromEntries(liste.filter(p => p.bild).map(p => [p.zugang, p.bild]));
-    const leiste = document.querySelector('.agenten'), punkte = $('agenten-punkte');
-    const knoepfe = liste.map((p, i) => {
-      const k = document.createElement('button');
-      k.type = 'button'; k.className = 'agent' + (p.zugang === WAHL ? ' an' : ''); k.dataset.zugang = p.zugang;
-      k.setAttribute('role', 'radio'); k.setAttribute('aria-checked', String(p.zugang === WAHL));
-      const bild = bildVon(p.zugang);
-      k.innerHTML = bild ? `<span class="ava" aria-hidden="true"><img src="${esc(bild)}" alt=""></span><span>${esc(p.name)}</span>`
-        : `<span class="ava buchstabe" aria-hidden="true" style="--c:${TOENE[i % 4]}${i % 4 === 2 ? ';color:#2B312C' : ''}">${esc(p.name[0] || '?')}</span><span>${esc(p.name)}</span>`;
-      return k;
-    });
-    const seiten = [];
-    for (let i = 0; i < knoepfe.length; i += PRO_SEITE) {
-      const seite = document.createElement('div'); seite.className = 'agenten-seite'; seite.append(...knoepfe.slice(i, i + PRO_SEITE)); seiten.push(seite);
-    }
-    leiste.replaceChildren(...seiten);
-    const mehr = seiten.length > 1;
-    leiste.classList.toggle('mit-punkten', mehr); punkte.hidden = !mehr;
-    punkte.innerHTML = mehr ? seiten.map((_, i) => `<button type="button" data-seite="${i}" aria-label="Seite ${i + 1} von ${seiten.length}"></button>`).join('') : '';
-    seitePunkte();
-    if (WAHL) zugangWaehlen(WAHL, true);
   }
-  function seitePunkte() {
-    const leiste = document.querySelector('.agenten'), jetzt = Math.round(leiste.scrollLeft / Math.max(leiste.clientWidth, 1));
-    $('agenten-punkte').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', String(i === jetzt)));
+  function geraetName() {
+    const ua = navigator.userAgent;
+    const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
+      : /Macintosh/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : 'Linux';
+    const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    return `${system}${browser ? ' ' + browser : ''}`;
   }
   async function profileLaden() {
     try { const alt = JSON.parse(lies('sc-admin-profile') || 'null'); if (alt) profileZeigen(alt); } catch {}
@@ -1265,63 +1184,13 @@
       if (d && Array.isArray(d.profile) && d.profile.length) { merke('sc-admin-profile', JSON.stringify(d.profile)); profileZeigen(d.profile); if (D) { kontoZeichnen(); zeichnen(); } }
     } catch {}
   }
-  function geraetName() {
-    const ua = navigator.userAgent;
-    const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
-      : /Macintosh/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : 'Linux';
-    const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
-    return `${system}${browser ? ' ' + browser : ''}`;
-  }
-  function zugangWaehlen(z, still) {
-    if (!PERSON[z]) return;
-    WAHL = z;
-    document.querySelectorAll('.agent').forEach(k => { const an = k.dataset.zugang === z; k.classList.toggle('an', an); k.setAttribute('aria-checked', String(an)); });
-    // Gewählt, aber auf einer anderen Seite (gemerkte Wahl): dorthin springen
-    const leiste = document.querySelector('.agenten'), seite = document.querySelector(`.agent[data-zugang="${z}"]`)?.closest('.agenten-seite');
-    if (seite) { const ziel = [...leiste.children].indexOf(seite) * leiste.clientWidth; if (Math.abs(leiste.scrollLeft - ziel) > 2) leiste.scrollLeft = ziel; }
-    $('anmelde-feld').hidden = false; $('anmelde-name').value = PERSON[z];
-    if (!still) setTimeout(() => $('passwort').focus(), 50);
-  }
-  // Ein Hörer für alle Knöpfe, die Liste wird neu gezeichnet, wenn neue Konten kommen
-  document.querySelector('.agenten').addEventListener('click', e => {
-    const k = e.target.closest('.agent'); if (!k) return;
-    zugangWaehlen(k.dataset.zugang); $('anmelde-fehler').textContent = '';
-  });
-  document.querySelector('.agenten').addEventListener('scroll', seitePunkte, { passive: true });
-  $('agenten-punkte').addEventListener('click', e => {
-    const b = e.target.closest('[data-seite]'), leiste = document.querySelector('.agenten');
-    if (b) leiste.scrollTo({ left: Number(b.dataset.seite) * leiste.clientWidth, behavior: 'smooth' });
-  });
   profileLaden();
-  $('passwort').addEventListener('input', () => { $('anmelde-knopf').disabled = !$('passwort').value; });
-  $('anmelde-form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const feld = $('passwort'), knopf = $('anmelde-knopf'), fehler = $('anmelde-fehler');
-    if (!WAHL || !feld.value || knopf.disabled) return;
-    knopf.disabled = true; knopf.classList.add('laedt'); fehler.textContent = '';
-    try {
-      let r;
-      try { r = await fetch('/api/admin/anmelden', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ zugang: WAHL, passwort: feld.value, geraet: geraetName() }) }); }
-      catch { throw new Error('Keine Verbindung, bitte nochmal versuchen.'); }
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) throw new Error('Passwort falsch.');
-      if (r.status === 503 && d.wartung) { feld.value = ''; return wartungZeigen(d.fehler); }
-      if (!r.ok) throw new Error(d.fehler || `Der Server antwortet nicht (Fehler ${r.status}).`);
-      merke('sc-admin-zugang', WAHL); feld.value = '';
-      await laden();
-    } catch (err) {
-      fehler.textContent = err.message;
-      const karte = $('anmelde-form'); karte.classList.remove('wackelt'); void karte.offsetWidth; karte.classList.add('wackelt');
-      feld.select();
-    } finally { knopf.classList.remove('laedt'); knopf.disabled = !feld.value; }
-  });
 
   // Konto: unten links das Profil mit Zahnrad, schmal das Profilbild oben rechts. Beide öffnen die Einstellungen, dort ist Abmelden
   async function abmelden() {
     if ($('mit-dialog').open) $('mit-dialog').close();
     try { await fetch('/api/admin/abmelden', { method: 'POST', credentials: 'same-origin' }); } catch {}
-    D = null; clearTimeout(ladeUhr); zeigen('anmeldung');
+    D = null; clearTimeout(ladeUhr); zurAnmeldung();
   }
   const avaHtml = () => { const ich = (D && D.ich) || {}, b = bildVon(ich.zugang); return b ? `<img src="${esc(b)}" alt="">` : `<span>${esc((ich.name || '?')[0])}</span>`; };
   function kontoZeichnen() {
