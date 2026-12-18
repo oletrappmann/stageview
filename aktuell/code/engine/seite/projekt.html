@@ -300,6 +300,37 @@ window.svPlayer = (function () {
   .ck-ohne-liste .ck-titel { font-size: 14px; -webkit-line-clamp: 2; }
   .ck-ohne-liste .ck-sv { font-size: 12px; }
   .ck-ohne-liste .ck-link { font-size: 12px; }
+  /* Zuletzt gelöscht (Ole 17.12.2026: „unter Ohne Termin … eine eingeklappte Liste“): zu, bis man sie aufklappt, dann die letzten 10 und
+     „Alle zeigen“. Alles 30 Tage, danach endgültig weg. Die Seite wird länger, nie ein Kasten zum Scrollen */
+  .ck.ck-weg { padding: 4px 14px 6px; }
+  .ck-weg-kopf { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 4px; text-align: left; color: var(--text); border-radius: 14px; }
+  .ck-weg-kopf h2 { margin: 0 0 0 6px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  .ck-weg-kopf .zahl { font-size: 13.5px; color: var(--muted); }
+  .ck-weg-kopf svg { width: 18px; height: 18px; margin-left: auto; color: var(--muted); transition: transform .25s var(--kurve); }
+  .ck-weg.offen .ck-weg-kopf svg, .ckh-weg.offen .ck-weg-kopf svg { transform: rotate(180deg); }
+  .ck-weg-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; padding: 2px 4px 8px; }
+  .ck-weg-zeile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px 8px 8px; border-radius: 14px; background: rgba(255,255,255,.035);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.06); }
+  .ck-weg-zeile.wartet { opacity: .55; }
+  .ck-weg-bild { position: relative; flex: none; width: 36px; height: 64px; border-radius: 7px; overflow: hidden; background: var(--panel-2); filter: grayscale(.6); opacity: .8; }
+  .ck-weg-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ck-weg-bild .sv-mitte { display: none; }
+  .ck-weg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ck-weg-text b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ck-weg-text span { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ck-weg-text small { font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ck-weg-zeile .pille.klein { flex: none; }
+  .ck-weg-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 4px 4px 10px; }
+  .ck-weg-fuss p { margin: 0; font-size: 12.5px; color: var(--leise); }
+  .ckh-weg { margin-top: 14px; border-radius: 22px; background: rgba(46,46,43,.55); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.07); }
+  .ckh-weg .ck-weg-kopf { padding: 14px 16px; }
+  .ckh-weg .ck-weg-kopf h2 { margin: 0; font-size: 15.5px; }
+  .ckh-weg .ck-weg-liste { grid-template-columns: 1fr; padding: 0 10px 6px; }
+  .ckh-weg .ck-weg-fuss { padding: 2px 14px 14px; }
+  .ckh-weg .ck-weg-text b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .ckh-weg .ck-weg-text span, .ckh-weg .ck-weg-text small { white-space: normal; line-height: 1.35; }
+  .ckh-weg .ck-weg-zeile .pille.klein { padding: 0 12px; }
+  .ck-weg button, .ckh-weg button { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   /* Kleine Vorschau beim Drüberfahren (nur mit Maus) */
   .ck-schwebe { position: absolute; z-index: 45; width: 340px; padding: 14px; border-radius: 22px; font-variant-numeric: tabular-nums;
     background: linear-gradient(180deg, #37372F, #30302B); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 .5px rgba(255,255,255,.08), 0 24px 54px -14px rgba(0,0,0,.7);
@@ -547,6 +578,12 @@ window.svPlayer = (function () {
   dialog .ck-raus svg { width: 17px; height: 17px; flex: none; }
   @media (hover: hover) { dialog .ck-raus:hover { color: var(--text); background: rgba(255,255,255,.06); } }
   dialog .ck-raus:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+  /* Löschen (Ole 17.12.2026): neben „Aus dem Kalender nehmen“, leise rot. Keine Rückfrage, dafür oben „Rückgängig“ und „Zuletzt gelöscht“ */
+  dialog.ck-fenster .ck-links-k { display: flex; align-items: center; gap: 2px; margin: 0 auto 0 -12px; }
+  dialog.ck-fenster .ck-links-k .ck-raus { margin: 0; padding: 0 12px; }
+  dialog .ck-raus.ck-loeschen { color: #E3958A; }
+  @media (hover: hover) { dialog .ck-raus.ck-loeschen:hover { color: #F2ADA3; background: rgba(227,149,138,.1); } }
+  dialog.ck-handy .ck-handy-unten { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   @media (prefers-reduced-motion: reduce) { .ck-ablage { animation: none; } }
   html.ck-zieht, html.ck-zieht * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
   .ck button, .ck-ohne button, .ck-schwebe button, dialog.ck-fenster button, dialog.ck-frage button, dialog.ck-pw button, .ck-chip, .ck-blatt, .ck-uhr-liste { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -1783,6 +1820,13 @@ window.svPlayer = (function () {
   .ck-meldung i::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 42%; border-radius: 3px; background: #6E8C75; animation: ck-balken 1.1s cubic-bezier(.45,0,.55,1) infinite; }
   .ck-meldung.laedt i { opacity: 1; }
   .ck-meldung.laedt svg { display: none; }
+  /* Meldung mit Knopf (Gelöscht · Rückgängig, Ole 17.12.2026): dann darf man sie antippen */
+  .ck-meldung.mit-knopf { pointer-events: auto; padding-right: 8px; }
+  .ck-meldung.mit-knopf span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ck-meldung.mit-knopf button { flex: none; }
+  .ck-meldung button { margin-left: 6px; height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 650; color: #1C1C1A; background: rgba(28,28,26,.09);
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+  @media (hover: hover) { .ck-meldung button:hover { background: rgba(28,28,26,.16); } }
   @keyframes ck-balken { from { transform: translateX(-100%); } to { transform: translateX(240%); } }
   .fehlt { padding: 120px 24px; text-align: center; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { .reihe media-play-button svg { animation: none; } .mitte, .blitz, .marker, .toast, .kachel .bild img, .video-box, .reihe .zahnrad svg { transition: none; } .km.neu { animation: none; }
@@ -2381,7 +2425,7 @@ window.svPlayer = (function () {
   // einmal nach dem Passwort des Kunden, danach merkt sich der Browser das (Cookie nur für /kalender/). Gibt es für den Kunden keinen
   // Kalender oder ist der Schalter im Admin aus, bleibt der einfache Kalender (kalenderHtml).
   const CK_API = '/kalender/' + ORDNER + '/';
-  const CK = { an: null, d: null, basis: null, aend: 0, neuZeichnen: false, ansicht: 'monat', monat: '', woche: '', live: false, geholt: 0, holt: false, html: '' };
+  const CK = { an: null, d: null, basis: null, aend: 0, neuZeichnen: false, ansicht: 'monat', monat: '', woche: '', live: false, geholt: 0, holt: false, html: '', wegOffen: false, wegAlle: false };
   const CK_MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const CK_KURZ = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
   const CK_WTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -2475,6 +2519,8 @@ window.svPlayer = (function () {
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg>',
     schloss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
     haken: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    muell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.5h5v2"/><path d="M6 6.5l1 13a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
+    runter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
     ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></svg>',
     tt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14.5 3.5v11a3.75 3.75 0 1 1-3.75-3.75"/><path d="M14.5 3.5c.4 2.7 2.3 4.6 5 4.9"/></svg>',
     yt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.3v5.4l4.6-2.7z" fill="currentColor" stroke="none"/></svg>',
@@ -2490,7 +2536,7 @@ window.svPlayer = (function () {
   function ckNeu(d) {
     if (!d || !Array.isArray(d.eintraege)) return false;
     const erst = !CK.d;
-    CK.basis = Object.assign({}, d, { ohneTermin: d.ohneTermin || [], darf: !!d.darf, eintraege: d.eintraege.slice().sort(ckNachZeit) });
+    CK.basis = Object.assign({}, d, { ohneTermin: d.ohneTermin || [], geloescht: d.geloescht || [], darf: !!d.darf, eintraege: d.eintraege.slice().sort(ckNachZeit) });
     ckAnwenden();
     if (erst) { const h = ckHeute(); CK.monat = h.slice(0, 7); CK.woche = ckMontag(h); CK.hWoche = ckMontag(h); CK.hAb = h; }
     CK.geholt = Date.now();
@@ -2502,6 +2548,8 @@ window.svPlayer = (function () {
   const CK_OFFEN = [];   // { id, wann (null: zurück zu „Noch ohne Termin“), ids, lauf }
   function ckAnwenden() { CK.d = CK_OFFEN.reduce(ckWirkung, CK.basis); }
   function ckWirkung(d, o) {
+    if (o.art === 'loeschen') return ckWirkungWeg(d, o);
+    if (o.art === 'wieder') return ckWirkungWieder(d, o);
     const id = ckJetzt(o.id), e = d.eintraege.concat(d.ohneTermin).find(x => x.id === id); if (!e) return d;
     const mit = ckWandern(e, d); let eintraege = d.eintraege.filter(x => x.id !== id), ohneTermin = d.ohneTermin.filter(x => x.id !== id);
     if (o.wann) {
@@ -2517,6 +2565,23 @@ window.svPlayer = (function () {
         e.status === 'entwurf' ? {} : { basis: e.wann, herausgenommen: true, status: 'entwurf' })].concat(ohneTermin);
     }
     return Object.assign({}, d, { eintraege, ohneTermin });
+  }
+  // Gelöscht (Ole 17.12.2026): das Video ist sofort weg und steht oben in „Zuletzt gelöscht“, bis der Server den echten Eintrag schickt
+  function ckWirkungWeg(d, o) {
+    const id = ckJetzt(o.id), e = d.eintraege.concat(d.ohneTermin).find(x => x.id === id); if (!e) return d;
+    const mit = ckWandern(e, d), vorher = e.herausgenommen ? 'herausgenommen' : e.status === 'entwurf' ? (e.wann ? 'entwurf' : 'ohne') : 'geplant';
+    const g = { schluessel: 'wartet:' + id, id, titel: e.titel, bild: e.bild || null, wann: e.wann || e.basis || null, vorher, am: o.am, von: '', wartet: true,
+      platzhalter: !!e.platzhalter, svStatus: e.svStatus, art: e.status === 'entwurf' && !e.herausgenommen ? 'entwurf' : 'video' };
+    return Object.assign({}, d, { eintraege: d.eintraege.filter(x => !mit.has(x.id)), ohneTermin: d.ohneTermin.filter(x => x.id !== id), geloescht: [g].concat(d.geloescht || []) });
+  }
+  // Wiederhergestellt: aus der Liste raus und unter „Noch ohne Termin“ (Rückgängig: auf den alten Termin, wenn er noch kommt)
+  function ckWirkungWieder(d, o) {
+    const g = (d.geloescht || []).find(x => x.schluessel === o.schluessel); if (!g) return d;
+    const geloescht = d.geloescht.filter(x => x !== g), termin = o.zurueck && g.wann && ['geplant', 'entwurf'].includes(g.vorher) && g.wann > ckBerlin();
+    const e = { id: g.id, titel: g.titel, bild: g.bild, wann: termin ? g.wann : null, datum: termin ? g.wann.slice(0, 10) : null, zeit: termin ? g.wann.slice(11, 16) : null,
+      status: g.vorher === 'geplant' && termin ? 'geplant' : 'entwurf', herausgenommen: g.art !== 'entwurf' && !termin, basis: termin ? null : g.wann, ohneTermin: !termin,
+      verschiebbar: false, netze: g.netze || [], kette: [], unsicher: [], platzhalter: !!g.platzhalter, svStatus: g.svStatus, link: g.link || null, nr: g.nr, linkTitel: g.linkTitel || '', wartet: true };
+    return Object.assign({}, d, termin ? { eintraege: d.eintraege.concat([e]).sort(ckNachZeit), geloescht } : { ohneTermin: [e].concat(d.ohneTermin), geloescht });
   }
   // Schon beim Start mitladen (Ole 14.12.2026: „schneller, wie beim Handy“), nicht erst nach projekt.json
   let ckVorab = null;
@@ -2555,7 +2620,7 @@ window.svPlayer = (function () {
   // ---------- Ansicht: Kopf (Monat, Woche, Liste), Raster, Liste, Noch ohne Termin
   function ckHtml() {
     if (handyBreite.matches) return ckHandyHtml();
-    return `<section class="kal ck">${ckKopf()}${ckRaster()}</section>${ckOhne()}${ckInfo()}`;
+    return `<section class="kal ck">${ckKopf()}${ckRaster()}</section>${ckOhne()}${ckWeg(false)}${ckInfo()}`;
   }
   function ckSkelett() {
     const h = ckBerlin().slice(0, 10), mon = h.slice(0, 7), y = +mon.slice(0, 4), m = +mon.slice(5, 7), letzter = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
@@ -2661,6 +2726,28 @@ window.svPlayer = (function () {
     return `<section class="kal ck ck-ohne"><div class="ck-kopf"><div class="ck-nav"><h2>Noch ohne Termin</h2><span class="zahl">${l.length === 1 ? '1 Video' : l.length + ' Videos'}</span></div>${l.some(e => e.verschiebbar) ? '<p class="ck-tipp">Auf einen Tag ziehen oder antippen, um einen Termin zu wählen</p>' : ''}</div><div class="ck-ohne-liste">${l.map(e => ckKarte(e, true)).join('')}</div></section>`;
   }
 
+  // ---------- Zuletzt gelöscht (Ole 17.12.2026): eingeklappt unter „Noch ohne Termin“, aufgeklappt die letzten 10 und „Alle zeigen“
+  const CK_WEG_ERST = 10;
+  function ckVor(iso) {
+    const t = Date.parse(iso || ''); if (!Number.isFinite(t)) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'gerade eben'; if (m < 60) return 'vor ' + m + ' Min.'; if (m < 24 * 60) return 'vor ' + Math.round(m / 60) + ' Std.';
+    const tage = Math.round(m / 1440); return tage === 1 ? 'gestern' : tage < 7 ? 'vor ' + tage + ' Tagen' : 'am ' + ckKurz(new Date(t).toISOString().slice(0, 10));
+  }
+  function ckWegZeile(g) {
+    const bild = g.bild ? `<img src="${esc(ckBild(g.bild))}" alt="" loading="lazy" decoding="async" draggable="false">` : g.platzhalter || g.art === 'entwurf' ? ckZeichen(g) : '';
+    const war = g.wann && g.vorher !== 'ohne' && g.vorher !== 'herausgenommen' ? 'War geplant für ' + ckhTag(g.wann.slice(0, 10)) + ' ' + ckhMon(g.wann) + ', ' + g.wann.slice(11, 16) : 'War noch ohne Termin';
+    const wer = g.wartet ? 'Wird gelöscht …' : 'Gelöscht' + (g.von ? ' von ' + g.von : '') + (g.am ? '\u00a0· ' + ckVor(g.am) : '');
+    return `<div class="ck-weg-zeile${g.wartet ? ' wartet' : ''}"><span class="ck-weg-bild" aria-hidden="true">${bild}</span><span class="ck-weg-text"><b>${esc(g.titel)}</b><span>${esc(war)}</span><small>${esc(wer)}</small></span>${g.wartet ? '' : `<button type="button" class="pille klein" data-ck-wieder="${esc(g.schluessel)}" aria-label="${esc(g.titel)} wiederherstellen">Wiederherstellen</button>`}</div>`;
+  }
+  function ckWeg(handy) {
+    const l = (CK.d && CK.d.geloescht) || []; if (!l.length) return '';
+    const tage = (CK.d && CK.d.geloeschtTage) || 30, zeigen = CK.wegAlle ? l : l.slice(0, CK_WEG_ERST);
+    const kopf = `<button type="button" class="ck-weg-kopf" data-ck-weg-auf aria-expanded="${CK.wegOffen}">${handy ? '' : CK_I.muell.replace('<svg', '<svg style="width:18px;height:18px;margin:0;color:var(--muted);transform:none"')}<h2>Zuletzt gelöscht</h2><span class="zahl">${l.length === 1 ? '1 Video' : l.length + ' Videos'}</span>${CK_I.runter}</button>`;
+    const inhalt = CK.wegOffen ? `<div class="ck-weg-liste">${zeigen.map(ckWegZeile).join('')}</div><div class="ck-weg-fuss"><p>Gelöschte Videos bleiben ${tage} Tage hier, danach sind sie endgültig weg.</p>${l.length > zeigen.length ? `<button type="button" class="pille klein" data-ck-weg-alle>Alle zeigen (${l.length})</button>` : ''}</div>` : '';
+    return `<section class="${handy ? 'ckh-weg' : 'kal ck ck-weg'}${CK.wegOffen ? ' offen' : ''}" aria-label="Zuletzt gelöscht">${kopf}${inhalt}</section>`;
+  }
+
   // ---------- Content Kalender am Handy (Ole 13.12.2026, Entwurf A): Wochenstreifen, darunter ab dem gewählten Tag jeder Tag mit Video
   // als Karte, freie Tage als dünne Linie (ab drei am Stück zusammengefasst), unten „Noch ohne Termin“
   const CKH_WT = ['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'];
@@ -2721,7 +2808,7 @@ window.svPlayer = (function () {
     const ende = karten ? '<p class="ckh-ende">Danach ist noch nichts geplant.</p>' : '<p class="ckh-ende">Ab hier ist noch nichts geplant. Sobald wir die nächsten Videos einplanen, stehen sie hier.</p>';
     const o = K.ohneTermin || [];
     const ohne = o.length ? `<button type="button" class="ckh-ohne gross" data-ckh-ohne><span class="ckh-stapel" aria-hidden="true">${o.slice(0, 3).map(e => `<span>${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" draggable="false">` : ckZeichen(e)}</span>`).join('')}</span><span style="flex:1;min-width:0"><b><span class="n">${o.length === 1 ? '1 Video' : o.length + ' Videos'}</span> noch ohne Termin</b><small>Antippen zum Einplanen</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted)"><path d="m18 15-6-6-6 6"/></svg></button>` : '';
-    return `<section class="ckh" aria-label="Content Kalender">${kopf}<div class="ckh-woche">${streifen}</div><div class="ckh-liste">${liste}${ende}</div>${ohne}${ckInfo()}</section>`;   // Info unter „noch ohne Termin“ (Ole 14.12.2026)
+    return `<section class="ckh" aria-label="Content Kalender">${kopf}<div class="ckh-woche">${streifen}</div><div class="ckh-liste">${liste}${ende}</div>${ohne}${ckWeg(true)}${ckInfo()}</section>`;   // Info unter „noch ohne Termin“ (Ole 14.12.2026)
   }
   // „Noch ohne Termin“ steht seit 14.12.2026 als Block am Ende der Liste, immer groß (Ole: nicht mehr sticky, „kommt erst unten“).
   $('raster').addEventListener('click', ev => {
@@ -2733,6 +2820,14 @@ window.svPlayer = (function () {
     else if (b.hasAttribute('data-ckh-ohne')) { ckhOhneBlatt(); return; }
     ckZeichnen();
   });
+  // Zuletzt gelöscht: auf und zu, alle zeigen, wiederherstellen (immer unter „Noch ohne Termin“)
+  $('raster').addEventListener('click', ev => {
+    const b = ev.target.closest('.ck-weg [data-ck-weg-auf], .ckh-weg [data-ck-weg-auf], [data-ck-weg-alle], [data-ck-wieder]'); if (!b) return;
+    ev.stopPropagation();
+    if (b.hasAttribute('data-ck-weg-auf')) { CK.wegOffen = !CK.wegOffen; if (!CK.wegOffen) CK.wegAlle = false; ckZeichnen(); return; }
+    if (b.hasAttribute('data-ck-weg-alle')) { CK.wegAlle = true; ckZeichnen(); return; }
+    if (b.dataset.ckWieder) ckWiederKlick(b.dataset.ckWieder);
+  }, true);
   // „Noch ohne Termin“ als Blatt: antippen öffnet das Bearbeiten Blatt dieses Videos
   function ckhOhneBlatt() {
     const l = (CK.d && CK.d.ohneTermin) || []; if (!l.length) return;
@@ -2934,6 +3029,7 @@ window.svPlayer = (function () {
       if (w && !w.disabled) { f.datum = w.dataset.ckWaehle; f.monat = f.datum.slice(0, 7); f.fehler = ''; ckFensterTeile(); return; }
       if (t.closest('[data-ck-los]')) { ckFensterVerschieben(f); return; }
       if (t.closest('[data-ck-raus]')) { ckRausFrage(f.id); return; }
+      if (t.closest('[data-ck-loeschen]')) { ckFensterLoeschen(f); return; }
       const k = t.closest('[data-ck-kopieren]');
       if (k) { const x = ckEintrag(f.id) || e; try { await navigator.clipboard.writeText(String(x.caption || '')); } catch { return; }
         const s = k.querySelector('span'); s.textContent = 'Kopiert'; k.classList.add('ok'); clearTimeout(k.uhr); k.uhr = setTimeout(() => { s.textContent = 'Kopieren'; k.classList.remove('ok'); }, 1800); }
@@ -3185,10 +3281,12 @@ window.svPlayer = (function () {
     const knopfH = geaendert ? (f.datum === e.datum ? 'Auf ' + f.zeit + ' Uhr ändern' : (alt ? 'Auf ' : 'Für ') + ckKurz(f.datum) + (alt ? ' verschieben' : ' einplanen')) : (alt ? 'Tag wählen' : 'Tag wählen');
     const links = online ? (e.netze || []).filter(n => n.url).map(n => `<a class="pille klein" href="${esc(n.url)}" target="_blank" rel="noopener">Auf ${esc({ instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', threads: 'Threads' }[n.netz] || n.netz)} ansehen ${icon('external', 14)}</a>`).join('') : '';
     const rausKnopf = kann && alt ? `<button type="button" class="ck-raus" data-ck-raus>${CK_I.raus}Aus dem Kalender nehmen</button>` : '';
+    // Löschen (Ole 17.12.2026): alles, was sich verschieben lässt, auch ohne Termin. Was online ist oder gleich rausgeht, nie
+    const wegKnopf = kann ? `<button type="button" class="ck-raus ck-loeschen" data-ck-loeschen${f.laeuft ? ' disabled' : ''}>${CK_I.muell}Löschen</button>` : '';
     setzen('rest', hw.map(([ic, b, r]) => `<div class="ck-hinweis">${ic}<span><b>${esc(b)}</b> ${esc(r)}</span></div>`).join('')
       + (fehler ? `<div class="ck-fehler" role="alert">${esc(fehler)}</div>` : '')
-      + (kann ? `<div class="ck-knoepfe">${f.handy ? '' : rausKnopf}<button type="button" class="ab" data-ck-zu>Abbrechen</button><button type="button" class="los" data-ck-los${!geaendert || zuFrueh || platz || f.laeuft ? ' disabled' : ''}>${esc(f.handy ? knopfH : knopf)}</button></div>` : '')
-      + (f.handy ? rausKnopf : '')
+      + (kann ? `<div class="ck-knoepfe">${f.handy ? '' : `<span class="ck-links-k">${rausKnopf}${wegKnopf}</span>`}<button type="button" class="ab" data-ck-zu>Abbrechen</button><button type="button" class="los" data-ck-los${!geaendert || zuFrueh || platz || f.laeuft ? ' disabled' : ''}>${esc(f.handy ? knopfH : knopf)}</button></div>` : '')
+      + (f.handy && kann ? `<div class="ck-handy-unten">${rausKnopf}${wegKnopf}</div>` : '')
       + (links ? `<div class="ck-links">${links}</div>` : '')
       + (laeuft ? '<div class="ck-ok"><span><b>Dieses Video geht gerade raus.</b> In ein paar Minuten ist es online.</span></div>' : ''));
   }
@@ -3276,11 +3374,13 @@ window.svPlayer = (function () {
   // der Server prüft es selbst und setzt ein Cookie für /kalender/. Ohne Passwort ändert sich nichts
   const CK_OHNE_PW = { ok: false, fehler: 'Ohne Passwort bleibt alles, wie es war.' };
   // Ladebalken, solange noch etwas gespeichert wird, danach die Meldung, beides oben (Ole 15.12.2026: unten ist das Dock)
-  function ckMelden(text, haken) {
+  // knopf { text, tun }: Gelöscht · Rückgängig (Ole 17.12.2026), bleibt 8 Sekunden stehen, auch während im Hintergrund gespeichert wird
+  function ckMelden(text, haken, knopf) {
     const el = $('ck-meldung'), laedt = CK_OFFEN.length > 0;
-    el.innerHTML = (haken ? CK_I.haken : '') + `<span>${esc(text)}</span><i></i>`;
-    el.classList.toggle('laedt', laedt); el.classList.add('an');
-    clearTimeout(ckMelden.u); ckMelden.u = setTimeout(() => { if (CK_OFFEN.length) ckMelden('Wird gespeichert …'); else el.classList.remove('an'); }, laedt && !haken ? 60e3 : 2600);
+    el.innerHTML = (haken ? CK_I.haken : '') + `<span>${esc(text)}</span>${knopf ? `<button type="button">${esc(knopf.text)}</button>` : ''}<i></i>`;
+    el.classList.toggle('laedt', laedt); el.classList.toggle('mit-knopf', !!knopf); el.classList.add('an');
+    if (knopf) el.querySelector('button').addEventListener('click', ev => { ev.stopPropagation(); clearTimeout(ckMelden.u); el.classList.remove('an', 'mit-knopf'); knopf.tun(); }, { once: true });
+    clearTimeout(ckMelden.u); ckMelden.u = setTimeout(() => { el.classList.remove('mit-knopf'); if (CK_OFFEN.length) ckMelden('Wird gespeichert …'); else el.classList.remove('an'); }, knopf ? 8000 : laedt && !haken ? 60e3 : 2600);
   }
   const ckDarf = async () => { const K = CK.d || {}; return !(K.link && !K.darf) || !!(await ckPasswort()); };
   const ckDarfSetzen = an => { [CK.d, CK.basis].forEach(x => { if (x) x.darf = an; }); };
@@ -3305,6 +3405,61 @@ window.svPlayer = (function () {
     })();
   }
   const ckFertig = o => { const i = CK_OFFEN.indexOf(o); if (i >= 0) CK_OFFEN.splice(i, 1); };
+  // Löschen (Ole 17.12.2026): ohne Rückfrage, sofort weg, oben „Gelöscht“ mit Rückgängig. Gespeichert wird im Hintergrund wie beim Verschieben
+  async function ckFensterLoeschen(f) {
+    if (f.laeuft || CKF !== f || !ckEintrag(f.id)) return;
+    f.laeuft = true; f.fehler = ''; ckFensterTeile();
+    const darf = await ckDarf(); f.laeuft = false;
+    if (!darf) { f.fehler = CK_OHNE_PW.fehler; if (CKF === f) ckFensterTeile(); return; }
+    f.d.close();
+    ckLoeschen(f.id);
+  }
+  function ckLoeschen(id) {
+    const e = ckEintrag(id); if (!e) return;
+    const titel = e.titel, o = { art: 'loeschen', id, ids: ckWandern(e), am: new Date().toISOString() }, beruehrt = x => [...x.ids].some(i => [...o.ids].some(j => ckJetzt(i) === ckJetzt(j)));
+    const vorher = CK_OFFEN.filter(beruehrt).map(x => x.lauf), rueck = { schluessel: null, gewollt: false };
+    CK_OFFEN.push(o); ckAnwenden(); ckZeichnenBald();
+    const knopf = { text: 'Rückgängig', tun: () => { rueck.gewollt = true; ckRueckgaengig(o, rueck, titel); } };
+    ckMelden('„' + titel + '“ gelöscht', false, knopf);
+    o.lauf = (async () => {
+      await Promise.all(vorher);
+      const r = await ckSenden('api/kalender/loeschen', { id }, false, o);
+      if (r && r.ok) { rueck.schluessel = r.schluessel; return; }
+      ckFertig(o); ckAnwenden();
+      await ckHolen(); ckZeichnenBald();   // zeigt, was wirklich gilt, auch wenn nur die Antwort verloren ging
+      if (!r && !ckEintrag(id) && ((CK.d && CK.d.geloescht) || []).some(g => g.titel === titel)) { rueck.schluessel = (CK.d.geloescht.find(g => g.titel === titel) || {}).schluessel; return; }
+      rueck.fehler = true;
+      if (CK_OFFEN.length) ckMelden('Wird gespeichert …'); else $('ck-meldung').classList.remove('an');
+      ckFehlerZeigen(titel, (r && r.fehler) || 'Das Löschen hat gerade nicht geklappt. Versuch es gleich noch einmal.');
+    })();
+  }
+  // Rückgängig: erst fertig löschen lassen, dann auf den alten Termin zurück (geht der nicht mehr, unter „Noch ohne Termin“)
+  async function ckRueckgaengig(o, rueck, titel) {
+    ckMelden('Wird zurückgeholt …');
+    await o.lauf;
+    if (rueck.fehler) return;
+    if (!rueck.schluessel) { ckMelden('Das ging gerade nicht. Du findest das Video unter „Zuletzt gelöscht“.'); return; }
+    ckWiederherstellen(rueck.schluessel, true, titel);
+  }
+  function ckWiederKlick(schluessel) {
+    const g = ((CK.d && CK.d.geloescht) || []).find(x => x.schluessel === schluessel); if (!g || g.wartet) return;
+    ckDarf().then(ok => { if (ok) ckWiederherstellen(schluessel, false, g.titel); });
+  }
+  function ckWiederherstellen(schluessel, zurueck, titel) {
+    if (CK_OFFEN.some(x => x.art === 'wieder' && x.schluessel === schluessel)) return;
+    const o = { art: 'wieder', schluessel, zurueck, ids: new Set() };
+    CK_OFFEN.push(o); ckAnwenden(); ckZeichnenBald();
+    ckMelden('Wird wiederhergestellt …');
+    o.lauf = (async () => {
+      const r = await ckSenden('api/kalender/wiederherstellen', { schluessel, zurueck }, false, o);
+      if (r && r.ok) { ckMelden([r.text, r.hinweis].filter(Boolean).join(' '), true); return; }
+      ckFertig(o); ckAnwenden();
+      await ckHolen(); ckZeichnenBald();
+      if (!r && !((CK.d && CK.d.geloescht) || []).some(g => g.schluessel === schluessel)) { ckMelden('Wiederhergestellt.', true); return; }
+      if (CK_OFFEN.length) ckMelden('Wird gespeichert …'); else $('ck-meldung').classList.remove('an');
+      ckFehlerZeigen(titel || 'Video', (r && r.fehler) || 'Das Wiederherstellen hat gerade nicht geklappt. Versuch es gleich noch einmal.');
+    })();
+  }
   function ckFehlerZeigen(titel, text) {
     if (CKZ) { setTimeout(() => ckFehlerZeigen(titel, text), 200); return; }
     const d = ckDialog('ck-frage', `<button type="button" class="rund zu" data-ck-zu aria-label="Schließen" title="Schließen">${icon('x-mark')}</button><h3>Nicht gespeichert</h3><p>${esc(titel)}</p>
@@ -3327,7 +3482,7 @@ window.svPlayer = (function () {
       }
       d = await r.json().catch(() => null);
       if (d && r.ok && d.ok) {
-        if (d.eintrag && d.eintrag.id && d.eintrag.id !== gesendet) CK_IDS[gesendet] = d.eintrag.id;
+        if (gesendet && d.eintrag && d.eintrag.id && d.eintrag.id !== gesendet) CK_IDS[gesendet] = d.eintrag.id;
         if (offen) ckFertig(offen);
         CK.aend++; ckNeu(d); ckZeichnenBald();
       }

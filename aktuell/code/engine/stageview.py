@@ -3311,11 +3311,14 @@ def ist_recycled(q):
 # Entwurf mit dem Label „Noch ohne Termin“ (STAGECRAFT_STAGEBOARD, kalender.mjs herausnehmen). Er ist kein Plan: kein Posting Datum, nicht
 # offen. Er zählt aber weiter als Post des Videos, sonst hielte der Abgleich ein schon gelaufenes Test Reel mit derselben Datei für den
 # echten Post und setzte das Video auf Online.
+# Seit 17.12.2026 genauso: im Content Kalender gelöscht (Label „Gelöscht“, 30 Tage, dann löscht der Kalender Server den Post selbst).
 OHNE_TERMIN_LABEL = "noch ohne termin"
+GELOESCHT_LABEL = "gelöscht"
 
 
 def ist_herausgenommen(q):
-    return bool(q.get("draft")) and any(str((t or {}).get("name") or "").strip().lower() == OHNE_TERMIN_LABEL for t in (q.get("brandTags") or []))
+    namen = {unicodedata.normalize("NFC", str((t or {}).get("name") or "")).strip().lower() for t in (q.get("brandTags") or [])}
+    return bool(q.get("draft")) and bool(namen & {OHNE_TERMIN_LABEL, GELOESCHT_LABEL})
 
 
 def metricool_posts(marke, von, bis):
