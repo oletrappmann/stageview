@@ -355,6 +355,73 @@ window.svPlayer = (function () {
   .ck-fehler { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; color: #EDB595; background: rgba(227,162,124,.12); }
   .ck-fehler::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #E3A27C; flex: none; margin-top: 7px; }
   .ck-grund { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.05); color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+  /* YouTube Langvideo direkt vom Kanal (seit 18.12.2026, Ole: „genau diese Übersicht dann auch bei der Kundenübersicht-Kalender“): Bild im
+     Querformat über dem Text, Status als Zeile, eigenes Fenster nur zum Ansehen */
+  .ck-post.yt { flex-direction: column; gap: 6px; }
+  .ck-post.yt .ck-bild { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .ck-post.yt.ohne { background: rgba(255,255,255,.015); outline: 1.5px dashed rgba(243,242,238,.24); outline-offset: -1.5px; }
+  .ck-ohne-liste .ck-post.yt { flex-direction: row; }
+  .ck-ohne-liste .ck-post.yt .ck-bild { width: 150px; height: 84px; }
+  /* Mehrere Videos an einem Tag (Ole 18.12.2026: „wenn noch ein anderes Video eingeplant ist ... für alle Szenarien schön“): das Langvideo
+     steht dann als Zeile wie die anderen, im selben Bildfeld im Hochformat. Darin das ganze Thumbnail im Querformat auf einer
+     weichgezeichneten Fläche aus demselben Bild, nie zugeschnitten, nie Text unter dem Bild. Allein an einem Tag bleibt es groß im Querformat */
+  .ck-yt-rahmen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+  .ck-yt-rahmen > img { position: absolute; display: block; border-radius: 0; -webkit-user-drag: none; }
+  .ck-yt-rahmen > .ck-yt-hg { inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.4); filter: blur(7px) brightness(.6) saturate(1.15); }
+  .ck-yt-rahmen > .ck-yt-vg { left: 0; top: 50%; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: translateY(-50%); }
+  .ck-raster .ck-tag.mehr .ck-post.yt { flex-direction: row; gap: 8px; }
+  .ck-raster .ck-tag.mehr .ck-post.yt .ck-yt-st { display: none; }
+  /* Bei mehreren Videos etwas größer (Ole 18.12.2026: „das Longform-Video-Badge ein bisschen größer, wenn mehrere Videos an einem Tag sind“):
+     breiteres Bildfeld (wächst mit dem Platz, die Textspalte bleibt lesbar), gleiche Höhe wie die Karten daneben. Statuszeile dann aus, das Zeichen unten zeigt das Langvideo */
+  .ck-raster:not(.woche) .ck-tag.mehr .ck-post.yt .ck-bild { width: clamp(38px, 36%, 52px); }
+  .ck-raster.woche .ck-tag.mehr .ck-post.yt .ck-bild { width: clamp(52px, 40%, 68px); }
+  /* Zeichen für Langvideo (Ole 18.12.2026: „Indikatoren, dass es ein Langformat-Video ist, auch in der Kalenderansicht ... ganz kleines Icon“):
+     Querformat mit Play unten links auf dem Bild, bei mehreren Videos an einem Tag etwas größer an der Ecke */
+  .ck-lang { position: absolute; left: 5px; bottom: 5px; z-index: 1; display: grid; place-items: center; width: 22px; height: 16px; border-radius: 5px; color: #fff;
+    background: rgba(16,16,14,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 0 0 .5px rgba(255,255,255,.2); pointer-events: none; }
+  .ck-lang svg { display: block; width: 14px; height: 9px; }
+  .ck-tag.mehr .ck-lang { left: -4px; bottom: -4px; width: 26px; height: 19px; border-radius: 6px; background: #3D3D3A; box-shadow: 0 0 0 2px #232321; }
+  .ck-tag.mehr .ck-lang svg { width: 16px; height: 10px; }
+  @container app (max-width: 1080px) {
+    .ck-raster:not(.woche) .ck-tag.mehr .ck-post.yt .ck-bild { width: 100%; }
+    .ck-raster:not(.woche) .ck-tag.mehr .ck-lang { left: -3px; bottom: -3px; width: 22px; height: 16px; border-radius: 5px; }
+    .ck-raster:not(.woche) .ck-tag.mehr .ck-lang svg { width: 14px; height: 9px; }
+  }
+  .ck-legende .ck-lang-l { display: inline-grid; place-items: center; width: 20px; height: 14px; border-radius: 4px; color: var(--text); background: rgba(255,255,255,.12); }
+  .ck-legende .ck-lang-l svg { width: 12px; height: 8px; }
+  /* Test Reels (Ole 18.12.2026: „dass Kunden auch Try Reels sehen können ... so leicht ein anderes Layout geben im Kundenkalender“), nur
+     mit dem Schalter im Kunden Board: warmes Glas mit feinem goldenen Rand, die goldene Flasche (.ck-tr) unten links am Bild, „Test Reel“ in
+     Gold unter dem Titel (bei mehreren Videos an einem Tag nur die Flasche). Nur ansehen, sie wandern mit ihrem Video */
+  .ck-post.tr.plan { background: linear-gradient(180deg, rgba(228,199,154,.13), rgba(228,199,154,.045));
+    box-shadow: inset 0 0 0 1px rgba(228,199,154,.32), 0 10px 22px -14px rgba(0,0,0,.9); }
+  .ck-post.tr.online, .ck-post.tr.laeuft { background: rgba(228,199,154,.045); box-shadow: inset 0 0 0 .5px rgba(228,199,154,.22); }
+  @media (hover: hover) { .ck-post.tr:hover { background: linear-gradient(180deg, rgba(228,199,154,.18), rgba(228,199,154,.07)); } }
+  .ck-trl { font-size: 11px; font-weight: 650; line-height: 1.25; color: #E4C79A; }
+  .ck-raster:not(.woche) .ck-tag.mehr .ck-trl { display: none; }
+  .ckh-karte.tr.plan { background: linear-gradient(180deg, rgba(228,199,154,.13), rgba(228,199,154,.045)); box-shadow: inset 0 0 0 1px rgba(228,199,154,.32); }
+  .ckh-karte.tr.online { background: rgba(228,199,154,.045); box-shadow: inset 0 0 0 .5px rgba(228,199,154,.22); }
+  .ckh-bild .ck-tr { left: 4px; bottom: 4px; box-shadow: 0 0 0 2px rgba(20,20,18,.55); }
+  .ck-legende .ck-tr-l { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #3A2A12; background: #E4C79A; }
+  .ck-legende .ck-tr-l svg { width: 10px; height: 10px; }
+  .ckh-karte.yt .ckh-bild { width: 96px; height: 54px; }
+  .ck-yt-st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; line-height: 1.25; color: var(--muted); }
+  .ck-yt-st i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: none; }
+  dialog.ck-fenster.ck-yt-f { width: min(720px, calc(100vw - 24px)); }
+  .ck-yt-f .ck-yt-bild { position: relative; display: block; margin: 12px 12px 0; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #0E0E0D;
+    box-shadow: 0 0 0 .5px rgba(255,255,255,.14), 0 30px 60px -22px rgba(0,0,0,.9); }
+  .ck-yt-f .ck-yt-bild > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .ck-yt-f .ck-yt-leer { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(243,242,238,.4); --s: 40px; }
+  .ck-yt-sicht { position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+    color: #fff; background: rgba(22,22,20,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18); }
+  .ck-yt-sicht svg { width: 13px; height: 13px; }
+  .ck-yt-dauer { position: absolute; right: 12px; bottom: 12px; padding: 4px 7px; border-radius: 7px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0,0,0,.72); }
+  .ck-yt-f .ck-inhalt { padding: 18px 22px 22px; }
+  .ck-yt-f .ck-inhalt h2 { margin-right: 0; }
+  .ck-yt-wann { font-size: 15px; font-weight: 600; color: var(--text); }
+  .ck-yt-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ck-yt-knoepfe .pille svg { width: 15px; height: 15px; flex: none; }
+  .ck-yt-leer svg { width: 40px; height: 40px; }
+  .ck-sb.yt .ck-bild { flex: none; }
   /* Fenster zu einem Video (wie im Kundendashboard: links das Video, rechts Termin und Verschieben, darunter die Caption).
      So groß wie nötig, die Caption steht immer ganz da (Ole 13.12.2026), erst über die Fensterhöhe hinaus scrollt es */
   dialog.ck-fenster { width: min(1080px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -452,6 +519,9 @@ window.svPlayer = (function () {
   .ck-ava.ohne { display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #10130F; background: var(--akzent); }
   .ck-cap-wer b { display: block; font-size: 14.5px; font-weight: 650; }
   .ck-cap-wer small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); }
+  /* Plattform Icons statt Namen über Caption, Titel und Kommentar (Ole 18.12.2026), Namen im Tooltip */
+  .ck-tx-netze { display: inline-flex; gap: 5px; align-items: center; margin-right: 6px; vertical-align: -2px; color: var(--text); }
+  .ck-tx-netze svg { width: 13px; height: 13px; flex: none; }
   .ck-cap-meta { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
   .ck-cap-text { max-width: 680px; font-size: 14.5px; line-height: 1.6; color: #E6E5E0; }
   .ck-cap-text p { margin: 0 0 12px; color: inherit; font-size: inherit; white-space: pre-line; overflow-wrap: anywhere; }
@@ -469,6 +539,13 @@ window.svPlayer = (function () {
   .ck-cap-fehler:empty { display: none; }
   [data-ck-cap-zahl].zuviel { color: #EDB595; }
   .ck-cap-ok { max-width: 680px; margin-bottom: 14px; }
+  /* YouTube Titel (Ole 18.12.2026: „bei YouTube Shorts … nicht nur die Caption, auch Videotitel … den man auch bearbeiten kann“). Eigener Block
+     wie Caption und Kommentar. Nur YouTube: über der Caption (die dann „Beschreibung auf YouTube“ heißt), sonst darunter */
+  .ck-yt-rund { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #F3F2EE; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14); }
+  .ck-yt-rund svg { width: 18px; height: 18px; }
+  .ck-yt-titel { max-width: 680px; margin: 0; font-size: 16.5px; line-height: 1.4; font-weight: 650; color: #F3F2EE; overflow-wrap: anywhere; }
+  .ck-yt .ck-cap-feld { min-height: 0; font-weight: 600; }
+  [data-ck-yt-zahl].zuviel { color: #EDB595; }
   /* Angepinnter Kommentar (Ole 16.12.2026: „als gepinnter Kommentar, damit man das direkt im Kundenkalender sieht“): kleiner Pin auf dem
      Vorschaubild, in der kleinen Vorschau der Text, im Fenster ein eigener Block unter der Caption, sieht aus wie der Kommentar unter dem Reel */
   .ck-pin { position: absolute; left: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #1E1E1C;
@@ -491,7 +568,8 @@ window.svPlayer = (function () {
   .ck-kom .ck-cap-feld { min-height: 84px; }
   .ck-kom-satz { max-width: 680px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
   [data-ck-kom-zahl].zuviel { color: #EDB595; }
-  dialog.ck-handy .ck-kom.bearbeiten .ck-cap-meta { order: 0; flex: none; margin-left: auto; }
+  dialog.ck-handy .ck-kom.bearbeiten .ck-cap-meta, dialog.ck-handy .ck-yt.bearbeiten .ck-cap-meta { order: 0; flex: none; margin-left: auto; }
+  dialog.ck-handy .ck-yt.bearbeiten .ck-cap-meta > span { display: inline; }
   /* Wo der Post rausgeht, oben im Fenster (Ole 13.12.2026) */
   .ck-wo { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 2px 0 4px; font-size: 12.5px; font-weight: 600; color: rgba(243,242,238,.72); white-space: nowrap; }
   .ck-wo .ck-netze { color: inherit; gap: 5px; }
@@ -503,7 +581,7 @@ window.svPlayer = (function () {
   dialog.ck-handy .ck-cap-meta .pille { flex: 1; height: 40px; justify-content: center; gap: 7px; font-size: 14px; }
   dialog.ck-handy .ck-cap-meta .pille.ok { color: var(--akzent); }
   dialog.ck-handy .ck-cap-meta > span { display: none; }
-  dialog.ck-handy .ck-kom .ck-cap-wer { flex: 1; min-width: 0; }   /* Pin, Überschrift und Satz bleiben nebeneinander, der Knopf darunter */
+  dialog.ck-handy .ck-kom .ck-cap-wer, dialog.ck-handy .ck-yt .ck-cap-wer { flex: 1; min-width: 0; }   /* Pin, Überschrift und Satz bleiben nebeneinander, der Knopf darunter */
   dialog.ck-handy .ck-caption.bearbeiten .ck-cap-meta > span { display: inline; }
   dialog.ck-handy .ck-cap-feld { font-size: 16px; max-height: none; overflow: hidden; resize: none; }
   /* Handy Kopf (Ole 13.12.2026: „weniger Text, Icons reichen“): Status, daneben nur die Plattform Icons */
@@ -2442,7 +2520,7 @@ window.svPlayer = (function () {
   const ckHeute = () => (CK.d && CK.d.heute) || ckBerlin().slice(0, 10);
   // Höchstens drei Videos an einem Tag (Ole 13.12.2026). Der Server prüft es beim Verschieben noch einmal selbst
   const CK_MAX = 3;
-  const ckAmTag = (t, ohne) => CK.d ? CK.d.eintraege.filter(x => x.datum === t && !(ohne && ohne.has(x.id))).length : 0;
+  const ckAmTag = (t, ohne) => CK.d ? CK.d.eintraege.filter(x => x.datum === t && x.art !== 'youtube' && x.art !== 'testreel' && !(ohne && ohne.has(x.id))).length : 0;
   function ckWandern(e, d = CK.d) {   // was beim Verschieben mitgeht und deshalb nicht mitzählt: das Video und seine Wiederholungen
     const s = new Set([e.id]);
     if (e.herausgenommen) return s;   // seine Wiederholungen stehen gerade auch nicht im Kalender
@@ -2521,15 +2599,77 @@ window.svPlayer = (function () {
     haken: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     muell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.5h5v2"/><path d="M6 6.5l1 13a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
     runter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
-    ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></svg>',
-    tt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14.5 3.5v11a3.75 3.75 0 1 1-3.75-3.75"/><path d="M14.5 3.5c.4 2.7 2.3 4.6 5 4.9"/></svg>',
-    yt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.3v5.4l4.6-2.7z" fill="currentColor" stroke="none"/></svg>',
+    // Plattform Icons: die echten Marken Formen (Simple Icons 16.41, CC0), nicht nachgebaut (Ole 18.12.2026: „das originale Icon“).
+    // yts = YouTube Shorts, yt = YouTube (Langvideo)
+    ig: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>',
+    tt: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+    yt: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+    yts: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m18.931 9.99-1.441-.601 1.717-.913a4.48 4.48 0 0 0 1.874-6.078 4.506 4.506 0 0 0-6.09-1.874L4.792 5.929a4.504 4.504 0 0 0-2.402 4.193 4.521 4.521 0 0 0 2.666 3.904c.036.012 1.442.6 1.442.6l-1.706.901a4.51 4.51 0 0 0-2.369 3.967A4.528 4.528 0 0 0 6.93 24c.725 0 1.437-.174 2.08-.508l10.21-5.406a4.494 4.494 0 0 0 2.39-4.192 4.525 4.525 0 0 0-2.678-3.904ZM9.597 15.19V8.824l6.007 3.184z"/></svg>',
   };
+  const ckYtI = e => e && e.youtube && e.youtube.art === 'video' ? CK_I.yt : CK_I.yts;   // Shorts Logo, nur beim Langvideo YouTube
   const ckNetze = e => { const n = x => (e.netze || []).some(y => y.netz === x);
-    const s = (n('instagram') ? CK_I.ig : '') + (n('tiktok') ? CK_I.tt : '') + (n('youtube') ? CK_I.yt : ''); return s ? `<span class="ck-netze">${s}</span>` : ''; };
+    const s = (n('instagram') ? CK_I.ig : '') + (n('tiktok') ? CK_I.tt : '') + (n('youtube') ? ckYtI(e) : ''); return s ? `<span class="ck-netze">${s}</span>` : ''; };
+  // Icons über Caption, Titel und Kommentar statt der Namen (Ole 18.12.2026: „anstatt den Namen der Plattform die Icons der Plattform“).
+  // Die Caption zeigt nur die Plattformen, für die genau dieser Text gilt (captionNetze vom Server), Namen stehen im Tooltip
+  const CK_NETZ_REIHE = ['instagram', 'tiktok', 'youtube'];
+  function ckTxNetze(e, netze) {
+    const l = CK_NETZ_REIHE.filter(n => (netze || []).includes(n)); if (!l.length) return '';
+    const name = n => n === 'youtube' ? (e && e.youtube && e.youtube.art === 'video' ? 'YouTube' : 'YouTube Shorts') : n === 'instagram' ? 'Instagram' : 'TikTok';
+    const ic = n => n === 'instagram' ? CK_I.ig : n === 'tiktok' ? CK_I.tt : ckYtI(e), t = esc(l.map(name).join(', '));
+    return `<span class="ck-tx-netze" role="img" aria-label="${t}" title="${t}">${l.map(ic).join('')}</span>`;
+  }
+  const ckCapNetze = e => e.captionNetze || (e.netze || []).map(n => n.netz);
   const ckPin = e => e.kommentar ? `<span class="ck-pin" title="Mit angepinntem Kommentar">${CK_I.pin}</span>` : '';
   const ckAria = e => { const o = e.status === 'online', w = e.status === 'entwurf';
     return e.titel + ', ' + (e.datum ? ckLang(e.datum) + ' um ' + e.zeit : 'noch ohne Termin') + (o ? ', online' : w ? ', Entwurf, ' + ckSv(e).t : ', geplant') + (e.kommentar ? ', mit angepinntem Kommentar' : ''); };
+
+  // YouTube Langvideos direkt vom Kanal des Kunden (seit 18.12.2026, Ole: „genau diese Übersicht dann auch bei der Kundenübersicht-Kalender“):
+  // Einträge mit art 'youtube' (Server kalender.mjs, aus dem verbundenen Kanal). Nur ansehen: nie ziehbar, Termin und Sichtbarkeit in YouTube Studio
+  const ckIstYt = e => !!e && e.art === 'youtube';
+  // Zeichen für Langvideo: Querformat mit Play (Ole 18.12.2026), auf dem Bild jeder Langvideo Karte und in der Legende
+  const CK_LANG_SVG = '<svg viewBox="0 0 16 10" fill="none" aria-hidden="true"><rect x=".75" y=".75" width="14.5" height="8.5" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6.7 3.1v3.8L9.9 5z" fill="currentColor"/></svg>';
+  const CK_LANG = `<span class="ck-lang" aria-hidden="true">${CK_LANG_SVG}</span>`;
+  // Test Reels nur mit dem Schalter im Kunden Board (Server kalender.mjs, art 'testreel', seit 18.12.2026), sonst kommen sie hier nie an
+  const ckIstTr = e => !!e && e.art === 'testreel';
+  const ckTrZeichen = () => `<span class="ck-tr" aria-hidden="true">${CK_I.flasche}</span>`;
+  function ckYtSt(e) {
+    const s = (e.yt && e.yt.sichtbar) || '';
+    if (e.status === 'online') return { t: 'Online', c: 'var(--akzent)' };
+    if (e.status === 'geplant') return { t: e.yt && e.yt.premiere ? 'Premiere auf YouTube geplant' : 'Geplant auf YouTube', c: '#E5534B' };
+    if (s === 'ungelistet') return { t: 'Nicht gelistet auf YouTube', c: '#8FA6BF' };
+    return { t: 'Privat auf YouTube, noch ohne Termin', c: 'rgba(243,242,238,.45)' };
+  }
+  const ckYtStHtml = e => { const st = ckYtSt(e); return `<span class="ck-yt-st" style="--c:${st.c}"><i></i>${esc(st.t)}</span>`; };
+  const ckYtDauer = s => { s = Math.round(s || 0); if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+  const CK_UHR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  const CK_SCHLOSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+  function ckYtFensterHtml(e) {
+    const y = e.yt || {}, url = y.url || '', studio = y.id ? `https://studio.youtube.com/video/${y.id}/edit` : '', online = e.status === 'online';
+    const pfad = ckSvPfad(e);   // dasselbe Video in StageView (Server findet es über die Länge oder gemerkt, seit 18.12.2026)
+    // Eingeplant heißt „Geplant“, auch wenn es bis zum Termin privat ist (Ole 18.12.2026), Privat oder Nicht gelistet nur ohne Termin
+    const geplant = e.status === 'geplant';
+    const sicht = !online ? `<span class="ck-yt-sicht">${geplant ? CK_UHR : CK_SCHLOSS}${geplant ? (y.premiere ? 'Premiere geplant' : 'Geplant') : y.sichtbar === 'ungelistet' ? 'Nicht gelistet' : 'Privat'}</span>` : '';
+    const innen = `${e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" draggable="false">` : `<span class="ck-yt-leer">${CK_I.yt}</span>`}${url ? `<span class="ck-play"><span>${icon('play')}</span></span>` : ''}${sicht}${e.dauer ? `<span class="ck-yt-dauer">${esc(ckYtDauer(e.dauer))}</span>` : ''}`;
+    const wann = e.datum ? ckLang(e.datum) + ' um ' + esc(e.zeit || '') : 'Noch ohne Termin';
+    const text = online ? 'Dieses Langvideo ist auf deinem YouTube Kanal online.' : e.status === 'geplant'
+      ? 'Dieses Langvideo ist direkt auf deinem YouTube Kanal eingeplant und bis zum Termin privat. Termin und Sichtbarkeit änderst du in YouTube Studio.'
+      : 'Dieses Langvideo liegt schon auf deinem YouTube Kanal, hat aber noch keinen Termin. Einplanen geht in YouTube Studio.';
+    return `<button type="button" class="rund ck-f-zu" data-ck-zu aria-label="Schließen" title="Schließen">${icon('x-mark')}</button>
+      ${url ? `<a class="ck-yt-bild" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Auf YouTube ansehen">${innen}</a>` : `<div class="ck-yt-bild">${innen}</div>`}
+      <section class="ck-inhalt"><div class="ck-chips">${ckYtStHtml(e)}</div><h2>${esc(e.titel)}</h2><div class="ck-yt-wann">${wann}</div>
+        <div class="ck-yt-knoepfe">${url ? `<a class="pille klein" href="${esc(url)}" target="_blank" rel="noopener">${CK_I.yt}Auf YouTube ansehen</a>` : ''}${pfad ? `<a class="pille klein" href="${esc(pfad)}" data-ck-sv>${icon('play')}In StageView ansehen</a>` : ''}${studio ? `<a class="pille klein" href="${esc(studio)}" target="_blank" rel="noopener">In YouTube Studio ${icon('external', 14)}</a>` : ''}</div>
+        <div class="ck-grund">${text}</div></section>`;
+  }
+  function ckYtOeffnen(e) {
+    if (CKF) CKF.d.close();
+    const d = ckDialog('ck-fenster ck-yt-f', ckYtFensterHtml(e));
+    d.setAttribute('aria-label', e.titel);
+    d.addEventListener('click', ev => {
+      if (ev.target.closest('[data-ck-zu]')) { d.close(); return; }
+      const sv = ev.target.closest('a[data-ck-sv]'); if (sv) ckSvKlick(ev, sv, () => d.close());
+    });
+    d.focus({ preventScroll: true });
+  }
 
   // Daten: beim ersten Mal, dann alle 2 Minuten frisch (nie unter einem offenen Fenster oder beim Ziehen), sofort nach jeder Änderung
   const ckNachZeit = (a, b) => ((a.wann || '') < (b.wann || '') ? -1 : 1);
@@ -2694,16 +2834,22 @@ window.svPlayer = (function () {
     }
     const seg = `<div class="seg klein" role="group" aria-label="Kalender Ansicht"><span class="daumen" aria-hidden="true"></span>${[['monat', 'Monat'], ['woche', 'Woche']]
       .map(([k, t]) => `<button type="button" data-ck-ansicht="${k}" aria-pressed="${a === k}">${t}</button>`).join('')}</div>`;
-    const legende = `<div class="ck-legende"><span><i class="online"></i>online</span><span><i class="plan"></i>geplant, verschiebbar</span><span><i class="entwurf"></i>Entwurf aus StageView, noch nicht eingeplant</span></div>`;   // ohne „mit Test Reel“ (Ole 13.12.2026: „komplett streichen“)
+    const legende = `<div class="ck-legende"><span><i class="online"></i>online</span><span><i class="plan"></i>geplant, verschiebbar</span><span><i class="entwurf"></i>Entwurf aus StageView, noch nicht eingeplant</span>${(d.eintraege || []).concat(d.ohneTermin || []).some(ckIstYt) ? `<span><b class="ck-lang-l">${CK_LANG_SVG}</b>Langvideo auf YouTube</span>` : ''}${(d.eintraege || []).some(ckIstTr) ? `<span><b class="ck-tr-l">${CK_I.flasche}</b>Test Reel</span>` : ''}</div>`;   // ohne „mit Test Reel“ (Ole 13.12.2026: „komplett streichen“)
     return `<div class="ck-kopf"><div class="ck-nav">${nav}</div><div class="ck-rechts"><span class="ck-live"><button type="button" class="ck-chip live${live ? '' : ' alt'}" data-ck-live aria-expanded="${CK.live}"><i></i>${live ? 'Live' : 'Letzter Stand'}</button>${pop}</span>${seg}</div></div>
       <div class="ck-unter">${legende}</div>`;  // ohne Hinweis Satz (Ole 13.12.2026: „diesen Text auch weg“)
   }
   function ckKarte(e, mitLink) {
+    if (ckIstYt(e)) {
+      const online = e.status === 'online', ohne = !e.datum, src = e.bild ? esc(ckBild(e.bild)) : '';
+      const bild = (src ? `<span class="ck-yt-rahmen"><img class="ck-yt-hg" src="${src}" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false"><img class="ck-yt-vg" src="${src}" alt="" loading="lazy" decoding="async" draggable="false"></span>` : '') + CK_LANG;
+      return `<button type="button" class="ck-post yt ${online ? 'online' : ohne ? 'ohne' : 'plan'}${e.datum === ckHeute() && !online ? ' heute' : ''}" data-ck-id="${esc(e.id)}" data-ziehbar="false" aria-label="${esc(e.titel + ', YouTube Langvideo, ' + ckYtSt(e).t + (e.datum ? ', ' + ckLang(e.datum) + ' um ' + e.zeit : ''))}"><span class="ck-bild">${bild}</span><span class="ck-text">${e.zeit && e.datum ? `<span class="ck-zeit">${online ? '● ' : ''}${esc(e.zeit)}</span>` : ''}<span class="ck-titel">${esc(e.titel)}</span>${online ? '' : ckYtStHtml(e)}${ckNetze(e)}</span></button>`;
+    }
     const online = e.status === 'online', entwurf = e.status === 'entwurf', heute = ckHeute(), sv = ckSv(e);
-    const klasse = (online ? 'online' : entwurf ? 'entwurf' : 'plan') + (e.datum === heute && !online && !entwurf ? ' heute' : '') + (e.wartet ? ' wartet' : '');
+    const istTr = ckIstTr(e);
+    const klasse = (online ? 'online' : entwurf ? 'entwurf' : e.status === 'laeuft' ? 'plan laeuft' : 'plan') + (istTr ? ' tr' : '') + (e.datum === heute && !online && !entwurf ? ' heute' : '') + (e.wartet ? ' wartet' : '');
     const bild = e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" decoding="async" draggable="false">` : entwurf ? ckZeichen(e) : '';
-    const tr = '';   // Test Reels zeigt der Kalender nie (Ole 13.12.2026), sie wandern still mit
-    return `<button type="button" class="ck-post ${klasse}" data-ck-id="${esc(e.id)}" data-ziehbar="${e.verschiebbar ? 'true' : 'false'}" aria-label="${esc(ckAria(e))}"><span class="ck-bild">${bild}${tr}${ckPin(e)}</span><span class="ck-text">${e.zeit ? `<span class="ck-zeit">${online ? '● ' : ''}${esc(e.zeit)}</span>` : ''}<span class="ck-titel">${esc(e.titel)}</span>${entwurf ? `<span class="ck-sv"><span class="punkt" style="--c:${sv.c}"></span>${sv.t}</span>` : ''}${mitLink && e.linkTitel ? `<span class="ck-link">${esc(e.linkTitel)}</span>` : ''}${ckNetze(e)}</span></button>`;
+    const tr = istTr ? ckTrZeichen() : '';   // Test Reels nur mit Schalter im Kunden Board (Ole 18.12.2026), sonst nie (Ole 13.12.2026)
+    return `<button type="button" class="ck-post ${klasse}" data-ck-id="${esc(e.id)}" data-ziehbar="${e.verschiebbar ? 'true' : 'false'}" aria-label="${esc(ckAria(e))}"><span class="ck-bild">${bild}${tr}${ckPin(e)}</span><span class="ck-text">${e.zeit ? `<span class="ck-zeit">${online ? '● ' : ''}${esc(e.zeit)}</span>` : ''}<span class="ck-titel">${esc(e.titel)}</span>${istTr ? '<span class="ck-trl">Test Reel</span>' : ''}${entwurf ? `<span class="ck-sv"><span class="punkt" style="--c:${sv.c}"></span>${sv.t}</span>` : ''}${mitLink && e.linkTitel ? `<span class="ck-link">${esc(e.linkTitel)}</span>` : ''}${ckNetze(e)}</span></button>`;
   }
   function ckRaster() {
     const heute = ckHeute(), woche = CK.ansicht === 'woche', proTag = {};
@@ -2756,7 +2902,7 @@ window.svPlayer = (function () {
   const CKH_NETZ = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', threads: 'Threads' };
   // Drei Plattform Icons fürs Bearbeiten Fenster: online (Link zum Post da) grün, eingeplant normal, nicht dabei grau (Ole 14.12.2026)
   function ckPlattformen(e) {
-    const teile = [['instagram', CK_I.ig], ['tiktok', CK_I.tt], ['youtube', CK_I.yt]].map(([netz, ic]) => {
+    const teile = [['instagram', CK_I.ig], ['tiktok', CK_I.tt], ['youtube', ckYtI(e)]].map(([netz, ic]) => {
       const n = (e.netze || []).find(x => x.netz === netz), stand = n && n.url ? 'an' : n ? 'plan' : 'aus';
       const t = CKH_NETZ[netz] + (stand === 'an' ? ': online' : stand === 'plan' ? ': eingeplant, geht noch raus' : ': nicht dabei');
       return { t, h: `<span class="ck-pf ${stand}" title="${esc(t)}">${ic}</span>` };
@@ -2765,14 +2911,19 @@ window.svPlayer = (function () {
   }
   const CKH_PFEIL = '<svg class="ckh-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   function ckhKarte(e) {
+    if (ckIstYt(e)) {
+      const online = e.status === 'online', bild = e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" decoding="async" draggable="false">` : '', st = ckYtSt(e);
+      const zeit = e.zeit && e.datum ? `<span class="ckh-zeit">${esc(e.zeit)}${online ? ' · Online' : ' · Geplant'}</span>` : '';
+      return `<button type="button" class="ckh-karte yt ${online ? 'online' : e.datum ? 'plan' : 'entwurf'}" data-ck-id="${esc(e.id)}" aria-label="${esc(e.titel + ', YouTube Langvideo, ' + st.t)}"><span class="ckh-bild">${bild}${CK_LANG}</span><span class="ckh-text">${zeit}<span class="ckh-titel">${esc(e.titel)}</span>${online ? '<span class="ckh-unter">YouTube</span>' : `<span class="ckh-st" style="--c:${st.c}"><i></i>${esc(st.t)}</span>`}</span>${CKH_PFEIL}</button>`;
+    }
     const online = e.status === 'online', entwurf = e.status === 'entwurf', sv = ckSv(e);
     const bild = e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" loading="lazy" decoding="async" draggable="false">` : entwurf ? ckZeichen(e) : '';
-    const tr = '';   // Test Reels zeigt der Kalender nie (Ole 13.12.2026)
+    const istTr = ckIstTr(e), tr = istTr ? ckTrZeichen() : '';   // Test Reels nur mit Schalter im Kunden Board (Ole 18.12.2026)
     const zeit = e.zeit && e.datum ? `<span class="ckh-zeit">${esc(e.zeit)}${online ? ' · Online' : entwurf ? '' : ' · Geplant'}</span>` : '';
     const netze = (e.netze || []).map(n => CKH_NETZ[n.netz] || n.netz).filter(Boolean);
-    const unter = entwurf ? `<span class="ckh-st" style="--c:${sv.c}"><i></i>${sv.t}</span>${!e.datum && e.linkTitel ? `<span class="ckh-unter">${esc(e.linkTitel)}</span>` : ''}`
+    const unter = istTr ? '<span class="ckh-unter ck-trl">Test Reel · Instagram</span>' : entwurf ? `<span class="ckh-st" style="--c:${sv.c}"><i></i>${sv.t}</span>${!e.datum && e.linkTitel ? `<span class="ckh-unter">${esc(e.linkTitel)}</span>` : ''}`
       : netze.length ? `<span class="ckh-unter">${esc(netze.join(', '))}</span>` : '';
-    return `<button type="button" class="ckh-karte ${online ? 'online' : entwurf ? 'entwurf' : 'plan'}${e.wartet ? ' wartet' : ''}" data-ck-id="${esc(e.id)}" aria-label="${esc(ckAria(e))}"><span class="ckh-bild">${bild}${tr}${ckPin(e)}</span><span class="ckh-text">${zeit}<span class="ckh-titel">${esc(e.titel)}</span>${unter}</span>${CKH_PFEIL}</button>`;
+    return `<button type="button" class="ckh-karte ${online ? 'online' : entwurf ? 'entwurf' : 'plan'}${istTr ? ' tr' : ''}${e.wartet ? ' wartet' : ''}" data-ck-id="${esc(e.id)}" aria-label="${esc(ckAria(e))}"><span class="ckh-bild">${bild}${tr}${ckPin(e)}</span><span class="ckh-text">${zeit}<span class="ckh-titel">${esc(e.titel)}</span>${unter}</span>${CKH_PFEIL}</button>`;
   }
   function ckHandyHtml() {
     const K = CK.d, heute = ckHeute(), proTag = {};
@@ -2874,12 +3025,18 @@ window.svPlayer = (function () {
     return b;
   }
   function ckVorschauHtml(e) {
+    if (ckIstYt(e)) {
+      const url = (e.yt && e.yt.url) || '', bild = e.bild ? `<img src="${esc(ckBild(e.bild))}" alt="" draggable="false">` : '';
+      const label = e.datum ? (e.status === 'online' ? 'ONLINE · ' : '') + ckLang(e.datum).toUpperCase() + ' · ' + (e.zeit || '') : 'NOCH OHNE TERMIN';
+      return `<div class="ck-sb yt"><span class="ck-bild" data-ck-auf style="width:128px;height:72px">${bild}</span><div style="min-width:0"><div class="ck-sb-label${e.status === 'online' ? ' gruen' : ''}">${esc(label)}</div><div class="ck-sb-titel">${esc(e.titel)}</div><div style="margin:4px 0 2px">${ckYtStHtml(e)}</div>${ckNetze(e)}</div></div>
+        <div class="ck-sb-knoepfe"><button type="button" class="pille klein" data-ck-auf>Öffnen</button>${url ? `<a class="pille klein" href="${esc(url)}" target="_blank" rel="noopener">Auf YouTube</a>` : ''}</div>`;
+    }
     const online = e.status === 'online', entwurf = e.status === 'entwurf', heute = ckHeute(), morgen = ckPlus(heute, 1), sv = ckSv(e), pfad = ckSvPfad(e);
     let tagT = '';
     if (e.datum) { const d = new Date(ckT(e.datum));
       tagT = e.datum === heute ? 'HEUTE' : e.datum === morgen ? 'MORGEN' : (CK_WTAG[d.getUTCDay()].slice(0, 2) + ', ' + d.getUTCDate() + '. ' + CK_MON[d.getUTCMonth()].slice(0, 3) + '.').toUpperCase().replace('MÄR.', 'MÄRZ').replace('MAI.', 'MAI'); }
-    const label = !e.datum ? 'NOCH OHNE TERMIN' + (e.linkTitel ? ' · ' + e.linkTitel.toUpperCase() : '') : (online ? 'ONLINE · ' : '') + tagT + ' · ' + (e.zeit || '');
-    const meta = e.herausgenommen ? CK_BEREIT.h + '.' : entwurf ? 'Noch nicht eingeplant. Das Thumbnail kommt erst mit der Einplanung.' : [e.dauer, ckErste(e.caption)].filter(Boolean).join(' · ');
+    const label = (ckIstTr(e) ? 'TEST REEL · ' : '') + (!e.datum ? 'NOCH OHNE TERMIN' + (e.linkTitel ? ' · ' + e.linkTitel.toUpperCase() : '') : (online ? 'ONLINE · ' : '') + tagT + ' · ' + (e.zeit || ''));
+    const meta = e.herausgenommen ? CK_BEREIT.h + '.' : entwurf ? 'Noch nicht eingeplant. Das Thumbnail kommt erst mit der Einplanung.' : [e.dauer, ckNurYt(e) ? e.youtube.titel : ckErste(e.caption)].filter(Boolean).join(' · ');
     const trs = (e.kette || []).filter(x => x.art === 'testreel');
     const tr = '';   // ohne Test Reel Hinweis (Ole 13.12.2026)
     const grund = !online && !e.verschiebbar && e.grund ? `<div class="ck-grund" style="margin-top:12px">${esc(e.grund)}</div>` : '';
@@ -2999,6 +3156,7 @@ window.svPlayer = (function () {
   function ckOeffnen(id, o = {}) {
     if (ckKlickWeg && Date.now() - ckKlickWeg < 500) return;
     const e = ckEintrag(id); if (!e) return;
+    if (ckIstYt(e)) return ckYtOeffnen(e);
     if (CKF) CKF.d.close();
     const datum = /^\d{4}-\d\d-\d\d$/.test(o.datum || '') ? o.datum : (e.datum || '');
     const handy = handyBreite.matches;
@@ -3006,7 +3164,10 @@ window.svPlayer = (function () {
     const d = f.d = ckDialog(handy ? 'ck-handy' : 'ck-fenster', handy ? ckhFensterHtml(e) : ckFensterHtml(e));
     d.setAttribute('aria-label', e.titel);
     d.addEventListener('close', () => { if (CKF === f) CKF = null; });
-    d.addEventListener('input', ev => { if (ev.target.matches && ev.target.matches('[data-ck-cap-feld]')) ckCapZahl(d); else if (ev.target.matches && ev.target.matches('[data-ck-kom-feld]')) ckKomZahl(d); });
+    d.addEventListener('input', ev => { if (ev.target.matches && ev.target.matches('[data-ck-cap-feld]')) ckCapZahl(d); else if (ev.target.matches && ev.target.matches('[data-ck-kom-feld]')) ckKomZahl(d);
+      else if (ev.target.matches && ev.target.matches('[data-ck-yt-feld]')) ckYtZahl(d); });
+    // Titel ist eine Zeile: Enter speichert statt umzubrechen
+    d.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.matches && ev.target.matches('[data-ck-yt-feld]')) { ev.preventDefault(); ckYtSpeichern(f); } });
     d.focus({ preventScroll: true });
     ckFensterTeile();
     const u = d.querySelector('.ck-uhr');
@@ -3023,6 +3184,9 @@ window.svPlayer = (function () {
       if (t.closest('[data-ck-kom-bearbeiten]')) { ckKomUmschalten(f, true); return; }
       if (t.closest('[data-ck-kom-ab]')) { ckKomUmschalten(f, false); return; }
       if (t.closest('[data-ck-kom-speichern]')) { ckKomSpeichern(f); return; }
+      if (t.closest('[data-ck-yt-bearbeiten]')) { ckYtUmschalten(f, true); return; }
+      if (t.closest('[data-ck-yt-ab]')) { ckYtUmschalten(f, false); return; }
+      if (t.closest('[data-ck-yt-speichern]')) { ckYtSpeichern(f); return; }
       const mn = t.closest('[data-ck-mini]');
       if (mn && !mn.disabled) { f.monat = new Date(Date.UTC(+f.monat.slice(0, 4), +f.monat.slice(5, 7) - 1 + +mn.dataset.ckMini, 1)).toISOString().slice(0, 7); ckFensterTeile(); return; }
       const w = t.closest('[data-ck-waehle]');
@@ -3061,7 +3225,7 @@ window.svPlayer = (function () {
       <div class="ck-f-oben"><aside class="ck-buehne">${e.bild ? `<div class="ck-ambient" aria-hidden="true" style="background-image:url('${esc(ckBild(e.bild))}')"></div>` : ''}<div class="ck-video" data-ck-video>${video}</div>${pfad ? `<a class="pille" href="${esc(pfad)}" data-ck-sv>In StageView ansehen</a>` : ''}${thumb}</aside>
       <section class="ck-inhalt"><header><div class="ck-chips" data-f="kopf"></div><h2>${esc(e.titel)}</h2></header><div data-f="termin" style="display:flex;flex-direction:column;gap:12px"></div>
       ${kann ? `<div><div class="ck-label" data-f="vlabel"></div><div class="ck-termin"><div class="ck-karte ck-mini" data-f="mini"></div><div class="ck-uhr-box"><label class="ck-label" for="ck-uhr-f">Uhrzeit</label><input class="ck-uhr" id="ck-uhr-f" value="${esc(e.zeit || '17:00')}" inputmode="numeric" aria-label="Uhrzeit"></div></div></div>` : ''}
-      <div data-f="rest" style="display:flex;flex-direction:column;gap:12px"></div></section></div>${entwurf && !e.herausgenommen ? '' : ckCaptionHtml(e)}${ckKomHtml(e)}`;
+      <div data-f="rest" style="display:flex;flex-direction:column;gap:12px"></div></section></div>${entwurf && !e.herausgenommen ? '' : ckTexteHtml(e)}${ckKomHtml(e)}`;
   }
   // Handy: Blatt von unten (Ole 13.12.2026: Video nur klein mit Bild, das Wichtigste ist der neue Termin). „Video ansehen“ öffnet seit
   // 14.12.2026 immer die echte StageView Videoseite (Ole: „wirklich ein StageView Player, nicht im kleinen Fenster oder Vollbild“),
@@ -3080,7 +3244,7 @@ window.svPlayer = (function () {
       <div class="ckh-v-kopf">${bildBox}<div class="ckh-v-text"><h3>${esc(e.titel)}</h3><div class="ckh-bisher" data-f="termin"></div><div class="ckh-v-luft"></div>${ansehen}</div></div>
       ${kann ? `<div class="ckh-f-label"><span data-f="vlabel"></span><span data-f="monat"></span></div><div class="ckh-kal" data-f="mini"></div>
       <div class="ckh-zeit-zeile"><label for="ckh-uhr">Uhrzeit</label><input class="ck-uhr" id="ckh-uhr" value="${esc(e.zeit || '17:00')}" readonly inputmode="none" aria-label="Uhrzeit"></div>` : ''}
-      <div class="ckh-rest" data-f="rest"></div>${entwurf && !e.herausgenommen ? '' : ckCaptionHtml(e)}${ckKomHtml(e)}`;
+      <div class="ckh-rest" data-f="rest"></div>${entwurf && !e.herausgenommen ? '' : ckTexteHtml(e)}${ckKomHtml(e)}`;
   }
   // Video kurz ansehen: im Player (iPhone spielt ohne playsinline im eigenen Vollbild), sonst in StageView
   async function ckhAbspielen(d, e) {
@@ -3125,15 +3289,15 @@ window.svPlayer = (function () {
     const pr = CK.d.profil || {}, name = pr.handle || pr.name || '', t = String(e.caption || '');
     const knoepfe = (t ? `<span>${[...t].length.toLocaleString('de-DE')} Zeichen</span><button type="button" class="pille klein" data-ck-kopieren aria-label="Caption kopieren" title="Caption kopieren">${icon('copy', 15)}<span>Kopieren</span></button>` : '')
       + (ckCapKann(e) ? `<button type="button" class="pille klein" data-ck-cap-bearbeiten aria-label="Caption bearbeiten" title="Caption bearbeiten">${icon('pencil', 15)}<span>Bearbeiten</span></button>` : '');
-    const kopf = `<div class="ck-cap-kopf">${ckCapAva()}<div class="ck-cap-wer"><b>${esc(name || 'Caption')}</b><small>Caption</small></div>${knoepfe ? `<div class="ck-cap-meta">${knoepfe}</div>` : ''}</div>`;
+    const kopf = `<div class="ck-cap-kopf">${ckCapAva()}<div class="ck-cap-wer"><b>${esc(name || 'Caption')}</b><small>${ckTxNetze(e, ckCapNetze(e))}${ckNurYt(e) ? 'Beschreibung' : 'Caption'}</small></div>${knoepfe ? `<div class="ck-cap-meta">${knoepfe}</div>` : ''}</div>`;
     const ok = gespeichert ? `<div class="ck-ok ck-cap-ok" role="status">${CK_I.haken}<span><b>${esc(gespeichert)}</b></span></div>` : '';
     if (!t) return `<section class="ck-caption" data-ck-caption aria-label="Caption">${kopf}${ok}<p class="ck-cap-leer">Die Caption steht hier, sobald das Video eingeplant ist.</p></section>`;
     const abs = t.split(/\n[ \t]*\n/).map(x => x.trim()).filter(Boolean);
     return `<section class="ck-caption" data-ck-caption aria-label="Caption">${kopf}${ok}<div class="ck-cap-text">${abs.map(a => `<p>${ckAt(a)}</p>`).join('')}</div></section>`;
   }
   function ckCapFeldHtml(e) {
-    const netze = (e.netze || []).map(n => CKH_NETZ[n.netz] || n.netz);
-    return `<section class="ck-caption bearbeiten" data-ck-caption aria-label="Caption bearbeiten"><div class="ck-cap-kopf">${ckCapAva()}<div class="ck-cap-wer"><b>Caption bearbeiten</b><small>${netze.length ? 'Gilt für ' + esc(ckListe(netze)) : 'Caption'}</small></div><div class="ck-cap-meta"><span data-ck-cap-zahl></span></div></div>
+    const netze = ckTxNetze(e, ckCapNetze(e));
+    return `<section class="ck-caption bearbeiten" data-ck-caption aria-label="Caption bearbeiten"><div class="ck-cap-kopf">${ckCapAva()}<div class="ck-cap-wer"><b>Caption bearbeiten</b><small>${netze ? 'Gilt für ' + netze : 'Caption'}</small></div><div class="ck-cap-meta"><span data-ck-cap-zahl></span></div></div>
       <textarea class="ck-cap-feld" data-ck-cap-feld rows="10" aria-label="Caption" spellcheck="true">${esc(e.caption || '')}</textarea>
       <div class="ck-cap-fehler" role="alert" data-ck-cap-fehler></div>
       <div class="ck-knoepfe"><button type="button" class="ab" data-ck-cap-ab>Abbrechen</button><button type="button" class="los" data-ck-cap-speichern>Speichern</button></div></section>`;
@@ -3170,20 +3334,74 @@ window.svPlayer = (function () {
       ckFensterTeile();
     } else { knopf.disabled = false; knopf.textContent = 'Speichern'; fe.textContent = (r && r.fehler) || 'Das Speichern hat gerade nicht geklappt. Die Caption bleibt, wie sie war.'; }
   }
+  // YouTube Titel (Ole 18.12.2026: „bei YouTube Shorts … nicht nur die Caption, auch Videotitel. Darunter steht dann, falls es mehrere
+  // Plattformen gibt, auch YouTube Shorts Titel, den man auch bearbeiten kann“). Der Server (StageBoard, api/kalender/caption mit titel)
+  // ändert nur den Post, der auf YouTube geht, und prüft dasselbe wie hier: nicht leer, höchstens 100 Zeichen, keine < und >
+  const CK_YT_MAX = 100;
+  const ckNurYt = e => !!e.youtube && (e.netze || []).length > 0 && (e.netze || []).every(n => n.netz === 'youtube');
+  const ckYtName = e => e.youtube && e.youtube.art === 'video' ? 'YouTube Titel' : 'YouTube Shorts Titel';
+  const ckYtGlatt = t => String(t || '').replace(/\s+/g, ' ').trim();
+  // Kopf: rund das echte Logo (Shorts oder YouTube) statt des Namens (Ole 18.12.2026), es sagt schon, wofür der Titel gilt
+  const ckYtKopf = (e, titel, unter, rechts) => `<div class="ck-cap-kopf"><span class="ck-yt-rund" role="img" aria-label="${ckYtName(e).replace(/ Titel$/, '')}">${ckYtI(e)}</span><div class="ck-cap-wer"><b>${titel}</b><small>${unter}</small></div>${rechts ? `<div class="ck-cap-meta">${rechts}</div>` : ''}</div>`;
+  function ckTexteHtml(e) { const cap = ckCaptionHtml(e), yt = ckYtHtml(e); return ckNurYt(e) ? yt + cap : cap + yt; }
+  function ckYtHtml(e, gespeichert) {
+    const y = e.youtube; if (!y) return '';
+    const t = String(y.titel || ''), knopf = ckCapKann(e) ? `<button type="button" class="pille klein" data-ck-yt-bearbeiten aria-label="Titel bearbeiten" title="Titel bearbeiten">${icon('pencil', 15)}<span>Bearbeiten</span></button>` : '';
+    const ok = gespeichert ? `<div class="ck-ok ck-cap-ok" role="status">${CK_I.haken}<span><b>${esc(gespeichert)}</b></span></div>` : '';
+    return `<section class="ck-caption ck-yt" data-ck-yt aria-label="${ckYtName(e)}">${ckYtKopf(e, 'Titel', 'Steht über dem Video', knopf)}${ok}${t ? `<p class="ck-yt-titel">${esc(t)}</p>` : '<p class="ck-cap-leer">Noch kein Titel.</p>'}</section>`;
+  }
+  function ckYtFeldHtml(e) {
+    return `<section class="ck-caption ck-yt bearbeiten" data-ck-yt aria-label="Titel bearbeiten">${ckYtKopf(e, 'Titel bearbeiten', 'Steht über dem Video', '<span data-ck-yt-zahl></span>')}
+      <textarea class="ck-cap-feld" data-ck-yt-feld rows="1" aria-label="${ckYtName(e)}" spellcheck="true" enterkeyhint="done">${esc(e.youtube.titel || '')}</textarea>
+      <div class="ck-cap-fehler" role="alert" data-ck-yt-fehler></div>
+      <div class="ck-knoepfe"><button type="button" class="ab" data-ck-yt-ab>Abbrechen</button><button type="button" class="los" data-ck-yt-speichern>Speichern</button></div></section>`;
+  }
+  function ckYtZahl(d) {
+    const feld = d.querySelector('[data-ck-yt-feld]'), z = d.querySelector('[data-ck-yt-zahl]'); if (!feld || !z) return;
+    const n = ckYtGlatt(feld.value).length, sc = d.scrollTop; z.textContent = n + ' / ' + CK_YT_MAX + ' Zeichen'; z.classList.toggle('zuviel', n > CK_YT_MAX);
+    feld.style.height = 'auto'; feld.style.height = feld.scrollHeight + 4 + 'px'; d.scrollTop = sc;   // Feld so hoch wie der Text, nie darin scrollen
+  }
+  function ckYtUmschalten(f, bearbeiten, gespeichert) {
+    const e = ckEintrag(f.id), sec = f.d.querySelector('[data-ck-yt]'); if (!e || !sec || !e.youtube) return;
+    sec.outerHTML = bearbeiten ? ckYtFeldHtml(e) : ckYtHtml(e, gespeichert);
+    if (!bearbeiten) return;
+    const feld = f.d.querySelector('[data-ck-yt-feld]'); ckYtZahl(f.d);
+    feld.focus({ preventScroll: true }); feld.setSelectionRange(feld.value.length, feld.value.length);
+    f.d.querySelector('[data-ck-yt]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  async function ckYtSpeichern(f) {
+    const d = f.d, feld = d.querySelector('[data-ck-yt-feld]'), knopf = d.querySelector('[data-ck-yt-speichern]'), fe = d.querySelector('[data-ck-yt-fehler]');
+    if (!feld || f.ytLaeuft) return;
+    const titel = ckYtGlatt(feld.value), e = ckEintrag(f.id);
+    const vorab = !titel ? 'Der Titel darf nicht leer sein.' : titel.length > CK_YT_MAX ? `YouTube erlaubt höchstens ${CK_YT_MAX} Zeichen im Titel.` : /[<>]/.test(titel) ? 'YouTube erlaubt im Titel keine spitzen Klammern (< und >).' : '';
+    if (vorab) { fe.textContent = vorab; return; }
+    if (e && e.youtube && titel === e.youtube.titel) { ckYtUmschalten(f, false); return; }
+    f.ytLaeuft = true; knopf.disabled = true; knopf.innerHTML = '<span class="laden" aria-hidden="true"></span>Wird gespeichert …'; fe.textContent = '';
+    const r = await ckSenden('api/kalender/caption', { id: f.id, titel });
+    f.ytLaeuft = false;
+    if (CKF !== f) return;
+    if (r && r.ok) {
+      if (r.eintrag && r.eintrag.id) f.id = r.eintrag.id;
+      ckYtUmschalten(f, false, [r.text || 'Titel gespeichert.', r.hinweis].filter(Boolean).join(' '));
+      ckFensterTeile();
+    } else { knopf.disabled = false; knopf.textContent = 'Speichern'; fe.textContent = (r && r.fehler) || 'Das Speichern hat gerade nicht geklappt. Der Titel bleibt, wie er war.'; }
+  }
   // Angepinnter Kommentar (Ole 16.12.2026: im Kalender sehen und ändern). Der Text kommt vom Server (StageBoard, server/kommentar.mjs): so
   // steht er gleich unter dem Reel, sobald es online ist. Danach lässt Instagram keine Änderung mehr zu, dann nur noch ansehen
   const CK_KOM = { geplant: 'Kommt automatisch unter das Reel, sobald es online ist', kommt: 'Wird gleich automatisch unter das Reel geschrieben', steht: 'Steht unter dem Reel' };
+  // Ole 18.12.2026: Instagram Icon davor und ausgeschrieben, dass der Kommentar nur auf Instagram kommt
+  const ckKomNur = e => ckTxNetze(e, ['instagram']) + 'Nur auf Instagram';
   const ckKomKopf = (titel, unter, rechts) => `<div class="ck-cap-kopf"><span class="ck-kom-rund" aria-hidden="true">${CK_I.pin}</span><div class="ck-cap-wer"><b>${titel}</b><small>${unter}</small></div>${rechts ? `<div class="ck-cap-meta">${rechts}</div>` : ''}</div>`;
   function ckKomHtml(e, gespeichert) {
     const k = e.kommentar; if (!k) return '';
     const pr = CK.d.profil || {}, name = String(pr.handle || pr.name || '').replace(/^@/, '');
     const knopf = k.aendern ? `<button type="button" class="pille klein" data-ck-kom-bearbeiten aria-label="Kommentar bearbeiten" title="Kommentar bearbeiten">${icon('pencil', 15)}<span>Bearbeiten</span></button>` : '';
     const ok = gespeichert ? `<div class="ck-ok ck-cap-ok" role="status">${CK_I.haken}<span><b>${esc(gespeichert)}</b></span></div>` : '';
-    return `<section class="ck-caption ck-kom" data-ck-kom aria-label="Angepinnter Kommentar">${ckKomKopf('Angepinnter Kommentar', CK_KOM[k.status] || '', knopf)}${ok}<div class="ck-kom-zeile">${ckCapAva()}<p>${name ? `<b>${esc(name)}</b>` : ''}${ckAt(k.text)}</p></div></section>`;
+    return `<section class="ck-caption ck-kom" data-ck-kom aria-label="Angepinnter Kommentar">${ckKomKopf('Angepinnter Kommentar', ckKomNur(e) + (CK_KOM[k.status] ? ' · ' + CK_KOM[k.status] : ''), knopf)}${ok}<div class="ck-kom-zeile">${ckCapAva()}<p>${name ? `<b>${esc(name)}</b>` : ''}${ckAt(k.text)}</p></div></section>`;
   }
   function ckKomFeldHtml(e) {
     const k = e.kommentar;
-    return `<section class="ck-caption ck-kom bearbeiten" data-ck-kom aria-label="Kommentar bearbeiten">${ckKomKopf('Kommentar bearbeiten', 'Gilt für Instagram', '<span data-ck-kom-zahl></span>')}
+    return `<section class="ck-caption ck-kom bearbeiten" data-ck-kom aria-label="Kommentar bearbeiten">${ckKomKopf('Kommentar bearbeiten', ckKomNur(e), '<span data-ck-kom-zahl></span>')}
       <textarea class="ck-cap-feld" data-ck-kom-feld rows="3" aria-label="Kommentar" spellcheck="true">${esc(k.text)}</textarea>
       ${k.wort ? `<div class="ck-kom-satz">„${esc(k.wort)}“ bitte stehen lassen. Wer das kommentiert, bekommt automatisch die Nachricht mit dem Link.</div>` : ''}
       <div class="ck-cap-fehler" role="alert" data-ck-kom-fehler></div>
@@ -3230,7 +3448,7 @@ window.svPlayer = (function () {
     // Kopf: Stand als Chip (Entwürfe mit dem StageView Status)
     const chip = entwurf ? { t: sv.t, c: sv.c } : online ? { t: 'Online', c: '#93AA98' } : laeuft ? { t: 'Geht gerade raus', c: '#93AA98' } : { t: 'Eingeplant', c: '#F3F2EE' };
     const wo = !entwurf && (e.netze || []).length ? ckPlattformen(e) : '';
-    setzen('kopf', `<span class="st" style="--c:${chip.c}"><span class="punkt" style="--c:${chip.c}"></span>${esc(chip.t)}</span>${wo}${entwurf && !f.handy ? `<span class="st ohne">${esc(alt ? 'Entwurf, noch nicht eingeplant' : 'Noch ohne Termin' + (e.linkTitel ? ' · ' + e.linkTitel : ''))}</span>` : ''}`);
+    setzen('kopf', `<span class="st" style="--c:${chip.c}"><span class="punkt" style="--c:${chip.c}"></span>${esc(chip.t)}</span>${ckIstTr(e) ? '<span class="st" style="--c:#E4C79A"><span class="punkt" style="--c:#E4C79A"></span>Test Reel</span>' : ''}${wo}${entwurf && !f.handy ? `<span class="st ohne">${esc(alt ? 'Entwurf, noch nicht eingeplant' : 'Noch ohne Termin' + (e.linkTitel ? ' · ' + e.linkTitel : ''))}</span>` : ''}`);
     // Termin als Karte mit Kalenderblatt
     let termin = '';
     if (alt) { const a = new Date(ckT(alt));
@@ -3271,6 +3489,7 @@ window.svPlayer = (function () {
     const kette = ckKette(e, geaendert ? neu : alt), trs = kette.filter(x => x.art === 'testreel'), whs = kette.filter(x => x.art === 'wiederholung');
     const zuFrueh = geaendert && (neu < frueh || kette.some(x => x.neu < frueh));
     const hw = [];
+    if (geplant && trs.length && K.eintraege.some(ckIstTr)) hw.push([CK_I.flasche, trs.length === 1 ? 'Das Test Reel wandert mit.' : 'Alle ' + trs.length + ' Test Reels wandern mit.', geaendert ? 'Neu: ' + trs.map(x => ckUm(x.neu)).join(', ') + '.' : '', '']);
     if (geplant && whs.length) hw.push([CK_I.wh, whs.length === 1 ? 'Die Wiederholung wandert mit.' : 'Alle ' + whs.length + ' Wiederholungen wandern mit.', geaendert ? 'Neu: ' + whs.map(x => ckUm(x.neu)).join(', ') + '.' : '', '']);
     if (e.herausgenommen && whs.length) hw.push([CK_I.wh, whs.length === 1 ? 'Die Wiederholung wird wieder mit eingeplant.' : ckAlleWh(whs.length) + ' werden wieder mit eingeplant.', '', '']);
     const platz = geaendert ? ckPlatz(e, neu) : '';
@@ -3296,7 +3515,7 @@ window.svPlayer = (function () {
     const darf = await ckDarf(); f.laeuft = false;
     if (!darf) { f.fehler = CK_OHNE_PW.fehler; if (CKF === f) ckFensterTeile(); return; }
     const id = f.id, wann = f.datum + 'T' + f.zeit;
-    if (!f.d.querySelector('[data-ck-cap-feld], [data-ck-kom-feld]')) f.d.close();   // steht noch eine ungespeicherte Caption oder ein Kommentar im Feld, bleibt das Fenster offen
+    if (!f.d.querySelector('[data-ck-cap-feld], [data-ck-kom-feld], [data-ck-yt-feld]')) f.d.close();   // steht noch eine ungespeicherte Caption, ein Kommentar oder ein Titel im Feld, bleibt das Fenster offen
     ckAendern(id, wann);
     if (CKF === f) ckFensterTeile();
   }
